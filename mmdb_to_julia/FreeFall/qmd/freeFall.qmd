@@ -1,0 +1,112 @@
+---
+title: "Free Fall Models"
+subtitle: "Free fall in vacuum and with air drag, in Julia/ModelingToolkit"
+format:
+  html:
+    embed-resources: true
+engine: julia
+---
+
+## Overview
+
+Two models of a falling body, built as `ModelingToolkit.jl` `ODESystem`s:
+a simple free fall in vacuum (no drag), and a free fall with quadratic
+air drag, whose governing equation is taken from the MaRDI model page
+[Free fall model (air drag)](https://portal.mardi4nfdi.de/wiki/Free_fall_model_(air_drag)).
+
+## Setup
+
+```{julia}
+using ModelingToolkit
+```
+
+## Free fall in vacuum
+
+Constant gravitational acceleration `g`, no drag: $\dot{x} = v$,
+$\dot{v} = g$.
+
+```{julia}
+@parameters t g
+@variables x(t) v(t)
+
+D = Differential(t)
+
+eqs = [
+         D(x) ~ v,
+         D(v) ~ g
+      ]
+
+@named sys = ODESystem(eqs, t)
+```
+
+### Inspect the system
+
+```{julia}
+equations(sys)
+```
+
+```{julia}
+unknowns(sys)
+```
+
+```{julia}
+parameters(sys)
+```
+
+## Free fall with air drag
+
+```{julia}
+# Data from https://portal.mardi4nfdi.de/wiki/Free_fall_model_(air_drag)
+@parameters A CD rho g m t v x
+@variables x(t) v(t)
+D = Differential(t)
+```
+
+```{julia}
+eqs = [
+      D(x) ~ v,
+      D(v) ~ -g + (rho*CD*A*v^2)/(2*m)
+      ]
+@mtkcompile sys = ODESystem(eqs, t)
+```
+
+### Inspect the system
+
+```{julia}
+equations(sys)
+```
+
+```{julia}
+unknowns(sys)
+```
+
+```{julia}
+parameters(sys)
+```
+
+## Solve
+
+
+```{julia}
+params = [
+            A => 42,
+            CD => 42,
+            rho => 42,
+            g => 9.81,
+            m => 42
+         ]
+u0 = [
+         x => 100.0,
+         v => 0.0
+      ]
+tspan = (0.0, 10.0)
+prob = ODEProblem(sys, merge(Dict(u0), Dict(params)), tspan)
+```
+
+The compiled system needs a solver from `OrdinaryDiffEqTsit5` rather
+than the umbrella `OrdinaryDiffEq` package to solve directly:
+
+```{julia}
+using OrdinaryDiffEqTsit5
+sol = solve(prob, Tsit5())
+```
