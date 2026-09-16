@@ -25,8 +25,9 @@ parameters(sys)
 D = Differential(t)
 eqs = [
       D(x) ~ v,
-      D(v) ~ -g + (rho*CD*A*v^2)/2*m
+      D(v) ~ -g + (rho*CD*A*v^2)/(2*m
       ]
+      
 @mtkcompile sys = ODESystem(eqs, t)
 
 equations(sys)
