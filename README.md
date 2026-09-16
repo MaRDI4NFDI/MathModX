@@ -9,8 +9,9 @@ winget install -e --id Posit.Quarto
 ```
 
 # Run
-In the main git folder MMDB_application and within Julia run:
+Activate project/environment to MMDB_applications within julia:
 ```julia
+repo_root = readchomp(Cmd(`git rev-parse --show-toplevel`; dir=@__DIR__))
 import Pkg;
-Pkg.instantiate()
+Pkg.activate(String(repo_root))
 ```
