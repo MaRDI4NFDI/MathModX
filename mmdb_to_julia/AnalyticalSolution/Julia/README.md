@@ -1,10 +1,7 @@
 # Making MathModDB executable
 
 ### Developing a general Julia/MTK code to deal with analytical solutions in MathModDB where available
-
-    julia> cd(raw"C:\Users\schmidt\Documents\MMDB_Applications\mmdb_to_julia\AnalyticalSolution")
-
-or equivalently to the command above type inside julia the next two commands
+Run inside julia the next two commands:
 
 ```julia
 repo_root = readchomp(Cmd(`git rev-parse --show-toplevel`; dir=@__DIR__)) 
