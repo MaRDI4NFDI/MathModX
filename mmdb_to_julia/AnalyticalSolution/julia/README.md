@@ -5,7 +5,7 @@ Run inside julia the next two commands:
 
 ```julia
 repo_root = readchomp(Cmd(`git rev-parse --show-toplevel`; dir=@__DIR__)) 
-cd(joinpath(repo_root, "mmdb_to_julia/AnalyticalSolution"))
+cd(joinpath(repo_root, "mmdb_to_julia/AnalyticalSolution/julia"))
 ```
 and then let it run by typing inside julia
     
