@@ -14,8 +14,3 @@ In the main git folder MMDB_application and within Julia run:
 import Pkg;
 Pkg.instantiate()
 ```
-
-In command line run: 
-```bash
-quarto render AnalyticalSolution.qmd  
-```
