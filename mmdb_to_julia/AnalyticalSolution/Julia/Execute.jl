@@ -1,0 +1,100 @@
+# =======================================================
+# Prepare to extract input variables and parameters
+# from a computational task available at the MaRDI portal
+# =======================================================
+include("get_parameters.jl")
+include("get_inputs.jl")
+include("get_outputs.jl")
+include("get_solutions.jl")
+include("latex_to_julia.jl")
+
+# =============================================
+# Using the API of MathModDB
+# =============================================
+const API = "https://portal.mardi4nfdi.de/w/api.php"
+
+# ============================================
+# Extract everything known about one
+# computational task, identified by its QID
+# ============================================
+function execute(qid::String)
+    println()
+    println("API of MathModDB:")
+    println(API)
+    println()
+
+    # ============================================
+    # Identify the computational task
+    # ============================================
+    label = get(wb_get_labels(API, [qid]), qid, qid)
+    println("Computational task (Q6534247): ")
+    println(label, " (", qid, ")")
+    println()
+
+    # ====================
+    # Get model parameters
+    # ====================
+    println("Model parameters (Q6480341):")
+    parameters = get_parameters(API, qid)
+    for par in parameters
+        println(par.label, " (", par.qid, "): ", par.value)
+    end
+    println()
+
+    # ===================
+    # Get input variables
+    # ===================
+    println("Input variables (Q6480299):")
+    inputs = get_inputs(API, qid)
+    for inp in inputs
+        println(inp.label, " (", inp.qid, "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
+    end
+    println()
+
+    # ====================
+    # Get output variables
+    # ====================
+    println("Output variables (Q6480295):")
+    outputs = get_outputs(API, qid)
+    for out in outputs
+        println(out.label, " (", out.qid, ")" )
+    end
+    println()
+
+    # ========================
+    # Get analytical solutions
+    # ========================
+    println("Analytical solutions (Q6775641):")
+    solutions = get_solutions(API, qid)
+    for sol in solutions
+        println(sol.label, " (", sol.qid, ")")
+        if sol.formula === nothing
+            println("  defining formula: <not found>")
+        else
+            println("  defining formula: ", sol.formula)
+        end
+        if isempty(sol.symbols)
+            println("  symbols: <none found>")
+        else
+            println("  symbols: ", join(sol.symbols, ", "))
+        end
+    end
+    println()
+
+    return (
+        label = label,
+        qid = qid,
+        parameters = parameters,
+        inputs = inputs,
+        outputs = outputs,
+        solutions = solutions
+    );
+end
+
+# ============================================
+# Example: run for various computational tasks
+# ============================================
+execute("Q6775627") # Kirsch plate-with-hole
+nothing  # suppress REPL echo of the returned named tuple
+execute("Q6830767") # rotating cylinders
+nothing  # suppress REPL echo of the returned named tuple
