@@ -1,7 +1,9 @@
 ---
 title: "Making MathModDB Executable"
 subtitle: "Analytical solutions from the MaRDI knowledge graph, in Julia/ModelingToolkit"
-format: html
+format:
+  html:
+    embed-resources: true
 engine: julia
 ---
 
