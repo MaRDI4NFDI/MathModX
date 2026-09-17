@@ -1,5 +1,5 @@
 # Setup
-Run inside julia the next two commands:
+Run inside julia:
 
 ```julia
 repo_root = readchomp(Cmd(`git rev-parse --show-toplevel`; dir=@__DIR__))
@@ -26,5 +26,5 @@ Pkg.activate(String(repo_root))
 
 and then add missing package, e.g.
 ```julia
-Pkg.add("MethodOfLines")
+Pkg.add("OrdinaryDiffEqSDIRK")
 ```
