@@ -518,3 +518,109 @@ function get_string_claims(
 
     return values
 end
+
+
+# ============================================================================
+# Extract the entity QID of a qualifier (resolved by label) on one statement
+# -- e.g. qualifier_label = "symbol represents"
+# ============================================================================
+
+function statement_qualifier_entity(
+    api::String,
+    statement;
+    qualifier_label::String,
+    lang::String = "en"
+)
+    qualifiers = get(statement, :qualifiers, nothing)
+    qualifiers === nothing && return nothing
+
+    qualifier_pids = String.(keys(qualifiers))
+    isempty(qualifier_pids) && return nothing
+
+    qualifier_labels = wb_get_labels(api, qualifier_pids; lang = lang)
+
+    target_pid = nothing
+
+    for (pid, label) in qualifier_labels
+        if lowercase(strip(label)) == lowercase(strip(qualifier_label))
+            target_pid = pid
+            break
+        end
+    end
+
+    target_pid === nothing && return nothing
+
+    for snak in get(qualifiers, Symbol(target_pid), [])
+        qid = entity_qid(snak)
+        qid === nothing || return qid
+    end
+
+    return nothing
+end
+
+
+# ============================================================================
+# Get ALL string/LaTeX values of a given property on an entity, together
+# with, for each one, the entity QID + label referenced by a qualifier
+# (resolved by label) on that same statement.
+#
+# e.g. every LaTeX symbol under "in defining formula", together with what
+# it "symbol represents" (QID + label).
+#
+# Returns a Vector of (symbol, represents_qid, represents_label) -- the
+# latter two are `nothing` if that statement has no such qualifier.
+# ============================================================================
+
+function get_string_claims_with_qualifier_entity(
+    api::String,
+    entity;
+    property_label::String,
+    qualifier_label::String,
+    lang::String = "en"
+)
+    pid = find_property_pid(
+        api,
+        entity;
+        property_label = property_label,
+        lang = lang
+    )
+    pid === nothing && return NamedTuple[]
+
+    claims = entity.claims
+    statements = get(claims, Symbol(pid), nothing)
+    statements === nothing && return NamedTuple[]
+
+    raw = Tuple{String,Union{String,Nothing}}[]
+
+    for statement in statements
+        mainsnak = get(statement, :mainsnak, nothing)
+        mainsnak === nothing && continue
+
+        value = string_value(mainsnak)
+        value === nothing && continue
+
+        represents_qid = statement_qualifier_entity(
+            api,
+            statement;
+            qualifier_label = qualifier_label,
+            lang = lang
+        )
+
+        push!(raw, (value, represents_qid))
+    end
+
+    isempty(raw) && return NamedTuple[]
+
+    represents_qids = unique([q for (_, q) in raw if q !== nothing])
+    represents_labels = wb_get_labels(api, represents_qids; lang = lang)
+
+    return [
+        (
+            symbol = sym,
+            represents_qid = rqid,
+            represents_label = rqid === nothing ?
+                nothing : get(represents_labels, rqid, rqid)
+        )
+        for (sym, rqid) in raw
+    ]
+end

@@ -87,7 +87,13 @@ function execute(qid::String)
         if isempty(sol.symbols)
             println("  symbols: <none found>")
         else
-            println("  symbols: ", join(sol.symbols, ", "))
+            println("  symbols:")
+            for s in sol.symbols
+                represents_str = s.represents_label === nothing ?
+                    "<not specified>" :
+                    string(s.represents_label, " (", s.represents_qid, ")")
+                println("    ", s.symbol, " -> ", represents_str)
+            end
         end
 
         if sol.formula === nothing || isempty(sol.symbols)
@@ -96,7 +102,8 @@ function execute(qid::String)
             continue
         end
 
-        compiled_function, _ = latex_to_function(sol.formula, sol.symbols, sol.label)
+        symbol_names = [s.symbol for s in sol.symbols]
+        compiled_function, _ = latex_to_function(sol.formula, symbol_names, sol.label)
         push!(compiled_solutions, merge(sol, (compiled_function = compiled_function,)))
     end
     solutions = compiled_solutions
