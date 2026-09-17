@@ -3,6 +3,12 @@ Clone repository
 ```bash
 git clone https://github.com/MaRDI4NFDI/mmdb_applications.git
 ```
+
+Install julia 
+```bash
+winget install --name Julia --id 9NJNWW8PVKMN -e -s msstore
+```
+
 Install Quarto
 ```bash
 winget install -e --id Posit.Quarto
