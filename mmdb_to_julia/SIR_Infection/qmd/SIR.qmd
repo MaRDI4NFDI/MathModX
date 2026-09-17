@@ -1,0 +1,99 @@
+---
+title: "SIR Epidemic Model"
+subtitle: "ModelingToolkit.jl / OrdinaryDiffEq.jl"
+format:
+  html:
+    embed-resources: true
+engine: julia
+---
+
+## Overview
+
+The classic SIR (Susceptible–Infected–Recovered) epidemic model:
+
+$$
+\frac{dS}{dt} = -\beta S I, \qquad
+\frac{dI}{dt} = \beta S I - \gamma I, \qquad
+\frac{dR}{dt} = \gamma I
+$$
+
+where $\beta$ is the transmission rate and $\gamma$ is the recovery rate.
+
+## Setup
+
+```{julia}
+using ModelingToolkit
+using ModelingToolkit: t_nounits as t, D_nounits as D
+using OrdinaryDiffEq
+```
+
+## Symbolic variables and parameters
+
+```{julia}
+@parameters β γ
+@variables S(t) I(t) R(t)
+```
+
+## Governing equations
+
+```{julia}
+eqs = [
+    D(S) ~ -β * S * I,
+    D(I) ~  β * S * I - γ * I,
+    D(R) ~  γ * I
+]
+
+@named sir = ODESystem(eqs, t)
+```
+
+## Parameters
+
+```{julia}
+p = [
+    β => 0.3,
+    γ => 0.1
+]
+```
+
+## Initial conditions
+
+```{julia}
+u0 = [
+    S => 0.99,
+    I => 0.01,
+    R => 0.0
+]
+```
+
+## Time span
+
+```{julia}
+tspan = (0.0, 160.0)
+```
+
+## Build and solve the problem
+
+```{julia}
+prob = ODEProblem(structural_simplify(sir), merge(Dict(u0), Dict(p)), tspan)
+sol = solve(prob, Tsit5())
+```
+
+## Access the solution
+
+```{julia}
+println(sol[S])
+println(sol[I])
+println(sol[R])
+```
+
+## Plot
+
+```{julia}
+using Plots
+
+plot(sol,
+    idxs=[S, I, R],
+    xlabel="Time",
+    ylabel="Population Fraction",
+    label=["S" "I" "R"])
+```
