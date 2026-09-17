@@ -127,6 +127,7 @@ display(combined)
 ## 10. Optional: animation over time
 
 ```{julia}
+#| warning: false
 anim = @animate for i in 1:length(discrete_t)
     heatmap(discrete_x, discrete_y, solu[i, :, :]',
             xlabel = "x", ylabel = "y",
