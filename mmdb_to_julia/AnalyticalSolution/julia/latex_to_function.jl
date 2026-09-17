@@ -47,7 +47,6 @@ function latex_to_function(
     println("Constructed symbolic expression: ", strip(lhs_str), " = ", rhs)
 
     julia_function = build_function(rhs, vars; expression = Val{false})
-    println("Label of this equation: ", label, "\n")
 
     return (julia_function, label)
 end

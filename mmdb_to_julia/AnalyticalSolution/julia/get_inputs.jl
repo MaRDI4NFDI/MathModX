@@ -17,7 +17,7 @@ function get_inputs(
     result === nothing && return NamedTuple[]
 
     qualifier_labels = result.qualifier_labels
-    role_pid = result.role_pid
+    role_pids = result.role_pids
 
     # Find the property labeled "number of values"
     nvalues_pid = nothing
@@ -29,6 +29,7 @@ function get_inputs(
         end
     end
 
+    object_qids = String[]
     lower_bounds = Dict{String,Vector{Float64}}()
     upper_bounds = Dict{String,Vector{Float64}}()
     n_values_by_qid = Dict{String,Int}()
@@ -37,11 +38,10 @@ function get_inputs(
         object_qid = statement_object_qid(statement)
         object_qid === nothing && continue
 
+        push!(object_qids, object_qid)
+
         qualifiers = get(statement, :qualifiers, nothing)
         qualifiers === nothing && continue
-
-        # Default number of values
-        n_values = 63
 
         if nvalues_pid !== nothing
             nvalue_qualifiers = get(
@@ -55,21 +55,17 @@ function get_inputs(
                     amount = quantity_amount(qualifier)
                     amount === nothing && continue
 
-                    n_values = round(Int, amount)
+                    n_values_by_qid[object_qid] = round(Int, amount)
                     break
                 end
             end
-        end
-
-        if !haskey(n_values_by_qid, object_qid) 
-            n_values_by_qid[object_qid] = n_values
         end
 
         # Collect all quantity-valued qualifiers except role and n_values
         for (pid_symbol, qualifier_values) in pairs(qualifiers)
             pid = String(pid_symbol)
 
-            pid == role_pid && continue
+            pid in role_pids && continue
             nvalues_pid !== nothing && pid == nvalues_pid && continue
 
             for qualifier in qualifier_values
@@ -91,9 +87,8 @@ function get_inputs(
         end
     end
 
-    isempty(lower_bounds) && return NamedTuple[]
-
-    object_qids = collect(keys(lower_bounds))
+    object_qids = unique(object_qids)
+    isempty(object_qids) && return NamedTuple[]
 
     labels = wb_get_labels(
         api,
@@ -102,17 +97,18 @@ function get_inputs(
     )
 
     return [
-        (
-            label = get(labels, object_qid, object_qid),
-            qid = object_qid,
-            min = minimum(lower_bounds[object_qid]),
-            max = maximum(upper_bounds[object_qid]),
-            n_values = get(
-                n_values_by_qid,
-                object_qid,
-                63
+        begin
+            has_bounds = haskey(lower_bounds, object_qid) &&
+                         !isempty(lower_bounds[object_qid])
+
+            (
+                label = get(labels, object_qid, object_qid),
+                qid = object_qid,
+                min = has_bounds ? minimum(lower_bounds[object_qid]) : nothing,
+                max = has_bounds ? maximum(upper_bounds[object_qid]) : nothing,
+                n_values = has_bounds ? get(n_values_by_qid, object_qid, 63) : nothing
             )
-        )
+        end
         for object_qid in object_qids
     ]
 end

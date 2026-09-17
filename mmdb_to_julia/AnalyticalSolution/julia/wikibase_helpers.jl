@@ -66,6 +66,22 @@ end
 
 
 # ============================================================================
+# Raise a clear error if the API responded with an error object, e.g.
+# {"error": {"code": "...", "info": "..."}} instead of {"entities": {...}}.
+# ============================================================================
+
+function check_api_error(body, url::String)
+    err = get(body, :error, nothing)
+    err === nothing && return nothing
+
+    code = get(err, :code, "unknown")
+    info = get(err, :info, "")
+
+    error("MathModDB API returned an error (code=$(code)): $(info)\nRequest URL: $(url)")
+end
+
+
+# ============================================================================
 # Fetch one entity's claims
 # ============================================================================
 
@@ -77,9 +93,28 @@ function wb_get_entity_claims(api::String, qid::String)
           "&format=json"
 
     body = http_get_json(url)
+    check_api_error(body, url)
 
-    entities = body[:entities]
-    return entities[Symbol(qid)]
+    entities = get(body, :entities, nothing)
+
+    if entities === nothing
+        error("Unexpected response for QID \"$(qid)\": no \"entities\" field. " *
+              "Raw response: $(body)\nRequest URL: $(url)")
+    end
+
+    entity = get(entities, Symbol(qid), nothing)
+
+    if entity === nothing
+        error("QID \"$(qid)\" not found in the API response. " *
+              "Check that it is a valid, existing QID on the portal.\nRequest URL: $(url)")
+    end
+
+    if haskey(entity, :missing)
+        error("QID \"$(qid)\" does not exist on the portal (API returned \"missing\").\n" *
+              "Request URL: $(url)")
+    end
+
+    return entity
 end
 
 
@@ -108,10 +143,23 @@ function wb_get_labels(
               "&format=json"
 
         body = http_get_json(url)
+        check_api_error(body, url)
+
+        entities = get(body, :entities, nothing)
+
+        if entities === nothing
+            error("Unexpected response while fetching labels for $(id_string): " *
+                  "no \"entities\" field. Raw response: $(body)\nRequest URL: $(url)")
+        end
 
         for id in id_list
-            entity = get(body[:entities], Symbol(id), nothing)
+            entity = get(entities, Symbol(id), nothing)
             entity === nothing && continue
+
+            if haskey(entity, :missing)
+                labels[id] = id
+                continue
+            end
 
             entity_labels = get(entity, :labels, nothing)
 
@@ -245,20 +293,22 @@ function statements_with_role(
         lang = lang
     )
 
-    role_pid = nothing
+    # There can be more than one qualifier property whose label resolves to
+    # "object has role" (e.g. duplicate/legacy property definitions on the
+    # portal), so collect ALL of them rather than just the first match.
+    role_pids = Set{String}()
 
     for (pid, label) in qualifier_labels
         if lowercase(strip(label)) == "object has role"
-            role_pid = pid
-            break
+            push!(role_pids, pid)
         end
     end
 
-    role_pid === nothing && return nothing
+    isempty(role_pids) && return nothing
 
-    role_pid_symbol = Symbol(role_pid)
+    role_pid_symbols = Symbol.(collect(role_pids))
 
-    # Collect possible role QIDs
+    # Collect possible role QIDs, across all candidate role properties
     candidate_role_qids = Set{String}()
 
     for (_, statements) in pairs(claims)
@@ -266,20 +316,22 @@ function statements_with_role(
             qualifiers = get(statement, :qualifiers, nothing)
             qualifiers === nothing && continue
 
-            role_qualifiers = get(
-                qualifiers,
-                role_pid_symbol,
-                nothing
-            )
-
-            role_qualifiers === nothing && continue
-
-            for qualifier in role_qualifiers
-                role_qid = entity_qid(qualifier)
-                role_qid === nothing || push!(
-                    candidate_role_qids,
-                    role_qid
+            for role_pid_symbol in role_pid_symbols
+                role_qualifiers = get(
+                    qualifiers,
+                    role_pid_symbol,
+                    nothing
                 )
+
+                role_qualifiers === nothing && continue
+
+                for qualifier in role_qualifiers
+                    role_qid = entity_qid(qualifier)
+                    role_qid === nothing || push!(
+                        candidate_role_qids,
+                        role_qid
+                    )
+                end
             end
         end
     end
@@ -292,16 +344,18 @@ function statements_with_role(
         lang = lang
     )
 
-    target_role_qid = nothing
+    # There can likewise be more than one QID whose label matches
+    # role_label (e.g. duplicate entries for "input"), so collect ALL of
+    # them rather than stopping at the first.
+    target_role_qids = Set{String}()
 
     for (candidate_qid, label) in candidate_labels
         if lowercase(strip(label)) == lowercase(strip(role_label))
-            target_role_qid = candidate_qid
-            break
+            push!(target_role_qids, candidate_qid)
         end
     end
 
-    target_role_qid === nothing && return nothing
+    isempty(target_role_qids) && return nothing
 
     # Filter matching statements
     matching_statements = Any[]
@@ -311,17 +365,13 @@ function statements_with_role(
             qualifiers = get(statement, :qualifiers, nothing)
             qualifiers === nothing && continue
 
-            role_qualifiers = get(
-                qualifiers,
-                role_pid_symbol,
-                nothing
-            )
-
-            role_qualifiers === nothing && continue
-
             matches = any(
-                entity_qid(q) == target_role_qid
-                for q in role_qualifiers
+                begin
+                    role_qualifiers = get(qualifiers, role_pid_symbol, nothing)
+                    role_qualifiers === nothing ? false :
+                        any(entity_qid(q) in target_role_qids for q in role_qualifiers)
+                end
+                for role_pid_symbol in role_pid_symbols
             )
 
             matches || continue
@@ -332,7 +382,7 @@ function statements_with_role(
     return (
         statements = matching_statements,
         qualifier_labels = qualifier_labels,
-        role_pid = role_pid
+        role_pids = role_pids
     )
 end
 
