@@ -1,0 +1,121 @@
+---
+title: "1D Heat Equation"
+subtitle: "Method of lines solution with ModelingToolkit + MethodOfLines.jl"
+format:
+  html:
+    embed-resources: true
+engine: julia
+---
+
+## Overview
+
+Solves $\partial u/\partial t = \alpha\, \partial^2 u/\partial x^2$ on
+$x \in [0,1]$, $t \in [0,1]$, with Dirichlet boundary conditions
+($u=0$ at both ends) and a sinusoidal initial condition, by
+discretizing in space with `MethodOfLines.jl` (method of lines) and
+solving the resulting system in time.
+
+## Setup
+
+```{julia}
+using ModelingToolkit, MethodOfLines, DomainSets, DifferentialEquations, Plots
+using ModelingToolkit: t_nounits as t, D_nounits as D
+using OrdinaryDiffEqBDF
+```
+
+## Parameters and variables
+
+```{julia}
+@parameters x
+@parameters α = 1.0          # thermal diffusivity
+@variables u(..)
+
+Dx  = Differential(x)
+Dxx = Differential(x)^2
+Dt  = Differential(t)
+```
+
+## The PDE
+
+$\partial u/\partial t = \alpha\, \partial^2 u/\partial x^2$ — `~`
+stands for "left-hand side equals right-hand side" symbolically.
+
+```{julia}
+eq = Dt(u(t, x)) ~ α * Dxx(u(t, x))
+```
+
+## Domain
+
+```{julia}
+x_min, x_max = 0.0, 1.0
+t_min, t_max = 0.0, 1.0
+
+domains = [t ∈ Interval(t_min, t_max),
+           x ∈ Interval(x_min, x_max)]
+```
+
+## Boundary and initial conditions
+
+Dirichlet boundary conditions, sinusoidal initial condition.
+
+```{julia}
+bcs = [u(t_min, x) ~ sin(π * x),          # initial condition
+       u(t, x_min) ~ 0.0,                 # left boundary
+       u(t, x_max) ~ 0.0]                 # right boundary
+```
+
+## Build the PDE system
+
+```{julia}
+@named pdesys = PDESystem(eq, bcs, domains, [t, x], [u(t, x)], [α])
+```
+
+## Discretize in space (method of lines)
+
+```{julia}
+dx = 0.05
+discretization = MOLFiniteDifference([x => dx], t)
+
+prob = discretize(pdesys, discretization)
+```
+
+## Solve the resulting system in time
+
+```{julia}
+sol = solve(prob, DFBDF(), saveat = 0.05)
+```
+
+## Extract solution grids
+
+```{julia}
+discrete_x = sol[x]
+discrete_t = sol[t]
+solu = sol[u(t, x)]   # solu[i, j] = u at time i, position j
+
+println("Solved u(t,x) on grid of size ", size(solu))
+```
+
+## Plot: heatmap of u(t,x)
+
+```{julia}
+hm = heatmap(discrete_x, discrete_t, solu,
+             xlabel = "x", ylabel = "t", title = "u(t,x) — 1D Heat Equation",
+             color = :thermal, colorbar_title = "u")
+savefig(hm, "heat_equation_heatmap.png")
+display(hm)
+```
+
+## Snapshot plots
+
+A few snapshot line plots at different times.
+
+```{julia}
+snapshot_plot = plot(xlabel = "x", ylabel = "u(t,x)", title = "Snapshots over time")
+for (i, ti) in enumerate(discrete_t)
+    if i % max(1, length(discrete_t) ÷ 6) == 0   # ~6 curves total
+        plot!(snapshot_plot, discrete_x, solu[i, :], label = "t = $(round(ti, digits=2))")
+    end
+end
+savefig(snapshot_plot, "heat_equation_snapshots.png")
+display(snapshot_plot)
+```
