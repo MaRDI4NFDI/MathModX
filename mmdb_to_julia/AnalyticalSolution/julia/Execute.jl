@@ -14,7 +14,7 @@ include("get_parameters.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
 include("get_solutions.jl")
-include("latex_to_function")
+include("latex_to_function.jl")
 
 
 # ==========================
@@ -70,9 +70,10 @@ function execute(qid::String)
     end
     println()
 
-    # ========================
-    # Get analytical solutions
-    # ========================
+    # ====================================
+    # Get analytical solutions and convert 
+	# them to (compilable) Julia functions
+    # =====================================
     println("Analytical solutions (Q6775641):")
     solutions = get_solutions(API, qid)
     for sol in solutions
@@ -88,7 +89,7 @@ function execute(qid::String)
             println("  symbols: ", join(sol.symbols, ", "))
         end
 		
-		sol.function = latex_to_function(sol.formula)
+		sol.julia_function = latex_to_function(sol.formula,sol.symbols)
     end
     println()
 
