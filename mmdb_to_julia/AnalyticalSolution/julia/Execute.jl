@@ -1,31 +1,39 @@
 # =======================================================
-# Prepare to extract input variables and parameters
+# Extract input variables, output variables, 
+# parameters and formulas for analytical solutions
 # from a computational task available at the MaRDI portal
+# 
+# Examples
+# ============================================
+# execute("Q6775627") # Kirsch plate-with-hole
+# nothing  # suppress REPL echo of the returned named tuple
+# execute("Q6830767") # rotating cylinders
+# nothing  # suppress REPL echo of the returned named tuple
 # =======================================================
 include("get_parameters.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
 include("get_solutions.jl")
-include("latex_to_julia.jl")
 
-# =============================================
+
+# ==========================
 # Using the API of MathModDB
-# =============================================
+# ==========================
 const API = "https://portal.mardi4nfdi.de/w/api.php"
 
-# ============================================
-# Extract everything known about one
+# =============================================
+# Extract everything known about one of MaRDI's
 # computational task, identified by its QID
-# ============================================
+# =============================================
 function execute(qid::String)
     println()
     println("API of MathModDB:")
     println(API)
     println()
 
-    # ============================================
+    # ===============================
     # Identify the computational task
-    # ============================================
+    # ===============================
     label = get(wb_get_labels(API, [qid]), qid, qid)
     println("Computational task (Q6534247): ")
     println(label, " (", qid, ")")
@@ -90,11 +98,3 @@ function execute(qid::String)
         solutions = solutions
     );
 end
-
-# ============================================
-# Example: run for various computational tasks
-# ============================================
-execute("Q6775627") # Kirsch plate-with-hole
-nothing  # suppress REPL echo of the returned named tuple
-execute("Q6830767") # rotating cylinders
-nothing  # suppress REPL echo of the returned named tuple
