@@ -1,8 +1,11 @@
+# Execute    
 From ....mmdb_to_julia/HeatEquation/1D/qmd in command line run:
 
 ```bash
 quarto render HeatEquation1D.qmd  
 ```
+
+# Extra
 If packages are missing then in julia run:
 
 ```julia
