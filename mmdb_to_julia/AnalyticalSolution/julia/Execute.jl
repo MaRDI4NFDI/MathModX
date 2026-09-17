@@ -14,6 +14,7 @@ include("get_parameters.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
 include("get_solutions.jl")
+include("latex_to_function")
 
 
 # ==========================
@@ -86,6 +87,8 @@ function execute(qid::String)
         else
             println("  symbols: ", join(sol.symbols, ", "))
         end
+		
+		sol.function = latex_to_function(sol.formula)
     end
     println()
 
