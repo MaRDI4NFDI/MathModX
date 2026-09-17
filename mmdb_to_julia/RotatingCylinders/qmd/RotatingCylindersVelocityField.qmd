@@ -1,0 +1,165 @@
+---
+title: "Rotating Cylinders: Velocity Field"
+subtitle: "Two ways to build the symbolic formula for computational task Q6830685 — hand-written, and parsed from LaTeX via SymPy"
+format:
+  html:
+    embed-resources: true
+engine: julia
+---
+
+## Overview
+
+The velocity field for the rotating-cylinders problem is
+$v(R) = A R + \dfrac{B}{R}$. This notebook builds and plots that formula
+two different ways, matching the two source scripts:
+
+1. **`rotating_cylinders_velocity_field.jl`** — the symbolic expression is
+   typed directly in Julia using `ModelingToolkit`/`Symbolics` variables.
+2. **`rotating_cylinders_velocity_field_latex_to_symbolics.jl`** — the same
+   formula starts as a LaTeX string (as it would arrive from a MathModDB
+   "defining formula" claim), gets parsed by SymPy's LaTeX parser via
+   `PythonCall`, and is then turned into a Julia expression.
+
+## Setup
+
+```{julia}
+using ModelingToolkit
+using Symbolics
+using Plots
+using PythonCall
+```
+
+
+## Approach 1: hand-written symbolic expression
+
+From `rotating_cylinders_velocity_field.jl`.
+
+### Define symbolic variables and parameters
+
+```{julia}
+@variables R
+@parameters A B
+```
+
+### The symbolic expression for the velocity field
+
+```{julia}
+v = A*R + B/R
+```
+
+### Generate a numerical function from the symbolic expression
+
+```{julia}
+v_fun = Symbolics.build_function(v, R, A, B; expression = Val(false))
+```
+
+### Parameter values
+
+```{julia}
+A_val = 1.0
+B_val = 1.0
+```
+
+### A range of R values
+
+```{julia}
+Rs = range(1.0, 2.0, length=200)
+```
+
+### Evaluate the function at the given R values
+
+```{julia}
+v_vals = [v_fun(r, A_val, B_val) for r in Rs]
+```
+
+### Plot the result
+
+```{julia}
+plot(
+    Rs,
+    v_vals,
+    xlabel = "R",
+    ylabel = "v(R)",
+    label = "v(R)",
+    linewidth = 2
+)
+```
+
+## Approach 2: parsing the formula from LaTeX via SymPy
+
+From `rotating_cylinders_velocity_field_latex_to_symbolics.jl`. Instead of
+typing the symbolic expression directly, this starts from the formula as
+LaTeX — the form it would arrive in from a MathModDB `defining formula`
+claim — and parses it with SymPy through `PythonCall`.
+
+
+```julia
+using CondaPkg
+CondaPkg.add("sympy")
+CondaPkg.add("antlr-python-runtime"; version = "4.11.*")
+```
+
+
+### Import the necessary Python modules
+
+```{julia}
+sympy = pyimport("sympy")
+latex_parser = pyimport("sympy.parsing.latex")
+```
+
+### Define the LaTeX formula for the velocity field
+
+```{julia}
+latex = raw"A R + \frac{B}{R}"
+```
+
+### Parse the LaTeX formula into a SymPy expression
+
+```{julia}
+sym_expr = latex_parser.parse_latex(latex)
+```
+
+### Convert the SymPy expression to a clean string
+
+```{julia}
+expr_str = pyconvert(String, sympy.sstr(sym_expr))
+
+println("Parsed expression: ", expr_str)
+```
+
+### Define symbolic variables and parameters
+
+```{julia}
+@variables R
+@parameters A B
+```
+
+### Convert the string expression to a Julia symbolic expression
+
+```{julia}
+v = Meta.parse(expr_str)
+```
+
+### Generate a numerical function from the symbolic expression
+
+```{julia}
+v_fun = Symbolics.build_function(v, R, A, B; expression = Val(false))
+```
+
+### A range of R values
+
+```{julia}
+Rs = range(1.0, 2.0, length=200)
+```
+
+### Evaluate the function at the given R values
+
+```{julia}
+v_vals = [v_fun(r, 1.0, 1.0) for r in Rs]
+```
+
+### Plot the result
+
+```{julia}
+plot(Rs, v_vals, xlabel="R", ylabel="v(R)", label="v(R)")
+```
