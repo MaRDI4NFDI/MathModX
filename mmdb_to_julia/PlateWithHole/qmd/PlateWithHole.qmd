@@ -1,0 +1,845 @@
+---
+title: "Plate with a Hole — Kirsch Solution via the MathModDB API"
+subtitle: "Fetching parameters, inputs, and defining formulas from the MaRDI portal, then evaluating and plotting the stress field"
+format:
+  html:
+    embed-resources: true
+engine: julia
+---
+
+## Overview
+
+This notebook reconstructs the analytical (Kirsch) solution for stresses
+around a circular hole in a plate under uniform load, but instead of
+hard-coding the model, it pulls every piece — the hole radius, the applied
+load, the coordinate ranges, and the three stress-component formulas
+themselves (as LaTeX) — live from the MathModDB Wikibase instance at
+`portal.mardi4nfdi.de`, for the computational task item `Q6775627`.
+
+The pipeline is: fetch the two scalar parameters (hole radius, load) →
+fetch the two input coordinate ranges (x, y) and build a grid → for each of
+the three stress-component items, fetch its defining formula as LaTeX,
+translate that LaTeX into Julia syntax, compile it into a callable function
+with `Symbolics.build_function`, evaluate it over the grid, and plot the
+result as a heatmap with the hole boundary overlaid.
+
+## Setup
+
+```{julia}
+using ModelingToolkit
+using Plots
+using HTTP
+using JSON3
+using Symbolics
+
+gr() # Force GKS Qt backend
+```
+
+## Symbolic model variables
+
+Independent spatial variables (Cartesian coordinates), the physical
+parameters (mechanical load `p`, hole radius `a`), and the stress output
+variable `σ` — from `PlateWithHole.jl`'s "Define symbolic variables and
+parameters" section.
+
+```{julia}
+@parameters x y
+@parameters a p
+@variables σ
+```
+
+## Connecting to the MathModDB API
+
+```{julia}
+const API = "https://portal.mardi4nfdi.de/w/api.php"
+const QID = "Q6775627"
+```
+
+## `get_parameter` — numeric value of a parameter
+
+From `get_parameter.jl`. Unlike `get_input`/`get_formula` below, this file
+defines its helper functions at the top level rather than nesting them
+inside `get_parameter` itself, so each one gets its own chunk here,
+matching the file's own numbered comments.
+
+### 1. Fetch entity data from the MathModDB Wikibase API
+
+```{julia}
+function fetch_entity(api_url::String, entity_id::String)
+    response = HTTP.get(
+        api_url;
+        query = Dict(
+            "action"    => "wbgetentities",
+            "ids"       => entity_id,
+            "props"     => "labels|claims",
+            "languages" => "en",
+            "format"    => "json",
+        ),
+    )
+
+    response.status == 200 ||
+        error("MathModDB API request failed: HTTP $(response.status)")
+
+    return JSON3.read(String(response.body))
+end
+
+
+function fetch_entities(api_url::String, entity_ids::Vector{String})
+    isempty(entity_ids) &&
+        return JSON3.read("""{"entities":{}}""")
+
+    response = HTTP.get(
+        api_url;
+        query = Dict(
+            "action"    => "wbgetentities",
+            "ids"       => join(unique(entity_ids), "|"),
+            "props"     => "labels|claims",
+            "languages" => "en",
+            "format"    => "json",
+        ),
+    )
+
+    response.status == 200 ||
+        error("MathModDB API request failed: HTTP $(response.status)")
+
+    return JSON3.read(String(response.body))
+end
+```
+
+### 2. Extract an entity label
+
+```{julia}
+function extract_label(entity_json,
+                        entity_id::String;
+                        lang::String = "en")
+    key = Symbol(entity_id)
+
+    haskey(entity_json.entities, key) ||
+        return "unknown"
+
+    entity = entity_json.entities[key]
+
+    haskey(entity, :missing) &&
+        return "unknown"
+
+    labels = get(entity, :labels, nothing)
+    labels === nothing && return "unknown"
+
+    language_key = Symbol(lang)
+
+    if haskey(labels, language_key)
+        return String(labels[language_key].value)
+    elseif !isempty(labels)
+        first_label = first(labels)[2]
+        return String(first_label.value)
+    else
+        return "unknown"
+    end
+end
+```
+
+### 3. Extract an item QID from an item-valued snak
+
+```{julia}
+function item_qid_from_snak(snak)
+    get(snak, :snaktype, nothing) == "value" ||
+        return nothing
+
+    get(snak, :datatype, nothing) == "wikibase-item" ||
+        return nothing
+
+    haskey(snak, :datavalue) ||
+        return nothing
+
+    value = get(snak.datavalue, :value, nothing)
+    value === nothing && return nothing
+
+    haskey(value, :id) ||
+        return nothing
+
+    return String(value.id)
+end
+```
+
+### 4. Extract a numeric value from a qualifier snak
+
+```{julia}
+function numeric_value_from_snak(snak)
+    get(snak, :snaktype, nothing) == "value" ||
+        return nothing
+
+    haskey(snak, :datavalue) ||
+        return nothing
+
+    value = get(snak.datavalue, :value, nothing)
+    value === nothing && return nothing
+
+    # Wikibase quantity values are usually objects with an `amount`
+    # field, such as "+10.0" or "-3.5".
+    if haskey(value, :amount)
+        amount = String(value.amount)
+        amount = replace(amount, '\u2212' => '-')
+        amount = replace(amount, "+" => "")
+
+        return tryparse(Float64, amount)
+    end
+
+    # Also support a plain string value.
+    if value isa AbstractString
+        normalized = replace(String(value), '\u2212' => '-')
+        normalized = replace(normalized, "+" => "")
+
+        return tryparse(Float64, normalized)
+    end
+
+    return nothing
+end
+```
+
+### 5. `get_parameter` itself
+
+The search is performed on `parent_qid`.
+
+```{julia}
+function get_parameter(
+    API_URL::String, parameter_qid::String, parent_qid::String
+)
+    # Fetch the parent item and the requested quantity item.
+    parent_json = fetch_entity(API_URL, parent_qid)
+    parameter_json = fetch_entity(API_URL, parameter_qid)
+
+    parameter_label =
+        extract_label(parameter_json, parameter_qid; lang = "en")
+
+    parent_key = Symbol(parent_qid)
+
+    haskey(parent_json.entities, parent_key) ||
+        error("Entity $parent_qid was not found")
+
+    parent = parent_json.entities[parent_key]
+    claims = get(parent, :claims, nothing)
+
+    claims === nothing &&
+        error("Item $parent_qid has no claims")
+
+    # Find statements whose main value is parameter_qid.
+    matching_statements = Any[]
+    qualifier_ids = String[]
+
+    for (_, statements) in pairs(claims)
+        for statement in statements
+            mainsnak = get(statement, :mainsnak, nothing)
+            mainsnak === nothing && continue
+
+            statement_qid = item_qid_from_snak(mainsnak)
+
+            statement_qid == parameter_qid || continue
+
+            push!(matching_statements, statement)
+
+            qualifiers = get(statement, :qualifiers, nothing)
+            qualifiers === nothing && continue
+
+            for (qualifier_property, _) in pairs(qualifiers)
+                push!(qualifier_ids, String(qualifier_property))
+            end
+        end
+    end
+
+    isempty(matching_statements) &&
+        error(
+            "No statement for quantity $parameter_qid ",
+            "was found on item $parent_qid",
+        )
+
+    # Fetch labels of qualifier properties.
+    qualifier_json =
+        fetch_entities(API_URL, unique(qualifier_ids))
+
+    qualifier_labels = Dict(
+        qid => extract_label(qualifier_json, qid; lang = "en")
+        for qid in unique(qualifier_ids)
+    )
+
+    # Inspect qualifiers of the matching statements.
+    for statement in matching_statements
+        qualifiers = get(statement, :qualifiers, nothing)
+        qualifiers === nothing && continue
+
+        has_parameter_role = false
+        numeric_value = nothing
+
+        for (qualifier_property_raw, qualifier_snaks) in pairs(qualifiers)
+            qualifier_property = String(qualifier_property_raw)
+
+            qualifier_label =
+                get(
+                    qualifier_labels,
+                    qualifier_property,
+                    qualifier_property,
+                )
+
+            # Find the qualifier:
+            # object has role -> parameter
+            if qualifier_label == "object has role"
+                for snak in qualifier_snaks
+                    role_qid = item_qid_from_snak(snak)
+                    role_qid === nothing && continue
+
+                    role_json = fetch_entity(API_URL, role_qid)
+                    role_label =
+                        extract_label(role_json, role_qid; lang = "en")
+
+                    if role_label == "parameter"
+                        has_parameter_role = true
+                        break
+                    end
+                end
+            end
+
+            # Find the qualifier:
+            # numeric value -> number
+            if qualifier_label == "numeric value"
+                for snak in qualifier_snaks
+                    value = numeric_value_from_snak(snak)
+
+                    if value !== nothing
+                        numeric_value = value
+                        break
+                    end
+                end
+            end
+        end
+
+        if has_parameter_role && numeric_value !== nothing
+            println(
+                "Extracted numeric value of ",
+                parameter_label,
+                " from ",
+                parent_qid,
+                ": ",
+                numeric_value,
+				"\n"
+            )
+
+            return numeric_value, parameter_label
+        end
+    end
+
+    error(
+        "Could not find a numeric value for parameter ",
+        parameter_qid,
+        " with role \"parameter\" on item ",
+        parent_qid,
+    )
+end
+```
+
+## `get_input` — the two or three numeric values of an input
+
+From `get_input.jl`. Gets an input's minimum value, maximum value, and
+(optionally) number of values, by searching the items referenced by a
+parent entity (`parent_qid`) for one whose label matches `input`, then
+reading its quantity claims. Unlike `get_parameter.jl` above, this file
+nests all of its helper functions (`fetch_entities`, `extract_label`,
+`referenced_items`, `extract_quantity_claims`) *inside* `get_input` itself,
+so — since a function definition can't be split across separate
+executable chunks — the whole thing has to stay as one chunk, exactly as
+written, comments included.
+
+```{julia}
+function get_input(API_URL::String, input::String, parent_qid::String)
+
+# --------------------------------------------------------
+# 1. Query the Wikibase API for one or more entities at once
+#    (ids can be a single QID or several joined with "|")
+# --------------------------------------------------------
+function fetch_entities(api_url::String, ids::String)
+    resp = HTTP.get(api_url; query = Dict(
+        "action" => "wbgetentities",
+        "ids"    => ids,
+        "format" => "json",
+    ))
+    return JSON3.read(String(resp.body))
+end
+
+# -------------------------------------------------------------------
+# 2a. Extract an entity's label (default: English, with fallback)
+# -------------------------------------------------------------------
+function extract_label(entity_json, entity_id::String; lang::String = "en")
+    labels = entity_json.entities[Symbol(entity_id)].labels
+    if haskey(labels, Symbol(lang))
+        return String(labels[Symbol(lang)].value)
+    elseif !isempty(labels)
+        # fallback: just take the first available language
+        first_label = first(labels)[2]
+        return String(first_label.value)
+    else
+        return "unknown"
+    end
+end
+
+# -------------------------------------------------------------------
+# 2b. Collect all items referenced via "wikibase-item" claims on an
+#     entity, i.e. the target QIDs of its statements.
+# -------------------------------------------------------------------
+function referenced_items(entity_json, entity_id::String)
+    claims = entity_json.entities[Symbol(entity_id)].claims
+    ids = String[]
+
+    for (prop, statements) in pairs(claims)
+        for stmt in statements
+            mainsnak = stmt.mainsnak
+            if get(mainsnak, :datatype, nothing) == "wikibase-item" &&
+               get(mainsnak, :snaktype, nothing) == "value"
+                push!(ids, String(mainsnak.datavalue.value.id))
+            end
+        end
+    end
+    return unique(ids)
+end
+
+# -------------------------------------------------------------------
+# 2c. Extract all "quantity"-datatype claims (property_id => value)
+#     Note: the amount is a signed string, e.g. "+10.0" or "\u22124",
+#     so we normalize the Unicode minus sign before parsing.
+# -------------------------------------------------------------------
+function extract_quantity_claims(
+    entity_json,
+    parent_qid::String,
+    input_qid::String,
+)
+    claims = entity_json.entities[Symbol(parent_qid)].claims
+    values = Pair{String,Float64}[]  # qualifier_property_id => value
+
+    for (_, statements) in pairs(claims)
+        for stmt in statements
+            mainsnak = stmt.mainsnak
+
+            # Find the statement whose main value is the requested input QID.
+            if get(mainsnak, :datatype, nothing) != "wikibase-item" ||
+               get(mainsnak, :snaktype, nothing) != "value"
+                continue
+            end
+
+            referenced_qid =
+                String(mainsnak.datavalue.value.id)
+
+            referenced_qid == input_qid || continue
+
+            # The numeric values are qualifiers of this statement.
+            qualifiers = get(stmt, :qualifiers, nothing)
+            qualifiers === nothing && continue
+
+            for (qualifier_property, qualifier_snaks) in pairs(qualifiers)
+                for qualifier_snak in qualifier_snaks
+                    if get(qualifier_snak, :datatype, nothing) == "quantity" &&
+                       get(qualifier_snak, :snaktype, nothing) == "value"
+
+                        amount =
+                            qualifier_snak.datavalue.value.amount
+
+                        normalized =
+                            replace(String(amount), '\u2212' => '-')
+
+                        value = tryparse(Float64, normalized)
+
+                        if value !== nothing
+                            push!(
+                                values,
+                                String(qualifier_property) => value,
+                            )
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return values
+end
+
+# ------------------------------------------------------------------
+# 3. Find the input item: fetch the parent, collect the QIDs it
+#    references, batch-fetch all of them, and match by label.
+# ------------------------------------------------------------------
+parent_json = fetch_entities(API_URL, parent_qid)
+candidate_ids = referenced_items(parent_json, parent_qid)
+
+isempty(candidate_ids) && error("No wikibase-item claims found on parent $parent_qid — inspect parent_json manually.")
+
+candidates_json = fetch_entities(API_URL, join(candidate_ids, "|"))
+
+input_qid = nothing
+if occursin(r"^Q\d+$", input)
+    # `input` is already a QID — use it directly if it's among the
+    # parent's referenced items, otherwise fetch it fresh.
+    if input in candidate_ids
+        input_qid = input
+    else
+        candidates_json = fetch_entities(API_URL, input)
+        input_qid = input
+    end
+else
+    # `input` is a label — search for it among the parent's referenced items.
+    for qid in candidate_ids
+        if extract_label(candidates_json, qid) == input
+            input_qid = qid
+            break
+        end
+    end
+    input_qid === nothing && error("Could not find an item labeled \"$input\" among the entities referenced by $parent_qid.")
+end
+
+label = extract_label(candidates_json, input_qid)
+values = extract_quantity_claims(
+    parent_json,
+    parent_qid,
+    input_qid,
+)
+
+isempty(values) && error("No quantity-datatype claims found for $label ($input_qid) — inspect candidates_json manually.")
+
+# NOTE: These are the actual MathModDB properties for "minimum
+# value" / "maximum value" / "number of values". Use
+# list_quantity_claims(...) below to inspect what's really on the item.
+MIN_VALUE_PROPERTY = "P1614"
+MAX_VALUE_PROPERTY = "P1615"
+NUM_VALUES_PROPERTY = "P2640"
+
+lookup(prop) = let idx = findfirst(p -> p.first == prop, values)
+    isnothing(idx) ? nothing : values[idx].second
+end
+
+# Minimum value
+min_value = lookup(MIN_VALUE_PROPERTY)
+if min_value === nothing
+    error("Could not find minimum value of $label ($input_qid) — check MIN_VALUE_PROPERTY")
+else
+    println("Extracted minimum of ", label, " (", input_qid, "): ", min_value)
+end
+
+# Maximum value
+max_value = lookup(MAX_VALUE_PROPERTY)
+if max_value === nothing
+    error("Could not find maximum value of $label ($input_qid) — check MAX_VALUE_PROPERTY")
+else
+    println("Extracted maximum of ", label, " (", input_qid, "): ", max_value)
+end
+
+# Number of values (rounded to integer, optional — falls back to a default)
+num_values_raw = lookup(NUM_VALUES_PROPERTY)
+if num_values_raw === nothing
+    num_values = 42
+    println("Could not find number of values for ", label, " (", input_qid, "). Set to default: ", num_values, "\n")
+else
+    num_values = Int(round(num_values_raw))
+    println("Extracted number of values for ", label, " (", input_qid, "): ", num_values, "\n")
+end
+
+# Return the extracted values together with the input item's label
+return min_value, max_value, num_values, label
+end
+```
+
+### Appendix — debug helpers for `get_input`
+
+Two standalone helpers from the end of `get_input.jl`, not called anywhere
+in the main pipeline below, but useful when a new computational task's
+property IDs need to be discovered by hand.
+
+```{julia}
+# ------------------------------------------------------------------
+# Debug helper: print every quantity-datatype property/value pair found
+# on an item, so the correct MIN/MAX/NUM properties can be identified.
+#
+# Example:
+#   list_quantity_claims("https://portal.mardi4nfdi.de/w/api.php", "Q6775627")
+# ------------------------------------------------------------------
+function list_quantity_claims(API_URL::String, ENTITY_ID::String)
+    resp = HTTP.get(API_URL; query = Dict(
+        "action" => "wbgetentities",
+        "ids"    => ENTITY_ID,
+        "format" => "json",
+    ))
+    entity_json = JSON3.read(String(resp.body))
+    claims = entity_json.entities[Symbol(ENTITY_ID)].claims
+
+    for (prop, statements) in pairs(claims)
+        for stmt in statements
+            mainsnak = stmt.mainsnak
+            if get(mainsnak, :datatype, nothing) == "quantity" &&
+               get(mainsnak, :snaktype, nothing) == "value"
+                println(prop, " => ", mainsnak.datavalue.value.amount,
+                        " (unit: ", mainsnak.datavalue.value.unit, ")")
+            end
+        end
+    end
+end
+```
+
+```{julia}
+# ------------------------------------------------------------------
+# Debug helper: print every item referenced from a parent entity,
+# together with its label, so the right `input` string can be found.
+#
+# Example:
+#   list_referenced_items("https://portal.mardi4nfdi.de/w/api.php", "Q6775627")
+# ------------------------------------------------------------------
+function list_referenced_items(API_URL::String, parent_qid::String)
+    resp = HTTP.get(API_URL; query = Dict(
+        "action" => "wbgetentities",
+        "ids"    => parent_qid,
+        "format" => "json",
+    ))
+    parent_json = JSON3.read(String(resp.body))
+    claims = parent_json.entities[Symbol(parent_qid)].claims
+
+    ids = String[]
+    for (prop, statements) in pairs(claims)
+        for stmt in statements
+            mainsnak = stmt.mainsnak
+            if get(mainsnak, :datatype, nothing) == "wikibase-item" &&
+               get(mainsnak, :snaktype, nothing) == "value"
+                push!(ids, String(mainsnak.datavalue.value.id))
+            end
+        end
+    end
+    ids = unique(ids)
+    isempty(ids) && (println("No wikibase-item claims found on $parent_qid"); return)
+
+    resp2 = HTTP.get(API_URL; query = Dict(
+        "action" => "wbgetentities",
+        "ids"    => join(ids, "|"),
+        "format" => "json",
+    ))
+    entities_json = JSON3.read(String(resp2.body))
+    for qid in ids
+        labels = entities_json.entities[Symbol(qid)].labels
+        label = haskey(labels, :en) ? labels[:en].value : "(no English label)"
+        println(qid, " => ", label)
+    end
+end
+```
+
+## A minimal LaTeX → Julia translator
+
+From `latex_to_julia.jl`. Intentionally narrow — handles fractions,
+a couple of Greek letters, bracket removal, an inserted multiplication
+sign between adjacent parenthesized groups, and a few trig functions.
+General LaTeX parsing is a much bigger project, per the original comment.
+
+```{julia}
+# ------------------------------------------------------------------
+# A minimal LaTeX -> Julia-syntax translator for simple
+# constructs (fractions, superscripts/subscripts, trig, sqrt).
+# This is intentionally narrow -- general LaTeX parsing is a much
+# bigger project
+# ------------------------------------------------------------------
+function latex_to_julia(tex::String)
+    s = tex
+
+    # Fractions
+    frac_pattern = r"\\frac\{([^{}]+)\}\{([^{}]+)\}"
+    while occursin(frac_pattern, s)
+        s = replace(s, frac_pattern => s"(\1)/(\2)")
+    end
+
+    # Greek letters
+    s = replace(s, r"\\sigma" => "σ")
+    s = replace(s, r"\\theta" => "θ")
+
+    # Left and right brackets
+    s = replace(s, "\\left(" => "(")
+    s = replace(s, "\\right)" => ")")
+
+	# Add a multiplication sign * between two parenthesized groups
+	s = replace(s, r"\)\s*\(" => ")*(")
+
+    # Trigonometric functions
+    s = replace(s, "\\cos" => "cos")
+    s = replace(s, "\\sin" => "sin")
+    s = replace(s, "\\arctan" => "atan")
+
+    # Remove remaining backslash-commands' braces, stray spaces
+    s = replace(s, "{" => "(")
+    s = replace(s, "}" => ")")
+    s = replace(s, r"\s+" => "")
+
+	println("Converted from LaTeX to Julia:", s)
+
+    return s
+end
+```
+
+## `get_formula` — turning a defining formula into a callable Julia function
+
+From `get_formula.jl`. Like `get_input` above, this nests its helper
+functions (`fetch_entity`, `extract_label`, `extract_latex_claims`) inside
+`get_formula` itself, so it stays as one chunk.
+
+```{julia}
+function get_formula(API_URL::String, ENTITY_ID::String)
+
+# --------------------------------------------------------
+# 1. Query the Wikibase API for the raw entity data (JSON)
+# --------------------------------------------------------
+function fetch_entity(api_url::String, entity_id::String)
+    resp = HTTP.get(api_url; query = Dict(
+        "action" => "wbgetentities",
+        "ids"    => entity_id,
+        "format" => "json",
+    ))
+    return JSON3.read(String(resp.body))
+end
+
+# -------------------------------------------------------------------
+# 2a. Extract the entity's label (default: English, with fallback)
+# -------------------------------------------------------------------
+function extract_label(entity_json, entity_id::String; lang::String = "en")
+    labels = entity_json.entities[Symbol(entity_id)].labels
+    if haskey(labels, Symbol(lang))
+        return String(labels[Symbol(lang)].value)
+    elseif !isempty(labels)
+        # fallback: just take the first available language
+        first_label = first(labels)[2]
+        return String(first_label.value)
+    else
+        return "unknown"
+    end
+end
+
+# -------------------------------------------------------------------
+# 2b. Extract all "math"-datatype claims (these hold raw LaTeX values)
+# -------------------------------------------------------------------
+function extract_latex_claims(entity_json, entity_id::String)
+    claims = entity_json.entities[Symbol(entity_id)].claims
+    formulas = Pair{String,String}[]  # property_id => latex string
+
+    for (prop, statements) in pairs(claims)
+        for stmt in statements
+            mainsnak = stmt.mainsnak
+            if get(mainsnak, :datatype, nothing) == "math" &&
+               get(mainsnak, :snaktype, nothing) == "value"
+                latex = mainsnak.datavalue.value
+                push!(formulas, String(prop) => String(latex))
+            end
+        end
+    end
+    return formulas
+end
+
+# ------------------------------------------------------------------
+# 3. Run extraction and find the LaTeX formula
+# ------------------------------------------------------------------
+entity_json = fetch_entity(API_URL, ENTITY_ID)
+label = extract_label(entity_json, ENTITY_ID)
+formulas = extract_latex_claims(entity_json, ENTITY_ID)
+
+isempty(formulas) && error("No math-datatype claims found — inspect entity_json manually.")
+
+# Property P989 = "defining formula" on this item
+latex_eq = let idx = findfirst(p -> p.first == "P989", formulas)
+    isnothing(idx) ? formulas[1].second : formulas[idx].second
+end
+println("Extracted formula from ", ENTITY_ID, ": ", latex_eq)
+
+# ------------------------------------------------------------------
+# 4. Convert from LaTeX to a compilable Julia function
+# ------------------------------------------------------------------
+julia_eq = latex_to_julia(latex_eq)
+lhs_str, rhs_str = split(julia_eq, "=")
+lhs_expr = Meta.parse(strip(lhs_str))
+rhs_expr = Meta.parse(strip(rhs_str))
+equation = eval(lhs_expr) ~ eval(rhs_expr)
+println("Constructed MTK Equation: ", equation)
+julia_func = build_function(equation.rhs, [x, y, p, a]; expression = Val{false})
+println("Label of this equation: ", label, "\n")
+
+return(julia_func, label)
+end
+```
+
+
+## Fetch the model's parameters
+
+From `PlateWithHole.jl`'s "Get model parameters" section — the hole
+radius and the applied mechanical load.
+
+```{julia}
+radius_of_hole, hole_label = get_parameter(API, "Q6775583", QID)
+mechanical_load, load_label = get_parameter(API, "Q6775600", QID)
+```
+
+## Fetch the input ranges and build coordinate grids
+
+From "Get input parameters and generate grids".
+
+```{julia}
+x_min, x_max, num_x, x_label = get_input(API, "Q6775608", QID)
+y_min, y_max, num_y, y_label = get_input(API, "Q6775609", QID)
+x_arr = range(x_min, x_max, num_x)
+y_arr = range(y_min, y_max, num_y)
+theta_vals = range(0, 2π, length=100)
+```
+
+## Evaluate and plot each output quantity
+
+From "Evaluate and plot each output quantity" — for each of the three
+stress-component formula QIDs, fetch and compile the formula, evaluate it
+over the grid (masking points inside the hole as `NaN`), and plot a
+heatmap with the hole boundary and parameter values annotated.
+
+```{julia}
+string1 = load_label*": "*string(mechanical_load)
+string2 = hole_label*": "*string(radius_of_hole)
+```
+
+
+```{julia}
+# QIDs of the three stress-component formulas to fetch and plot
+output_qids = ["Q7284474", "Q7284475", "Q7284476"]
+for qid in output_qids
+    func, label = get_formula(API, qid)
+
+    # Matrix to store the calculated stress at each (x, y) coordinate
+    stress = zeros(length(y_arr), length(x_arr))
+
+    for (j, y) in enumerate(y_arr)
+        for (i, x) in enumerate(x_arr)
+            current_r = sqrt(x^2 + y^2)
+            if current_r < radius_of_hole
+                # Inside the hole, there is no material (stress is zero)
+                stress[j, i] = NaN
+            else
+                stress[j, i] = func([x, y, mechanical_load, radius_of_hole])
+            end
+        end
+    end
+
+    my_plot = heatmap(x_arr, y_arr, stress,
+        color = :jet,
+        # clim = (-mechanical_load, 3 * mechanical_load),
+        aspect_ratio = :equal,
+        xlabel = x_label,
+        ylabel = y_label,
+        title = label,
+        xlims = (x_min, x_max),
+        ylims = (y_min, y_max)
+    )
+    plot!(my_plot, radius_of_hole .* cos.(theta_vals), radius_of_hole .* sin.(theta_vals),
+          color=:black, lw=2, label="hole boundary")
+
+    # Small-font annotations in the lower right corner of the plot
+    margin_x = 0.03 * (x_max - x_min)
+    margin_y = 0.05 * (y_max - y_min)
+    annotate!(my_plot, x_max - margin_x, y_min + 2 * margin_y, text(string1, 6, :right))
+    annotate!(my_plot, x_max - margin_x, y_min + margin_y, text(string2, 6, :right))
+
+    graphics_filename = label * ".png"
+    savefig(my_plot, graphics_filename)
+    println("Saved plot to: ", graphics_filename)
+
+    display(my_plot)
+end
+```
