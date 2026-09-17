@@ -24,17 +24,18 @@ function latex_to_julia(tex::String)
 	# Add a multiplication sign * between two parenthesized groups
 	s = replace(s, r"\)\s*\(" => ")*(")
 
-    # Trigonometric functions
+    # Trigonometric and logarithm functions
     s = replace(s, "\\cos" => "cos")
     s = replace(s, "\\sin" => "sin")
     s = replace(s, "\\arctan" => "atan")
+    s = replace(s, "\\log" => "log")
 
     # Remove remaining backslash-commands' braces, stray spaces
     s = replace(s, "{" => "(")
     s = replace(s, "}" => ")")
     s = replace(s, r"\s+" => "")
 
-	println("Converted from LaTeX to Julia:", s)
+	println("Converted from LaTeX to Julia: ", s)
 
     return s
 end

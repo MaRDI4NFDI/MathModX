@@ -76,6 +76,7 @@ function execute(qid::String)
     # =====================================
     println("Analytical solutions (Q6775641):")
     solutions = get_solutions(API, qid)
+    compiled_solutions = NamedTuple[]
     for sol in solutions
         println(sol.label, " (", sol.qid, ")")
         if sol.formula === nothing
@@ -88,9 +89,17 @@ function execute(qid::String)
         else
             println("  symbols: ", join(sol.symbols, ", "))
         end
-		
-		sol.julia_function = latex_to_function(sol.formula,sol.symbols)
+
+        if sol.formula === nothing || isempty(sol.symbols)
+            println("  (skipping compilation: formula or symbols missing)")
+            push!(compiled_solutions, sol)
+            continue
+        end
+
+        compiled_function, _ = latex_to_function(sol.formula, sol.symbols, sol.label)
+        push!(compiled_solutions, merge(sol, (compiled_function = compiled_function,)))
     end
+    solutions = compiled_solutions
     println()
 
     return (
