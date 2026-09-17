@@ -1,5 +1,5 @@
 # Execute    
-From ....mmdb_to_julia/HeatEquation/1D/qmd in command line run:
+From ....mmdb_to_julia/HeatEquation/qmd/1D in command line run:
 
 ```bash
 quarto render HeatEquation1D.qmd  
