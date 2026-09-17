@@ -1,5 +1,5 @@
 # Setup
-Run inside julia the next two commands:
+Run inside julia the next commands:
 
 ```julia
 repo_root = readchomp(Cmd(`git rev-parse --show-toplevel`; dir=@__DIR__))
