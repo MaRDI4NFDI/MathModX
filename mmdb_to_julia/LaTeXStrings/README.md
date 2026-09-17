@@ -1,5 +1,5 @@
 # Setup
-Run inside julia the next two commands:
+Run inside julia the next commands:
 
 ```julia
 repo_root = readchomp(Cmd(`git rev-parse --show-toplevel`; dir=@__DIR__))
@@ -12,7 +12,7 @@ cd(joinpath(repo_root, "mmdb_to_julia/LaTeXStrings"))
 # Execute
 Let it run by typing inside julia:    
 ```julia
-include("HeatEquation1D.jl")
+include("Test_01.jl")
 ```
 
 # Extra
@@ -26,5 +26,5 @@ Pkg.activate(String(repo_root))
 
 and then add missing package, e.g.
 ```julia
-Pkg.add("MethodOfLines")
+Pkg.add("LaTeXStrings")
 ```
