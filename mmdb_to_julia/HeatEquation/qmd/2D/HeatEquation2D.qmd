@@ -88,19 +88,6 @@ prob = discretize(pdesys, discretization)
 
 ## 7. Solve the resulting system in time
 
-::: {.callout-note}
-As with the 1D version, `discretize` here produces a `DAEProblem`, not a
-plain `ODEProblem`: the Dirichlet boundary edges enter the discretized
-system as algebraic equations (their value is fixed by the boundary
-condition, not evolved by the PDE), which makes the assembled system a DAE
-by construction. `ImplicitEuler()` (from `OrdinaryDiffEqSDIRK`) only accepts
-an `ODEProblem`, so it errors on this system with *"Incompatible
-problem+solver pairing"*. `DFBDF()` — a fully-implicit, variable-order
-(1st–5th) BDF method for DAEs from `OrdinaryDiffEqBDF` — handles it
-directly, so it's used below instead. `saveat = 0.01` only controls output
-sampling; it's independent of the solver's internal adaptive step size.
-:::
-
 ```{julia}
 # sol = solve(prob, Tsit5(), saveat = 0.01)
 
