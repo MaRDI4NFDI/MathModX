@@ -13,9 +13,16 @@ function latex_to_julia(tex::String)
         s = replace(s, frac_pattern => s"(\1)/(\2)")
     end
 
+    # Square root
+    s = replace(s, r"\\sqrt" => "sqrt")
+
     # Greek letters
     s = replace(s, r"\\sigma" => "σ")
     s = replace(s, r"\\theta" => "θ")
+    s = replace(s, r"\\omega" => "ω")
+
+    # Other letter-like symbols
+    s = replace(s, r"\\ell" => "ℓ")
 
     # Left and right brackets
     s = replace(s, "\\left(" => "(")

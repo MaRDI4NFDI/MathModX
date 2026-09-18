@@ -29,7 +29,7 @@ function latex_to_function(
     vars = Num[]
 
     for name in latex_symbols
-        sym = Symbol(name)
+        sym = Symbol(latex_to_julia(name))
 
         if !isdefined(@__MODULE__, sym)
             @eval $sym = Symbolics.variable($(QuoteNode(sym)))
