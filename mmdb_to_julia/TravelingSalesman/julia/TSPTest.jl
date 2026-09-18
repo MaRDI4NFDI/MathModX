@@ -1,6 +1,3 @@
-import Pkg;
-Pkg.add("JuMP")
-Pkg.add("GLPK")
 using JuMP, GLPK
 
 

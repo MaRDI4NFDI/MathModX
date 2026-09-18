@@ -1,0 +1,207 @@
+---
+title: "Traveling Salesperson Problem"
+subtitle: "Iterative subtour elimination with JuMP.jl and GLPK"
+format:
+  html:
+    embed-resources: true
+engine: julia
+---
+
+## Overview
+
+A symmetric TSP formulated as a binary program: `x[i,j] = 1` if edge
+`(i,j)` is used in the tour. The base model only enforces that every city
+has degree 2 (exactly two incident edges) — on its own that allows
+solutions made of several disjoint short cycles ("subtours") instead of
+one single tour through all cities. This notebook uses the classic
+Dantzig–Fulkerson–Johnson approach: solve the relaxed model, check whether
+the solution is a single cycle, and if it's several smaller subtours
+instead, add a constraint forbidding the shortest one and re-solve —
+repeating until only one cycle (of length `n`, visiting every city)
+remains.
+
+## Setup
+
+```{julia}
+using JuMP, GLPK
+
+import Plots
+import Random
+import Test
+```
+
+## Helper functions
+
+### Extract the edges used in a solution
+
+From `selected_edges.jl`.
+
+```{julia}
+function selected_edges(x::Matrix{Float64}, n)
+    return Tuple{Int,Int}[(i, j) for i in 1:n, j in 1:n if x[i, j] > 0.5]
+end
+```
+
+### Find the shortest subtour
+
+From `subtour.jl`. Given a set of edges, walks them to find every disjoint
+cycle they form and returns the shortest one.
+
+```{julia}
+function subtour(edges::Vector{Tuple{Int,Int}}, n)
+    shortest_subtour, unvisited = collect(1:n), Set(collect(1:n))
+    while !isempty(unvisited)
+        this_cycle, neighbors = Int[], unvisited
+        while !isempty(neighbors)
+            current = pop!(neighbors)
+            push!(this_cycle, current)
+            if length(this_cycle) > 1
+                pop!(unvisited, current)
+            end
+            neighbors =
+                [j for (i, j) in edges if i == current && j in unvisited]
+        end
+        if length(this_cycle) < length(shortest_subtour)
+            shortest_subtour = this_cycle
+        end
+    end
+    return shortest_subtour
+end
+```
+
+### Build the base TSP model
+
+From `build_tsp_model.jl`. Symmetric binary edge variables, minimize total
+tour length, and enforce that every city has exactly two incident edges
+(degree 2) — the constraint that, on its own, still permits subtours.
+
+```{julia}
+function build_tsp_model(d, n, optimizer)
+    model = Model(optimizer)
+    set_silent(model)
+    @variable(model, x[1:n, 1:n], Bin, Symmetric)
+    @objective(model, Min, sum(d .* x) / 2)
+    @constraint(model, [i in 1:n], sum(x[i, :]) == 2)
+    @constraint(model, [i in 1:n], x[i, i] == 0)
+    return model
+end
+```
+
+### Generate a random distance matrix
+
+From `generate_distance_matrix.jl`. `n` random cities in a 100×100 square,
+with the Euclidean distance matrix between every pair.
+
+```{julia}
+function generate_distance_matrix(n; random_seed = 1)
+    rng = Random.MersenneTwister(random_seed)
+    X = 100 * rand(rng, n)
+    Y = 100 * rand(rng, n)
+    d = [sqrt((X[i] - X[j])^2 + (Y[i] - Y[j])^2) for i in 1:n, j in 1:n]
+    return X, Y, d
+end
+```
+
+### A small worked example
+
+From `generate_distances_example.jl`. Four fixed cities with a hand-given
+distance matrix, used below instead of the random generator.
+
+```{julia}
+function generate_distances_example()
+
+    X = [1, 5, 1, 5]
+    Y = [1, 1, -4, -4]
+    d = [0 20 42 35; 20 0 30 34; 42 35 0 12; 35 34 12 0]
+    return X, Y, d
+end
+```
+
+### Plot a tour
+
+From `plot_tour.jl`.
+
+```{julia}
+function plot_tour(X, Y, x)
+    plot = Plots.plot()
+    for (i, j) in selected_edges(x, size(x, 1))
+        Plots.plot!([X[i], X[j]], [Y[i], Y[j]]; legend = false)
+    end
+    return plot
+end
+```
+
+## Choose the data
+
+The random 100-city generator is left here commented out, exactly as in
+the original script, as an alternative to the small 4-city example that's
+actually used below.
+
+```{julia}
+#=n = 100
+X, Y, d = generate_distance_matrix(n);
+d=#
+
+X, Y, d = generate_distances_example();
+d
+```
+
+```{julia}
+n=length(X)
+```
+
+## Convenience dispatches for `subtour`
+
+Two extra methods so `subtour` can be called directly on either a plain
+`Matrix{Float64}` (post-solve values) or a JuMP variable matrix (from
+which the current values are extracted first).
+
+```{julia}
+subtour(x::Matrix{Float64}) = subtour(selected_edges(x, size(x, 1)), size(x, 1))
+subtour(x::AbstractMatrix{VariableRef}) = subtour(value.(x))
+```
+
+## Build and solve the initial relaxation
+
+```{julia}
+optimizer=GLPK.Optimizer
+iterative_model = build_tsp_model(d, n, optimizer)
+
+optimize!(iterative_model)
+assert_is_solved_and_feasible(iterative_model)
+time_iterated = solve_time(iterative_model)
+cycle = subtour(iterative_model[:x])
+```
+
+## Iteratively eliminate subtours
+
+```{julia}
+while 1 < length(cycle) < n
+    println("Found cycle of length $(length(cycle))")
+    S = [(i, j) for (i, j) in Iterators.product(cycle, cycle) if i < j]
+    @constraint(
+        iterative_model,
+        sum(iterative_model[:x][i, j] for (i, j) in S) <= length(cycle) - 1,
+    )
+    optimize!(iterative_model)
+    assert_is_solved_and_feasible(iterative_model)
+    global time_iterated += solve_time(iterative_model)
+    global cycle = subtour(iterative_model[:x])
+end
+```
+
+## Results
+
+```{julia}
+objective_value(iterative_model)
+```
+
+```{julia}
+time_iterated
+```
+
+## Plot the tour
+
+```{julia}
+plot_tour(X, Y, value.(iterative_model[:x]))
+```
