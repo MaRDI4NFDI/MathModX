@@ -1,0 +1,93 @@
+---
+title: "10 Largest Cities"
+subtitle: "Queried live from Wikidata via SPARQL"
+format:
+  html:
+    embed-resources: true
+engine: julia
+---
+
+## Overview
+
+Queries the Wikidata SPARQL endpoint for the ten most populous cities
+(`wdt:P31 wd:Q515` — instance of city — with the largest `wdt:P1082`
+population value), and loads the results into a `DataFrame`.
+
+## Setup
+
+```{julia}
+using HTTP
+using JSON3
+using DataFrames
+```
+
+## 1. Define the Wikidata SPARQL endpoint
+
+```{julia}
+const WIKIDATA_LIMIT = "https://query.wikidata.org/sparql"
+```
+
+## 2. Write the SPARQL query
+
+Gets cities, their populations, and returns them sorted descending.
+
+```{julia}
+query = """
+SELECT ?cityLabel ?population WHERE {
+  ?city wdt:P31 wd:Q515;          # Instance of city
+        wdt:P1082 ?population.   # Population
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],en". }
+}
+ORDER BY DESC(?population)
+LIMIT 10
+"""
+```
+
+## 3. Configure headers
+
+Crucial: `User-Agent` and `Accept` type.
+
+```{julia}
+headers = [
+    "User-Agent" => "JuliaWikidataClient/1.0 (your-email@example.com)",
+    "Accept" => "application/sparql-results+json"
+]
+```
+
+::: {.callout-note}
+Wikimedia's [User-Agent policy](https://meta.wikimedia.org/wiki/User-Agent_policy)
+for the Wikidata Query Service expects a genuine, identifiable contact —
+requests with a placeholder like `your-email@example.com` can get
+rate-limited or blocked outright. Swap that for a real email (or project
+URL) before relying on this against the live endpoint.
+:::
+
+## 4. Make the HTTP GET request
+
+```{julia}
+response = HTTP.get(WIKIDATA_LIMIT, headers, query = Dict("query" => query))
+```
+
+## 5. Parse the JSON response
+
+```{julia}
+data = JSON3.read(response.body)
+```
+
+## 6. Extract results into a DataFrame
+
+```{julia}
+bindings = data.results.bindings
+
+# Transform the raw JSON bindings into a clean DataFrame
+df = DataFrame(
+    City = [b.cityLabel.value for b in bindings],
+    Population = [parse(Int, b.population.value) for b in bindings]
+)
+```
+
+## Display the results
+
+```{julia}
+println(df)
+```
