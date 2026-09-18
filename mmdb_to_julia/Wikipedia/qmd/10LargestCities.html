@@ -2297,19 +2297,6 @@ var requirejs,require,define;(function(global,setTimeout){var req,s,head,baseEle
      &quot;Accept&quot; =&gt; &quot;application/sparql-results+json&quot;</code></pre>
 </div>
 </div>
-<div class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-Note
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Wikimedia’s <a href="https://meta.wikimedia.org/wiki/User-Agent_policy">User-Agent policy</a> for the Wikidata Query Service expects a genuine, identifiable contact — requests with a placeholder like <code>your-email@example.com</code> can get rate-limited or blocked outright. Swap that for a real email (or project URL) before relying on this against the live endpoint.</p>
-</div>
-</div>
 </section>
 <section id="make-the-http-get-request" class="level2">
 <h2 class="anchored" data-anchor-id="make-the-http-get-request">4. Make the HTTP GET request</h2>
@@ -2326,18 +2313,17 @@ Access-Control-Allow-Origin: *
 Access-Control-Allow-Headers: accept, content-type, content-length, user-agent, api-user-agent
 Cache-Control: public, max-age=300
 Content-Encoding: gzip
-Age: 9
-Accept-Ranges: bytes
+Age: 111
 Vary: Accept, Accept-Encoding
-X-Cache: cp3070 miss, cp3070 pass
-X-Cache-Status: pass
+X-Cache: cp3070 hit, cp3070 pass
+X-Cache-Status: hit-local
 Strict-Transport-Security: max-age=106384710; includeSubDomains; preload
 Report-To: { &quot;group&quot;: &quot;wm_nel&quot;, &quot;max_age&quot;: 604800, &quot;endpoints&quot;: [{ &quot;url&quot;: &quot;https://intake-logging.wikimedia.org/v1/events?stream=w3c.reportingapi.network_error&amp;schema_uri=/w3c/reportingapi/network_error/1.0.0&quot; }] }
 Nel: { &quot;report_to&quot;: &quot;wm_nel&quot;, &quot;max_age&quot;: 604800, &quot;failure_fraction&quot;: 0.05, &quot;success_fraction&quot;: 0.0}
 X-Client-Ip: 62.141.176.1
 Set-Cookie: ******
-X-Request-Id: 9700aeea-d7b0-4ae7-bfc1-a4f7696a280e
-Server-Timing: cache;desc=&quot;pass&quot;, host;desc=&quot;cp3070&quot;,co_id;desc=&quot;1067731370&quot;
+X-Request-Id: 96a689e6-5ff8-492c-8f82-3ae98386ef56
+Server-Timing: cache;desc=&quot;hit-local&quot;, host;desc=&quot;cp3070&quot;,co_id;desc=&quot;1844419834&quot;
 
 &lt;gzip-compressed 2865-byte body omitted&gt;</code></pre>
 </div>

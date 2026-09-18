@@ -54,14 +54,6 @@ headers = [
 ]
 ```
 
-::: {.callout-note}
-Wikimedia's [User-Agent policy](https://meta.wikimedia.org/wiki/User-Agent_policy)
-for the Wikidata Query Service expects a genuine, identifiable contact —
-requests with a placeholder like `your-email@example.com` can get
-rate-limited or blocked outright. Swap that for a real email (or project
-URL) before relying on this against the live endpoint.
-:::
-
 ## 4. Make the HTTP GET request
 
 ```{julia}
