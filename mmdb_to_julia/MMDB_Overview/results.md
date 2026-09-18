@@ -1,4 +1,4 @@
-| computational_taskLabel | computational_task | analytical_solutionLabel | analytical_solution | tested |
+| computational_taskLabel | computational_task | analytical_solutionLabel | analytical_solution | test |
 | --- | --- | --- | --- | --- |
 | determine amplitude of a pendulum (small angle, damped, driven) | [Q6822166](https://portal.mardi4nfdi.de/entity/Q6822166) | mathematical pendulum amplitude (small angle, damped, driven) | [Q6822171](https://portal.mardi4nfdi.de/entity/Q6822171) |  |
 | determine frequency of a pendulum (small angle) | [Q6821156](https://portal.mardi4nfdi.de/entity/Q6821156) | mathematical pendulum frequency (small angle) | [Q6821158](https://portal.mardi4nfdi.de/entity/Q6821158) |  |

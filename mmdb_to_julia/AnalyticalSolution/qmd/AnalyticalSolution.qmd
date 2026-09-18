@@ -1011,6 +1011,30 @@ execute("Q6830767") # rotating cylinders
 nothing  # suppress echo of the returned named tuple
 ```
 
+```{julia}
+execute("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
+nothing  # suppress echo of the returned named tuple
+```
+
+```{julia}
+execute("Q6821441") # determine period of a pendulum (small angle)
+nothing  # suppress echo of the returned named tuple
+```
+
+```{julia}
+execute("Q6821445") # determine period of a pendulum
+nothing  # suppress echo of the returned named tuple
+```
+
+```{julia}
+execute("Q6821442") # determine length of a pendulum (small angle)
+nothing  # suppress echo of the returned named tuple
+```
+```{julia}
+execute("Q6821156") # determine frequency of a pendulum (small angle)
+nothing  # suppress echo of the returned named tuple
+```
+
 ## Appendix: diagnosing an item's role/qualifier structure
 
 `statements_with_role` (and therefore `get_parameters`, `get_inputs`,

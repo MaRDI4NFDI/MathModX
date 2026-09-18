@@ -38,7 +38,7 @@ end
 Convert a parsed SPARQL JSON result (as returned by `sparql_query`) into
 a Markdown pipe table. Column order follows `data.head.vars`, followed by
 any `extra_columns` — these are appended as extra headers with every
-cell left blank (e.g. a "tested" column meant to be checked off by hand
+cell left blank (e.g. a "test" column meant to be checked off by hand
 after reviewing each row, not populated from the query). When
 `as_links` is true, `uri`-typed values are rendered as
 `[label](uri)` — with `label` the URI's last path segment (e.g. a QID)
@@ -50,7 +50,7 @@ an empty cell.
 function sparql_to_markdown_table(
     data;
     as_links::Bool = true,
-    extra_columns::Vector{String} = ["tested"],
+    extra_columns::Vector{String} = ["test"],
 )
     vars = String.(data.head.vars)
     bindings = data.results.bindings
