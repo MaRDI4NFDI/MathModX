@@ -45,10 +45,11 @@ function get_solutions(
                 lang = lang
             )
 
-            symbols = get_string_claims(
+            symbols = get_string_claims_with_qualifier_entity(
                 api,
                 solution_entity;
                 property_label = "in defining formula",
+                qualifier_label = "symbol represents",
                 lang = lang
             )
 
