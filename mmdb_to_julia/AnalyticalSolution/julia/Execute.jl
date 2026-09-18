@@ -5,13 +5,11 @@
 # 
 # Examples
 # ============================================
-# include("Execute.jl")
 # execute("Q6775627") # Kirsch plate-with-hole
 # nothing  # suppress REPL echo of the returned named tuple
 # execute("Q6830767") # rotating cylinders
 # nothing  # suppress REPL echo of the returned named tuple
-# execute("Q6821156") # determine frequency of a pendulum (small angle)
-#   # suppress echo of the returned named tuple
+# include("Execute.jl"); execute("Q6821156"); nothing # determine frequency of a pendulum (small angle)
 # =======================================================
 include("get_parameters.jl")
 include("get_inputs.jl")
