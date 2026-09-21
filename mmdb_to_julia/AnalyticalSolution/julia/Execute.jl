@@ -108,7 +108,11 @@ function execute(qid::String)
         push!(compiled_solutions, merge(sol, (compiled_function = compiled_function,)))
 		
 		#------------------------
-		evaluate_solution(inputs,parameters)
+		evaluate_solution(
+			parameters,
+			inputs,
+			outputs
+		)
 		#------------------------
 		
     end

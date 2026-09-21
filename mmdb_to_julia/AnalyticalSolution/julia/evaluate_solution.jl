@@ -4,8 +4,9 @@
 # ===============================
 
 function evaluate_solution(
+    parameters::Vector{NamedTuple{(:label, :qid, :value), NTuple{3, Any}}},
 	inputs::Vector{NamedTuple{(:label, :qid, :min, :max, :n_values), NTuple{5, Any}}},
-    parameters::Vector{NamedTuple{(:label, :qid, :value), NTuple{3, Any}}}
+	outputs::Vector{NamedTuple{(:label, :qid), NTuple{2, Any}}}
 )
 
 	if length(inputs)==1
@@ -17,7 +18,8 @@ function evaluate_solution(
 		return
 	end
 	
-println(inputs)
 println(parameters)
+println(inputs)
+println(outputs)
 
 end
