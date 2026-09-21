@@ -16,7 +16,8 @@ include("get_inputs.jl")
 include("get_outputs.jl")
 include("get_solutions.jl")
 include("latex_to_function.jl")
-
+include("evaluate_1d.jl")
+include("evaluate_2d.jl")
 
 # ==========================
 # Using the API of MathModDB
@@ -106,6 +107,15 @@ function execute(qid::String)
         symbol_names = [s.symbol for s in sol.symbols]
         compiled_function, _ = latex_to_function(sol.formula, symbol_names, sol.label)
         push!(compiled_solutions, merge(sol, (compiled_function = compiled_function,)))
+		
+		if length(inputs)==1
+			evaluate_1d()
+		elseif length(inputs)==2
+			evaluate_2d()
+		else
+			println("NOT GOOD")
+		end
+		
     end
     solutions = compiled_solutions
     println()
