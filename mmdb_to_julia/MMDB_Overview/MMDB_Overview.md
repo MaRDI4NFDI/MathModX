@@ -7,7 +7,7 @@ https://tinyurl.com/medtbfbb
 | computational_taskLabel | computational_task | analytical_solutionLabel | analytical_solution | test |
 | --- | --- | --- | --- | --- |
 | determine amplitude of a pendulum (small angle, damped, driven) | [Q6822166](https://portal.mardi4nfdi.de/entity/Q6822166) | mathematical pendulum amplitude (small angle, damped, driven) | [Q6822171](https://portal.mardi4nfdi.de/entity/Q6822171) | n.a. |
-| determine frequency of a pendulum (small angle) | [Q6821156](https://portal.mardi4nfdi.de/entity/Q6821156) | mathematical pendulum frequency (small angle) | [Q6821158](https://portal.mardi4nfdi.de/entity/Q6821158) | failed |
+| determine frequency of a pendulum (small angle) | [Q6821156](https://portal.mardi4nfdi.de/entity/Q6821156) | mathematical pendulum frequency (small angle) | [Q6821158](https://portal.mardi4nfdi.de/entity/Q6821158) | pass |
 | determine length of a pendulum (small angle) | [Q6821442](https://portal.mardi4nfdi.de/entity/Q6821442) | mathematical pendulum length (small angle) | [Q6821443](https://portal.mardi4nfdi.de/entity/Q6821443) | failed |
 | determine period of a pendulum | [Q6821445](https://portal.mardi4nfdi.de/entity/Q6821445) | mathematical pendulum period | [Q6821446](https://portal.mardi4nfdi.de/entity/Q6821446) | failed |
 | determine period of a pendulum (small angle) | [Q6821441](https://portal.mardi4nfdi.de/entity/Q6821441) | mathematical pendulum period (small angle) | [Q6821439](https://portal.mardi4nfdi.de/entity/Q6821439) | failed |
