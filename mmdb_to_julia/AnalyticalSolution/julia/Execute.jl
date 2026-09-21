@@ -16,13 +16,12 @@ include("get_inputs.jl")
 include("get_outputs.jl")
 include("get_solutions.jl")
 include("latex_to_function.jl")
-include("evaluate_1d.jl")
-include("evaluate_2d.jl")
+include("evaluate_solution.jl")
 
 # ==========================
 # Using the API of MathModDB
 # ==========================
-const API = "https://portal.mardi4nfdi.de/w/api.php"
+const api = "https://portal.mardi4nfdi.de/w/api.php"
 
 # =============================================
 # Extract everything known about one of MaRDI's
@@ -31,13 +30,13 @@ const API = "https://portal.mardi4nfdi.de/w/api.php"
 function execute(qid::String)
     println()
     println("API of MathModDB:")
-    println(API)
+    println(api)
     println()
 
     # ===============================
     # Identify the computational task
     # ===============================
-    label = get(wb_get_labels(API, [qid]), qid, qid)
+    label = get(wb_get_labels(api, [qid]), qid, qid)
     println("Computational task (Q6534247): ")
     println(label, " (", qid, ")")
     println()
@@ -46,7 +45,7 @@ function execute(qid::String)
     # Get model parameters
     # ====================
     println("Model parameters (Q6480341):")
-    parameters = get_parameters(API, qid)
+    parameters = get_parameters(api, qid)
     for par in parameters
         println(par.label, " (", par.qid, "): ", par.value)
     end
@@ -56,7 +55,7 @@ function execute(qid::String)
     # Get input variables
     # ===================
     println("Input variables (Q6480299):")
-    inputs = get_inputs(API, qid)
+    inputs = get_inputs(api, qid)
     for inp in inputs
         println(inp.label, " (", inp.qid, "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
     end
@@ -66,7 +65,7 @@ function execute(qid::String)
     # Get output variables
     # ====================
     println("Output variables (Q6480295):")
-    outputs = get_outputs(API, qid)
+    outputs = get_outputs(api, qid)
     for out in outputs
         println(out.label, " (", out.qid, ")" )
     end
@@ -77,7 +76,7 @@ function execute(qid::String)
 	# them to (compilable) Julia functions
     # =====================================
     println("Analytical solutions (Q6775641):")
-    solutions = get_solutions(API, qid)
+    solutions = get_solutions(api, qid)
     compiled_solutions = NamedTuple[]
     for sol in solutions
         println(sol.label, " (", sol.qid, ")")
@@ -108,24 +107,20 @@ function execute(qid::String)
         compiled_function, _ = latex_to_function(sol.formula, symbol_names, sol.label)
         push!(compiled_solutions, merge(sol, (compiled_function = compiled_function,)))
 		
-		if length(inputs)==1
-			evaluate_1d()
-		elseif length(inputs)==2
-			evaluate_2d()
-		else
-			println("NOT GOOD")
-		end
+		#------------------------
+		evaluate_solution(inputs,parameters)
+		#------------------------
 		
     end
     solutions = compiled_solutions
     println()
 
-    return (
-        label = label,
-        qid = qid,
-        parameters = parameters,
-        inputs = inputs,
-        outputs = outputs,
-        solutions = solutions
-    );
+#    return (
+#        label = label,
+#        qid = qid,
+#        parameters = parameters,
+#        inputs = inputs,
+#        outputs = outputs,
+#        solutions = solutions
+#    );
 end
