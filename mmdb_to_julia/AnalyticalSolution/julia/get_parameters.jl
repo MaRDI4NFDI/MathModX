@@ -16,28 +16,33 @@ function get_parameters(
 
     result === nothing && return NamedTuple[]
 
-    raw_results = Tuple{String,Float64}[]
+    object_qids = String[]
+    value_by_qid = Dict{String,Float64}()
 
     for statement in result.statements
         object_qid = statement_object_qid(statement)
         object_qid === nothing && continue
 
+        push!(object_qids, object_qid)
+
         qualifiers = get(statement, :qualifiers, nothing)
         qualifiers === nothing && continue
 
         for (_, qualifier_values) in pairs(qualifiers)
+            haskey(value_by_qid, object_qid) && break
+
             for qualifier in qualifier_values
                 value = quantity_amount(qualifier)
                 value === nothing && continue
 
-                push!(raw_results, (object_qid, value))
+                value_by_qid[object_qid] = value
+                break
             end
         end
     end
 
-    isempty(raw_results) && return NamedTuple[]
-
-    object_qids = unique(first.(raw_results))
+    object_qids = unique(object_qids)
+    isempty(object_qids) && return NamedTuple[]
 
     labels = wb_get_labels(
         api,
@@ -49,8 +54,8 @@ function get_parameters(
         (
             label = get(labels, object_qid, object_qid),
             qid = object_qid,
-            value = value
+            value = get(value_by_qid, object_qid, nothing)
         )
-        for (object_qid, value) in raw_results
+        for object_qid in object_qids
     ]
 end

@@ -44,7 +44,7 @@ function latex_to_function(
     rhs_expr = Meta.parse(strip(rhs_str))
     rhs = eval(rhs_expr)
 
-    println("Constructed symbolic expression: ", strip(lhs_str), " = ", rhs)
+    println("  Constructed symbolic expression: ", strip(lhs_str), " = ", rhs)
 
     julia_function = build_function(rhs, vars; expression = Val{false})
 

@@ -42,7 +42,7 @@ function latex_to_julia(tex::String)
     s = replace(s, "}" => ")")
     s = replace(s, r"\s+" => "")
 
-	println("Converted from LaTeX to Julia: ", s)
+	println("  Converted from LaTeX to Julia: ", s)
 
     return s
 end
