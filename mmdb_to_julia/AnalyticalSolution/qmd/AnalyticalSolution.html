@@ -3305,8 +3305,10 @@ Computational task (Q6534247):
 determine resonance of a pendulum (small angle, damped, driven) (Q6822174)
 
 Model parameters (Q6480341):
+vibration frequency (harmonic) (Q6673747): 1.6
 
 Input variables (Q6480299):
+damping coefficient (Q6673912): [0.06, 0.94], n=101
 
 Output variables (Q6480295):
 resonance frequency (Q6822173)
@@ -3314,7 +3316,7 @@ resonance frequency (Q6822173)
 Analytical solutions (Q6775641):
 resonance frequency (Q6822173)
   defining formula: \Omega_{res} \equiv \sqrt {\omega^2-2\kappa^2}
-  symbols: &lt;none found&gt;
+  symbols: \Omega_{res}, \omega, \kappa
 </code></pre>
 </div>
 </div>
@@ -3422,105 +3424,132 @@ mathematical pendulum frequency (small angle) (Q6821158)
 </code></pre>
 </div>
 </div>
+<div id="42" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6822174&quot;</span>) <span class="co"># determine resonance of a pendulum (small angle, damped, driven)</span></span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+API of MathModDB:
+https://portal.mardi4nfdi.de/w/api.php
+
+Computational task (Q6534247): 
+determine resonance of a pendulum (small angle, damped, driven) (Q6822174)
+
+Model parameters (Q6480341):
+vibration frequency (harmonic) (Q6673747): 1.6
+
+Input variables (Q6480299):
+damping coefficient (Q6673912): [0.06, 0.94], n=101
+
+Output variables (Q6480295):
+resonance frequency (Q6822173)
+
+Analytical solutions (Q6775641):
+resonance frequency (Q6822173)
+  defining formula: \Omega_{res} \equiv \sqrt {\omega^2-2\kappa^2}
+  symbols: \Omega_{res}, \omega, \kappa
+</code></pre>
+</div>
+</div>
 </section>
 <section id="appendix-diagnosing-an-items-rolequalifier-structure" class="level2">
 <h2 class="anchored" data-anchor-id="appendix-diagnosing-an-items-rolequalifier-structure">Appendix: diagnosing an item’s role/qualifier structure</h2>
 <p><code>statements_with_role</code> (and therefore <code>get_parameters</code>, <code>get_inputs</code>, <code>get_outputs</code>, and <code>get_solutions</code>) silently return nothing/empty whenever an item doesn’t use the expected <code>&quot;object has role&quot;</code> qualifier, or doesn’t have a value labelled the way this notebook expects (e.g. <code>&quot;parameter&quot;</code>, <code>&quot;input&quot;</code>). This diagnostic walks a single item’s raw claims directly — listing every qualifier property used anywhere on it, every candidate “role”-like property and the distinct role values that actually occur, and per-top-level-property statement/qualifier counts — so you can see the model’s actual PID/QID vocabulary on a new item and update the role labels above if MathModDB names things differently there.</p>
-<div id="42" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>QID <span class="op">=</span> <span class="st">&quot;Q6775627&quot;</span></span>
-<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a>entity <span class="op">=</span> <span class="fu">wb_get_entity_claims</span>(API, QID)</span>
-<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a>claims <span class="op">=</span> <span class="fu">get</span>(entity, <span class="op">:</span>claims, <span class="cn">nothing</span>)</span>
-<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> claims <span class="op">===</span> <span class="cn">nothing</span></span>
-<span id="cb41-7"><a href="#cb41-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;No claims found for &quot;</span>, QID, <span class="st">&quot; -- check the QID and API URL.&quot;</span>)</span>
-<span id="cb41-8"><a href="#cb41-8" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span></span>
-<span id="cb41-9"><a href="#cb41-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
-<span id="cb41-10"><a href="#cb41-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1. List every qualifier property used anywhere on this item</span></span>
-<span id="cb41-11"><a href="#cb41-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
-<span id="cb41-12"><a href="#cb41-12" aria-hidden="true" tabindex="-1"></a>    qualifier_pids <span class="op">=</span> <span class="fu">Set</span><span class="dt">{String}</span>()</span>
-<span id="cb41-13"><a href="#cb41-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (_, statements) <span class="kw">in</span> <span class="fu">pairs</span>(claims)</span>
-<span id="cb41-14"><a href="#cb41-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> statement <span class="kw">in</span> statements</span>
-<span id="cb41-15"><a href="#cb41-15" aria-hidden="true" tabindex="-1"></a>            qualifiers <span class="op">=</span> <span class="fu">get</span>(statement, <span class="op">:</span>qualifiers, <span class="cn">nothing</span>)</span>
-<span id="cb41-16"><a href="#cb41-16" aria-hidden="true" tabindex="-1"></a>            qualifiers <span class="op">===</span> <span class="cn">nothing</span> <span class="op">&amp;&amp;</span> <span class="cf">continue</span></span>
-<span id="cb41-17"><a href="#cb41-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> pid <span class="kw">in</span> <span class="fu">keys</span>(qualifiers)</span>
-<span id="cb41-18"><a href="#cb41-18" aria-hidden="true" tabindex="-1"></a>                <span class="fu">push!</span>(qualifier_pids, <span class="fu">String</span>(pid))</span>
-<span id="cb41-19"><a href="#cb41-19" aria-hidden="true" tabindex="-1"></a>            <span class="cf">end</span></span>
-<span id="cb41-20"><a href="#cb41-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">end</span></span>
-<span id="cb41-21"><a href="#cb41-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
-<span id="cb41-22"><a href="#cb41-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-23"><a href="#cb41-23" aria-hidden="true" tabindex="-1"></a>    qualifier_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(API, <span class="fu">collect</span>(qualifier_pids))</span>
-<span id="cb41-24"><a href="#cb41-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-25"><a href="#cb41-25" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;=== Qualifier properties found on &quot;</span>, QID, <span class="st">&quot; ===&quot;</span>)</span>
-<span id="cb41-26"><a href="#cb41-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (pid, label) <span class="kw">in</span> qualifier_labels</span>
-<span id="cb41-27"><a href="#cb41-27" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;  &quot;</span>, pid, <span class="st">&quot;: &quot;</span>, label)</span>
-<span id="cb41-28"><a href="#cb41-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
-<span id="cb41-29"><a href="#cb41-29" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>()</span>
-<span id="cb41-30"><a href="#cb41-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-31"><a href="#cb41-31" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
-<span id="cb41-32"><a href="#cb41-32" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 2. Find the PID(s) whose label looks like &quot;object has role&quot;</span></span>
-<span id="cb41-33"><a href="#cb41-33" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
-<span id="cb41-34"><a href="#cb41-34" aria-hidden="true" tabindex="-1"></a>    role_pids <span class="op">=</span> [pid for (pid, label) <span class="kw">in</span> qualifier_labels</span>
-<span id="cb41-35"><a href="#cb41-35" aria-hidden="true" tabindex="-1"></a>                 if <span class="fu">occursin</span>(<span class="st">&quot;role&quot;</span>, <span class="fu">lowercase</span>(label))]</span>
-<span id="cb41-36"><a href="#cb41-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-37"><a href="#cb41-37" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="fu">isempty</span>(role_pids)</span>
-<span id="cb41-38"><a href="#cb41-38" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;No qualifier property with &#39;role&#39; in its label was found.&quot;</span>)</span>
-<span id="cb41-39"><a href="#cb41-39" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;=&gt; The role-based lookup in wikibase_helpers.jl cannot work&quot;</span>)</span>
-<span id="cb41-40"><a href="#cb41-40" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;   until we know the correct property label/PID.&quot;</span>)</span>
-<span id="cb41-41"><a href="#cb41-41" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span></span>
-<span id="cb41-42"><a href="#cb41-42" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;=== Candidate &#39;role&#39; properties: &quot;</span>, role_pids, <span class="st">&quot; ===</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb41-43"><a href="#cb41-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-44"><a href="#cb41-44" aria-hidden="true" tabindex="-1"></a>        <span class="co"># -------------------------------------------------------</span></span>
-<span id="cb41-45"><a href="#cb41-45" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 3. For each candidate role property, list every distinct</span></span>
-<span id="cb41-46"><a href="#cb41-46" aria-hidden="true" tabindex="-1"></a>        <span class="co">#    role value (QID + label) that actually appears</span></span>
-<span id="cb41-47"><a href="#cb41-47" aria-hidden="true" tabindex="-1"></a>        <span class="co"># -------------------------------------------------------</span></span>
-<span id="cb41-48"><a href="#cb41-48" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> role_pid <span class="kw">in</span> role_pids</span>
-<span id="cb41-49"><a href="#cb41-49" aria-hidden="true" tabindex="-1"></a>            role_pid_symbol <span class="op">=</span> <span class="fu">Symbol</span>(role_pid)</span>
-<span id="cb41-50"><a href="#cb41-50" aria-hidden="true" tabindex="-1"></a>            candidate_role_qids <span class="op">=</span> <span class="fu">Set</span><span class="dt">{String}</span>()</span>
-<span id="cb41-51"><a href="#cb41-51" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-52"><a href="#cb41-52" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> (_, statements) <span class="kw">in</span> <span class="fu">pairs</span>(claims)</span>
-<span id="cb41-53"><a href="#cb41-53" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> statement <span class="kw">in</span> statements</span>
-<span id="cb41-54"><a href="#cb41-54" aria-hidden="true" tabindex="-1"></a>                    qualifiers <span class="op">=</span> <span class="fu">get</span>(statement, <span class="op">:</span>qualifiers, <span class="cn">nothing</span>)</span>
-<span id="cb41-55"><a href="#cb41-55" aria-hidden="true" tabindex="-1"></a>                    qualifiers <span class="op">===</span> <span class="cn">nothing</span> <span class="op">&amp;&amp;</span> <span class="cf">continue</span></span>
-<span id="cb41-56"><a href="#cb41-56" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-57"><a href="#cb41-57" aria-hidden="true" tabindex="-1"></a>                    role_qualifiers <span class="op">=</span> <span class="fu">get</span>(qualifiers, role_pid_symbol, <span class="cn">nothing</span>)</span>
-<span id="cb41-58"><a href="#cb41-58" aria-hidden="true" tabindex="-1"></a>                    role_qualifiers <span class="op">===</span> <span class="cn">nothing</span> <span class="op">&amp;&amp;</span> <span class="cf">continue</span></span>
-<span id="cb41-59"><a href="#cb41-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-60"><a href="#cb41-60" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">for</span> qualifier <span class="kw">in</span> role_qualifiers</span>
-<span id="cb41-61"><a href="#cb41-61" aria-hidden="true" tabindex="-1"></a>                        rq <span class="op">=</span> <span class="fu">entity_qid</span>(qualifier)</span>
-<span id="cb41-62"><a href="#cb41-62" aria-hidden="true" tabindex="-1"></a>                        rq <span class="op">===</span> <span class="cn">nothing</span> <span class="op">||</span> <span class="fu">push!</span>(candidate_role_qids, rq)</span>
-<span id="cb41-63"><a href="#cb41-63" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">end</span></span>
-<span id="cb41-64"><a href="#cb41-64" aria-hidden="true" tabindex="-1"></a>                <span class="cf">end</span></span>
-<span id="cb41-65"><a href="#cb41-65" aria-hidden="true" tabindex="-1"></a>            <span class="cf">end</span></span>
-<span id="cb41-66"><a href="#cb41-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-67"><a href="#cb41-67" aria-hidden="true" tabindex="-1"></a>            role_value_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(API, <span class="fu">collect</span>(candidate_role_qids))</span>
-<span id="cb41-68"><a href="#cb41-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-69"><a href="#cb41-69" aria-hidden="true" tabindex="-1"></a>            <span class="fu">println</span>(<span class="st">&quot;Property &quot;</span>, role_pid, <span class="st">&quot; (&quot;</span>, qualifier_labels[role_pid], <span class="st">&quot;) has values:&quot;</span>)</span>
-<span id="cb41-70"><a href="#cb41-70" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> (qid, label) <span class="kw">in</span> role_value_labels</span>
-<span id="cb41-71"><a href="#cb41-71" aria-hidden="true" tabindex="-1"></a>                <span class="fu">println</span>(<span class="st">&quot;  &quot;</span>, qid, <span class="st">&quot;: &quot;</span>, label)</span>
-<span id="cb41-72"><a href="#cb41-72" aria-hidden="true" tabindex="-1"></a>            <span class="cf">end</span></span>
-<span id="cb41-73"><a href="#cb41-73" aria-hidden="true" tabindex="-1"></a>            <span class="fu">println</span>()</span>
-<span id="cb41-74"><a href="#cb41-74" aria-hidden="true" tabindex="-1"></a>        <span class="cf">end</span></span>
-<span id="cb41-75"><a href="#cb41-75" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
-<span id="cb41-76"><a href="#cb41-76" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-77"><a href="#cb41-77" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
-<span id="cb41-78"><a href="#cb41-78" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 4. Also show, per top-level property, how many statements</span></span>
-<span id="cb41-79"><a href="#cb41-79" aria-hidden="true" tabindex="-1"></a>    <span class="co">#    exist and how many carry qualifiers -- helps spot whether</span></span>
-<span id="cb41-80"><a href="#cb41-80" aria-hidden="true" tabindex="-1"></a>    <span class="co">#    outputs are modelled as claims at all, and on which property</span></span>
-<span id="cb41-81"><a href="#cb41-81" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
-<span id="cb41-82"><a href="#cb41-82" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;=== Top-level properties with statement/qualifier counts ===&quot;</span>)</span>
-<span id="cb41-83"><a href="#cb41-83" aria-hidden="true" tabindex="-1"></a>    top_pids <span class="op">=</span> <span class="fu">Set</span><span class="dt">{String}</span>()</span>
-<span id="cb41-84"><a href="#cb41-84" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (pid, _) <span class="kw">in</span> <span class="fu">pairs</span>(claims)</span>
-<span id="cb41-85"><a href="#cb41-85" aria-hidden="true" tabindex="-1"></a>        <span class="fu">push!</span>(top_pids, <span class="fu">String</span>(pid))</span>
-<span id="cb41-86"><a href="#cb41-86" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
-<span id="cb41-87"><a href="#cb41-87" aria-hidden="true" tabindex="-1"></a>    top_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(API, <span class="fu">collect</span>(top_pids))</span>
-<span id="cb41-88"><a href="#cb41-88" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb41-89"><a href="#cb41-89" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (pid, statements) <span class="kw">in</span> <span class="fu">pairs</span>(claims)</span>
-<span id="cb41-90"><a href="#cb41-90" aria-hidden="true" tabindex="-1"></a>        n_with_qual <span class="op">=</span> <span class="fu">count</span>(s <span class="op">-&gt;</span> <span class="fu">get</span>(s, <span class="op">:</span>qualifiers, <span class="cn">nothing</span>) <span class="op">!==</span> <span class="cn">nothing</span>, statements)</span>
-<span id="cb41-91"><a href="#cb41-91" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;  &quot;</span>, pid, <span class="st">&quot; (&quot;</span>, <span class="fu">get</span>(top_labels, <span class="fu">String</span>(pid), <span class="st">&quot;?&quot;</span>), <span class="st">&quot;): &quot;</span>,</span>
-<span id="cb41-92"><a href="#cb41-92" aria-hidden="true" tabindex="-1"></a>                <span class="fu">length</span>(statements), <span class="st">&quot; statement(s), &quot;</span>, n_with_qual, <span class="st">&quot; with qualifiers&quot;</span>)</span>
-<span id="cb41-93"><a href="#cb41-93" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
-<span id="cb41-94"><a href="#cb41-94" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="44" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>QID <span class="op">=</span> <span class="st">&quot;Q6775627&quot;</span></span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>entity <span class="op">=</span> <span class="fu">wb_get_entity_claims</span>(API, QID)</span>
+<span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a>claims <span class="op">=</span> <span class="fu">get</span>(entity, <span class="op">:</span>claims, <span class="cn">nothing</span>)</span>
+<span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-6"><a href="#cb43-6" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> claims <span class="op">===</span> <span class="cn">nothing</span></span>
+<span id="cb43-7"><a href="#cb43-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;No claims found for &quot;</span>, QID, <span class="st">&quot; -- check the QID and API URL.&quot;</span>)</span>
+<span id="cb43-8"><a href="#cb43-8" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span></span>
+<span id="cb43-9"><a href="#cb43-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
+<span id="cb43-10"><a href="#cb43-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1. List every qualifier property used anywhere on this item</span></span>
+<span id="cb43-11"><a href="#cb43-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
+<span id="cb43-12"><a href="#cb43-12" aria-hidden="true" tabindex="-1"></a>    qualifier_pids <span class="op">=</span> <span class="fu">Set</span><span class="dt">{String}</span>()</span>
+<span id="cb43-13"><a href="#cb43-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (_, statements) <span class="kw">in</span> <span class="fu">pairs</span>(claims)</span>
+<span id="cb43-14"><a href="#cb43-14" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> statement <span class="kw">in</span> statements</span>
+<span id="cb43-15"><a href="#cb43-15" aria-hidden="true" tabindex="-1"></a>            qualifiers <span class="op">=</span> <span class="fu">get</span>(statement, <span class="op">:</span>qualifiers, <span class="cn">nothing</span>)</span>
+<span id="cb43-16"><a href="#cb43-16" aria-hidden="true" tabindex="-1"></a>            qualifiers <span class="op">===</span> <span class="cn">nothing</span> <span class="op">&amp;&amp;</span> <span class="cf">continue</span></span>
+<span id="cb43-17"><a href="#cb43-17" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> pid <span class="kw">in</span> <span class="fu">keys</span>(qualifiers)</span>
+<span id="cb43-18"><a href="#cb43-18" aria-hidden="true" tabindex="-1"></a>                <span class="fu">push!</span>(qualifier_pids, <span class="fu">String</span>(pid))</span>
+<span id="cb43-19"><a href="#cb43-19" aria-hidden="true" tabindex="-1"></a>            <span class="cf">end</span></span>
+<span id="cb43-20"><a href="#cb43-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">end</span></span>
+<span id="cb43-21"><a href="#cb43-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb43-22"><a href="#cb43-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-23"><a href="#cb43-23" aria-hidden="true" tabindex="-1"></a>    qualifier_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(API, <span class="fu">collect</span>(qualifier_pids))</span>
+<span id="cb43-24"><a href="#cb43-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-25"><a href="#cb43-25" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;=== Qualifier properties found on &quot;</span>, QID, <span class="st">&quot; ===&quot;</span>)</span>
+<span id="cb43-26"><a href="#cb43-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (pid, label) <span class="kw">in</span> qualifier_labels</span>
+<span id="cb43-27"><a href="#cb43-27" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;  &quot;</span>, pid, <span class="st">&quot;: &quot;</span>, label)</span>
+<span id="cb43-28"><a href="#cb43-28" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb43-29"><a href="#cb43-29" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>()</span>
+<span id="cb43-30"><a href="#cb43-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-31"><a href="#cb43-31" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
+<span id="cb43-32"><a href="#cb43-32" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 2. Find the PID(s) whose label looks like &quot;object has role&quot;</span></span>
+<span id="cb43-33"><a href="#cb43-33" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
+<span id="cb43-34"><a href="#cb43-34" aria-hidden="true" tabindex="-1"></a>    role_pids <span class="op">=</span> [pid for (pid, label) <span class="kw">in</span> qualifier_labels</span>
+<span id="cb43-35"><a href="#cb43-35" aria-hidden="true" tabindex="-1"></a>                 if <span class="fu">occursin</span>(<span class="st">&quot;role&quot;</span>, <span class="fu">lowercase</span>(label))]</span>
+<span id="cb43-36"><a href="#cb43-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-37"><a href="#cb43-37" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="fu">isempty</span>(role_pids)</span>
+<span id="cb43-38"><a href="#cb43-38" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;No qualifier property with &#39;role&#39; in its label was found.&quot;</span>)</span>
+<span id="cb43-39"><a href="#cb43-39" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;=&gt; The role-based lookup in wikibase_helpers.jl cannot work&quot;</span>)</span>
+<span id="cb43-40"><a href="#cb43-40" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;   until we know the correct property label/PID.&quot;</span>)</span>
+<span id="cb43-41"><a href="#cb43-41" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span></span>
+<span id="cb43-42"><a href="#cb43-42" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;=== Candidate &#39;role&#39; properties: &quot;</span>, role_pids, <span class="st">&quot; ===</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb43-43"><a href="#cb43-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-44"><a href="#cb43-44" aria-hidden="true" tabindex="-1"></a>        <span class="co"># -------------------------------------------------------</span></span>
+<span id="cb43-45"><a href="#cb43-45" aria-hidden="true" tabindex="-1"></a>        <span class="co"># 3. For each candidate role property, list every distinct</span></span>
+<span id="cb43-46"><a href="#cb43-46" aria-hidden="true" tabindex="-1"></a>        <span class="co">#    role value (QID + label) that actually appears</span></span>
+<span id="cb43-47"><a href="#cb43-47" aria-hidden="true" tabindex="-1"></a>        <span class="co"># -------------------------------------------------------</span></span>
+<span id="cb43-48"><a href="#cb43-48" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> role_pid <span class="kw">in</span> role_pids</span>
+<span id="cb43-49"><a href="#cb43-49" aria-hidden="true" tabindex="-1"></a>            role_pid_symbol <span class="op">=</span> <span class="fu">Symbol</span>(role_pid)</span>
+<span id="cb43-50"><a href="#cb43-50" aria-hidden="true" tabindex="-1"></a>            candidate_role_qids <span class="op">=</span> <span class="fu">Set</span><span class="dt">{String}</span>()</span>
+<span id="cb43-51"><a href="#cb43-51" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-52"><a href="#cb43-52" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> (_, statements) <span class="kw">in</span> <span class="fu">pairs</span>(claims)</span>
+<span id="cb43-53"><a href="#cb43-53" aria-hidden="true" tabindex="-1"></a>                <span class="cf">for</span> statement <span class="kw">in</span> statements</span>
+<span id="cb43-54"><a href="#cb43-54" aria-hidden="true" tabindex="-1"></a>                    qualifiers <span class="op">=</span> <span class="fu">get</span>(statement, <span class="op">:</span>qualifiers, <span class="cn">nothing</span>)</span>
+<span id="cb43-55"><a href="#cb43-55" aria-hidden="true" tabindex="-1"></a>                    qualifiers <span class="op">===</span> <span class="cn">nothing</span> <span class="op">&amp;&amp;</span> <span class="cf">continue</span></span>
+<span id="cb43-56"><a href="#cb43-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-57"><a href="#cb43-57" aria-hidden="true" tabindex="-1"></a>                    role_qualifiers <span class="op">=</span> <span class="fu">get</span>(qualifiers, role_pid_symbol, <span class="cn">nothing</span>)</span>
+<span id="cb43-58"><a href="#cb43-58" aria-hidden="true" tabindex="-1"></a>                    role_qualifiers <span class="op">===</span> <span class="cn">nothing</span> <span class="op">&amp;&amp;</span> <span class="cf">continue</span></span>
+<span id="cb43-59"><a href="#cb43-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-60"><a href="#cb43-60" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">for</span> qualifier <span class="kw">in</span> role_qualifiers</span>
+<span id="cb43-61"><a href="#cb43-61" aria-hidden="true" tabindex="-1"></a>                        rq <span class="op">=</span> <span class="fu">entity_qid</span>(qualifier)</span>
+<span id="cb43-62"><a href="#cb43-62" aria-hidden="true" tabindex="-1"></a>                        rq <span class="op">===</span> <span class="cn">nothing</span> <span class="op">||</span> <span class="fu">push!</span>(candidate_role_qids, rq)</span>
+<span id="cb43-63"><a href="#cb43-63" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">end</span></span>
+<span id="cb43-64"><a href="#cb43-64" aria-hidden="true" tabindex="-1"></a>                <span class="cf">end</span></span>
+<span id="cb43-65"><a href="#cb43-65" aria-hidden="true" tabindex="-1"></a>            <span class="cf">end</span></span>
+<span id="cb43-66"><a href="#cb43-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-67"><a href="#cb43-67" aria-hidden="true" tabindex="-1"></a>            role_value_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(API, <span class="fu">collect</span>(candidate_role_qids))</span>
+<span id="cb43-68"><a href="#cb43-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-69"><a href="#cb43-69" aria-hidden="true" tabindex="-1"></a>            <span class="fu">println</span>(<span class="st">&quot;Property &quot;</span>, role_pid, <span class="st">&quot; (&quot;</span>, qualifier_labels[role_pid], <span class="st">&quot;) has values:&quot;</span>)</span>
+<span id="cb43-70"><a href="#cb43-70" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> (qid, label) <span class="kw">in</span> role_value_labels</span>
+<span id="cb43-71"><a href="#cb43-71" aria-hidden="true" tabindex="-1"></a>                <span class="fu">println</span>(<span class="st">&quot;  &quot;</span>, qid, <span class="st">&quot;: &quot;</span>, label)</span>
+<span id="cb43-72"><a href="#cb43-72" aria-hidden="true" tabindex="-1"></a>            <span class="cf">end</span></span>
+<span id="cb43-73"><a href="#cb43-73" aria-hidden="true" tabindex="-1"></a>            <span class="fu">println</span>()</span>
+<span id="cb43-74"><a href="#cb43-74" aria-hidden="true" tabindex="-1"></a>        <span class="cf">end</span></span>
+<span id="cb43-75"><a href="#cb43-75" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb43-76"><a href="#cb43-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-77"><a href="#cb43-77" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
+<span id="cb43-78"><a href="#cb43-78" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 4. Also show, per top-level property, how many statements</span></span>
+<span id="cb43-79"><a href="#cb43-79" aria-hidden="true" tabindex="-1"></a>    <span class="co">#    exist and how many carry qualifiers -- helps spot whether</span></span>
+<span id="cb43-80"><a href="#cb43-80" aria-hidden="true" tabindex="-1"></a>    <span class="co">#    outputs are modelled as claims at all, and on which property</span></span>
+<span id="cb43-81"><a href="#cb43-81" aria-hidden="true" tabindex="-1"></a>    <span class="co"># -----------------------------------------------------------</span></span>
+<span id="cb43-82"><a href="#cb43-82" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;=== Top-level properties with statement/qualifier counts ===&quot;</span>)</span>
+<span id="cb43-83"><a href="#cb43-83" aria-hidden="true" tabindex="-1"></a>    top_pids <span class="op">=</span> <span class="fu">Set</span><span class="dt">{String}</span>()</span>
+<span id="cb43-84"><a href="#cb43-84" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (pid, _) <span class="kw">in</span> <span class="fu">pairs</span>(claims)</span>
+<span id="cb43-85"><a href="#cb43-85" aria-hidden="true" tabindex="-1"></a>        <span class="fu">push!</span>(top_pids, <span class="fu">String</span>(pid))</span>
+<span id="cb43-86"><a href="#cb43-86" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb43-87"><a href="#cb43-87" aria-hidden="true" tabindex="-1"></a>    top_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(API, <span class="fu">collect</span>(top_pids))</span>
+<span id="cb43-88"><a href="#cb43-88" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb43-89"><a href="#cb43-89" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (pid, statements) <span class="kw">in</span> <span class="fu">pairs</span>(claims)</span>
+<span id="cb43-90"><a href="#cb43-90" aria-hidden="true" tabindex="-1"></a>        n_with_qual <span class="op">=</span> <span class="fu">count</span>(s <span class="op">-&gt;</span> <span class="fu">get</span>(s, <span class="op">:</span>qualifiers, <span class="cn">nothing</span>) <span class="op">!==</span> <span class="cn">nothing</span>, statements)</span>
+<span id="cb43-91"><a href="#cb43-91" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;  &quot;</span>, pid, <span class="st">&quot; (&quot;</span>, <span class="fu">get</span>(top_labels, <span class="fu">String</span>(pid), <span class="st">&quot;?&quot;</span>), <span class="st">&quot;): &quot;</span>,</span>
+<span id="cb43-92"><a href="#cb43-92" aria-hidden="true" tabindex="-1"></a>                <span class="fu">length</span>(statements), <span class="st">&quot; statement(s), &quot;</span>, n_with_qual, <span class="st">&quot; with qualifiers&quot;</span>)</span>
+<span id="cb43-93"><a href="#cb43-93" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
+<span id="cb43-94"><a href="#cb43-94" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>=== Qualifier properties found on Q6775627 ===
   P1615: maximum value
