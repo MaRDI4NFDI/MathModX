@@ -20,6 +20,7 @@ function latex_to_julia(tex::String)
     s = replace(s, r"\\sigma" => "σ")
     s = replace(s, r"\\theta" => "θ")
     s = replace(s, r"\\omega" => "ω")
+    s = replace(s, r"\\pi"    => "π")
 
     # Other letter-like symbols
     s = replace(s, r"\\ell" => "ℓ")
