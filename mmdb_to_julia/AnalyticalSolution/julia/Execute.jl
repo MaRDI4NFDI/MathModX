@@ -29,8 +29,8 @@ const api = "https://portal.mardi4nfdi.de/w/api.php"
 # =============================================
 function execute(qid::String)
     println()
-    println("API of MathModDB:")
-    println(api)
+    println("API of MathModDB knowledge graph:")
+    println("-> ", api)
     println()
 
     # ===============================
@@ -38,7 +38,7 @@ function execute(qid::String)
     # ===============================
     label = get(wb_get_labels(api, [qid]), qid, qid)
     println("Computational task (Q6534247): ")
-    println(label, " (", qid, ")")
+    println("-> ", label, " (", qid, ")")
     println()
 
     # ====================
@@ -106,18 +106,21 @@ function execute(qid::String)
         symbol_names = [s.symbol for s in sol.symbols]
         compiled_function, _ = latex_to_function(sol.formula, symbol_names, sol.label)
         push!(compiled_solutions, merge(sol, (compiled_function = compiled_function,)))
-		
-		#------------------------
-		evaluate_solution(
-			parameters,
-			inputs,
-			outputs
-		)
-		#------------------------
-		
     end
     solutions = compiled_solutions
     println()
+
+    # ==========================================
+    # Build the @parameters/@variables-tagged
+    # system and evaluate each compiled solution
+    # over the input grid
+    # ==========================================
+    evaluate_solution(
+        parameters,
+        inputs,
+        outputs,
+        solutions
+    )
 
 #    return (
 #        label = label,
