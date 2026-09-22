@@ -38,7 +38,7 @@ using Symbolics
 using ModelingToolkit
 using LaTeXStrings
 
-const API = "https://portal.mardi4nfdi.de/w/api.php"
+const api = "https://portal.mardi4nfdi.de/w/api.php"
 ```
 
 ## Low-level MathModDB / Wikibase API helpers
@@ -936,25 +936,25 @@ MathModDB knows about it.
 ```{julia}
 function execute(qid::String)
     println()
-    println("API of MathModDB:")
-    println(API)
+    println("API of MathModDB knowledge graph:")
+    println("-> ", api)
     println()
 
     # ============================================
     # Identify the computational task
     # ============================================
-    label = get(wb_get_labels(API, [qid]), qid, qid)
+    label = get(wb_get_labels(api, [qid]), qid, qid)
     println("Computational task (Q6534247): ")
-    println(label, " (", qid, ")")
+    println("-> ", label, " (", qid, ")")
     println()
 
     # ====================
     # Get model parameters
     # ====================
     println("Model parameters (Q6480341):")
-    parameters = get_parameters(API, qid)
-    for par in parameters
-        println(par.label, " (", par.qid, "): ", par.value)
+    parameters = get_parameters(api, qid)
+    for (i,par) in enumerate(parameters)
+        println("$i: ", par.label, " (", par.qid, "): ", par.value)
     end
     println()
 
@@ -962,9 +962,9 @@ function execute(qid::String)
     # Get input variables
     # ===================
     println("Input variables (Q6480299):")
-    inputs = get_inputs(API, qid)
-    for inp in inputs
-        println(inp.label, " (", inp.qid, "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
+    inputs = get_inputs(api, qid)
+    for (i,inp) in enumerate(inputs)
+        println("$i: ", inp.label, " (", inp.qid, "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
     end
     println()
 
@@ -972,9 +972,9 @@ function execute(qid::String)
     # Get output variables
     # ====================
     println("Output variables (Q6480295):")
-    outputs = get_outputs(API, qid)
-    for out in outputs
-        println(out.label, " (", out.qid, ")" )
+    outputs = get_outputs(api, qid)
+    for (i,out) in enumerate(outputs)
+        println("$i: ", out.label, " (", out.qid, ")" )
     end
     println()
 
@@ -982,7 +982,7 @@ function execute(qid::String)
     # Get analytical solutions
     # ========================
     println("Analytical solutions (Q6775641):")
-    solutions = get_solutions(API, qid)
+    solutions = get_solutions(api, qid)
     for sol in solutions
         formula_line = sol.formula === nothing ?
             "\\text{  defining formula: <not found>}" :
@@ -1072,7 +1072,7 @@ MathModDB names things differently there.
 ```{julia}
 QID = "Q6775627"
 
-entity = wb_get_entity_claims(API, QID)
+entity = wb_get_entity_claims(api, QID)
 claims = get(entity, :claims, nothing)
 
 if claims === nothing
@@ -1092,7 +1092,7 @@ else
         end
     end
 
-    qualifier_labels = wb_get_labels(API, collect(qualifier_pids))
+    qualifier_labels = wb_get_labels(api, collect(qualifier_pids))
 
     println("=== Qualifier properties found on ", QID, " ===")
     for (pid, label) in qualifier_labels
@@ -1136,7 +1136,7 @@ else
                 end
             end
 
-            role_value_labels = wb_get_labels(API, collect(candidate_role_qids))
+            role_value_labels = wb_get_labels(api, collect(candidate_role_qids))
 
             println("Property ", role_pid, " (", qualifier_labels[role_pid], ") has values:")
             for (qid, label) in role_value_labels
@@ -1156,7 +1156,7 @@ else
     for (pid, _) in pairs(claims)
         push!(top_pids, String(pid))
     end
-    top_labels = wb_get_labels(API, collect(top_pids))
+    top_labels = wb_get_labels(api, collect(top_pids))
 
     for (pid, statements) in pairs(claims)
         n_with_qual = count(s -> get(s, :qualifiers, nothing) !== nothing, statements)

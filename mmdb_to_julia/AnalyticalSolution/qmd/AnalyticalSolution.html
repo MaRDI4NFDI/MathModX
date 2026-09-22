@@ -2387,7 +2387,7 @@ window.Quarto = {
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">ModelingToolkit</span></span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">using</span> <span class="bu">LaTeXStrings</span></span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> API <span class="op">=</span> <span class="st">&quot;https://portal.mardi4nfdi.de/w/api.php&quot;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> api <span class="op">=</span> <span class="st">&quot;https://portal.mardi4nfdi.de/w/api.php&quot;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="1">
 <pre><code>&quot;https://portal.mardi4nfdi.de/w/api.php&quot;</code></pre>
 </div>
@@ -3291,25 +3291,25 @@ Warning
 <div id="26" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">execute</span>(qid<span class="op">::</span><span class="dt">String</span>)</span>
 <span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>()</span>
-<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;API of MathModDB:&quot;</span>)</span>
-<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(API)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;API of MathModDB knowledge graph:&quot;</span>)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;-&gt; &quot;</span>, api)</span>
 <span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>()</span>
 <span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ============================================</span></span>
 <span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Identify the computational task</span></span>
 <span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ============================================</span></span>
-<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    label <span class="op">=</span> <span class="fu">get</span>(<span class="fu">wb_get_labels</span>(API, [qid]), qid, qid)</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    label <span class="op">=</span> <span class="fu">get</span>(<span class="fu">wb_get_labels</span>(api, [qid]), qid, qid)</span>
 <span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;Computational task (Q6534247): &quot;</span>)</span>
-<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(label, <span class="st">&quot; (&quot;</span>, qid, <span class="st">&quot;)&quot;</span>)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;-&gt; &quot;</span>, label, <span class="st">&quot; (&quot;</span>, qid, <span class="st">&quot;)&quot;</span>)</span>
 <span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>()</span>
 <span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ====================</span></span>
 <span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Get model parameters</span></span>
 <span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ====================</span></span>
 <span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;Model parameters (Q6480341):&quot;</span>)</span>
-<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>    parameters <span class="op">=</span> <span class="fu">get_parameters</span>(API, qid)</span>
-<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> par <span class="kw">in</span> parameters</span>
-<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(par.label, <span class="st">&quot; (&quot;</span>, par.qid, <span class="st">&quot;): &quot;</span>, par.value)</span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>    parameters <span class="op">=</span> <span class="fu">get_parameters</span>(api, qid)</span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (i,par) <span class="kw">in</span> <span class="fu">enumerate</span>(parameters)</span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;</span><span class="sc">$</span>i<span class="st">: &quot;</span>, par.label, <span class="st">&quot; (&quot;</span>, par.qid, <span class="st">&quot;): &quot;</span>, par.value)</span>
 <span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
 <span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>()</span>
 <span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a></span>
@@ -3317,9 +3317,9 @@ Warning
 <span id="cb25-26"><a href="#cb25-26" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Get input variables</span></span>
 <span id="cb25-27"><a href="#cb25-27" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ===================</span></span>
 <span id="cb25-28"><a href="#cb25-28" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;Input variables (Q6480299):&quot;</span>)</span>
-<span id="cb25-29"><a href="#cb25-29" aria-hidden="true" tabindex="-1"></a>    inputs <span class="op">=</span> <span class="fu">get_inputs</span>(API, qid)</span>
-<span id="cb25-30"><a href="#cb25-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> inp <span class="kw">in</span> inputs</span>
-<span id="cb25-31"><a href="#cb25-31" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(inp.label, <span class="st">&quot; (&quot;</span>, inp.qid, <span class="st">&quot;): [&quot;</span>, inp.min, <span class="st">&quot;, &quot;</span>, inp.max, <span class="st">&quot;], n=&quot;</span>, inp.n_values)</span>
+<span id="cb25-29"><a href="#cb25-29" aria-hidden="true" tabindex="-1"></a>    inputs <span class="op">=</span> <span class="fu">get_inputs</span>(api, qid)</span>
+<span id="cb25-30"><a href="#cb25-30" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (i,inp) <span class="kw">in</span> <span class="fu">enumerate</span>(inputs)</span>
+<span id="cb25-31"><a href="#cb25-31" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;</span><span class="sc">$</span>i<span class="st">: &quot;</span>, inp.label, <span class="st">&quot; (&quot;</span>, inp.qid, <span class="st">&quot;): [&quot;</span>, inp.min, <span class="st">&quot;, &quot;</span>, inp.max, <span class="st">&quot;], n=&quot;</span>, inp.n_values)</span>
 <span id="cb25-32"><a href="#cb25-32" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
 <span id="cb25-33"><a href="#cb25-33" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>()</span>
 <span id="cb25-34"><a href="#cb25-34" aria-hidden="true" tabindex="-1"></a></span>
@@ -3327,9 +3327,9 @@ Warning
 <span id="cb25-36"><a href="#cb25-36" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Get output variables</span></span>
 <span id="cb25-37"><a href="#cb25-37" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ====================</span></span>
 <span id="cb25-38"><a href="#cb25-38" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;Output variables (Q6480295):&quot;</span>)</span>
-<span id="cb25-39"><a href="#cb25-39" aria-hidden="true" tabindex="-1"></a>    outputs <span class="op">=</span> <span class="fu">get_outputs</span>(API, qid)</span>
-<span id="cb25-40"><a href="#cb25-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> out <span class="kw">in</span> outputs</span>
-<span id="cb25-41"><a href="#cb25-41" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(out.label, <span class="st">&quot; (&quot;</span>, out.qid, <span class="st">&quot;)&quot;</span> )</span>
+<span id="cb25-39"><a href="#cb25-39" aria-hidden="true" tabindex="-1"></a>    outputs <span class="op">=</span> <span class="fu">get_outputs</span>(api, qid)</span>
+<span id="cb25-40"><a href="#cb25-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (i,out) <span class="kw">in</span> <span class="fu">enumerate</span>(outputs)</span>
+<span id="cb25-41"><a href="#cb25-41" aria-hidden="true" tabindex="-1"></a>        <span class="fu">println</span>(<span class="st">&quot;</span><span class="sc">$</span>i<span class="st">: &quot;</span>, out.label, <span class="st">&quot; (&quot;</span>, out.qid, <span class="st">&quot;)&quot;</span> )</span>
 <span id="cb25-42"><a href="#cb25-42" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
 <span id="cb25-43"><a href="#cb25-43" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>()</span>
 <span id="cb25-44"><a href="#cb25-44" aria-hidden="true" tabindex="-1"></a></span>
@@ -3337,7 +3337,7 @@ Warning
 <span id="cb25-46"><a href="#cb25-46" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Get analytical solutions</span></span>
 <span id="cb25-47"><a href="#cb25-47" aria-hidden="true" tabindex="-1"></a>    <span class="co"># ========================</span></span>
 <span id="cb25-48"><a href="#cb25-48" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;Analytical solutions (Q6775641):&quot;</span>)</span>
-<span id="cb25-49"><a href="#cb25-49" aria-hidden="true" tabindex="-1"></a>    solutions <span class="op">=</span> <span class="fu">get_solutions</span>(API, qid)</span>
+<span id="cb25-49"><a href="#cb25-49" aria-hidden="true" tabindex="-1"></a>    solutions <span class="op">=</span> <span class="fu">get_solutions</span>(api, qid)</span>
 <span id="cb25-50"><a href="#cb25-50" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> sol <span class="kw">in</span> solutions</span>
 <span id="cb25-51"><a href="#cb25-51" aria-hidden="true" tabindex="-1"></a>        formula_line <span class="op">=</span> sol.formula <span class="op">===</span> <span class="cn">nothing</span> ?</span>
 <span id="cb25-52"><a href="#cb25-52" aria-hidden="true" tabindex="-1"></a>            <span class="st">&quot;</span><span class="sc">\\</span><span class="st">text{  defining formula: &lt;not found&gt;}&quot;</span> <span class="op">:</span></span>
@@ -3378,22 +3378,22 @@ Warning
 <span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
-API of MathModDB:
-https://portal.mardi4nfdi.de/w/api.php
+API of MathModDB knowledge graph:
+-&gt; https://portal.mardi4nfdi.de/w/api.php
 
 Computational task (Q6534247): 
-determine amplitude of a pendulum (small angle, damped, driven) (Q6822166)
+-&gt; determine amplitude of a pendulum (small angle, damped, driven) (Q6822166)
 
 Model parameters (Q6480341):
-length of pendulum (Q6821159): 1.0
-gravitational acceleration (Q6673989): 9.81
-damping coefficient (Q6673912): 0.44
+1: length of pendulum (Q6821159): 1.0
+2: gravitational acceleration (Q6673989): 9.81
+3: damping coefficient (Q6673912): 0.44
 
 Input variables (Q6480299):
-driving frequency (Q6822170): [0.3, 9.4], n=101
+1: driving frequency (Q6822170): [0.3, 9.4], n=101
 
 Output variables (Q6480295):
-mathematical pendulum amplitude (small angle, damped, driven) (Q6822171)
+1: mathematical pendulum amplitude (small angle, damped, driven) (Q6822171)
 
 Analytical solutions (Q6775641):
 </code></pre>
@@ -3407,20 +3407,20 @@ Analytical solutions (Q6775641):
 <span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
-API of MathModDB:
-https://portal.mardi4nfdi.de/w/api.php
+API of MathModDB knowledge graph:
+-&gt; https://portal.mardi4nfdi.de/w/api.php
 
 Computational task (Q6534247): 
-determine frequency of a pendulum (small angle) (Q6821156)
+-&gt; determine frequency of a pendulum (small angle) (Q6821156)
 
 Model parameters (Q6480341):
-gravitational acceleration (Q6673989): 9.81
+1: gravitational acceleration (Q6673989): 9.81
 
 Input variables (Q6480299):
-length of pendulum (Q6821159): [0.1, 2.0], n=101
+1: length of pendulum (Q6821159): [0.1, 2.0], n=101
 
 Output variables (Q6480295):
-vibration frequency (harmonic) (Q6673747)
+1: vibration frequency (harmonic) (Q6673747)
 
 Analytical solutions (Q6775641):
 </code></pre>
@@ -3434,20 +3434,20 @@ Analytical solutions (Q6775641):
 <span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
-API of MathModDB:
-https://portal.mardi4nfdi.de/w/api.php
+API of MathModDB knowledge graph:
+-&gt; https://portal.mardi4nfdi.de/w/api.php
 
 Computational task (Q6534247): 
-determine length of a pendulum (small angle) (Q6821442)
+-&gt; determine length of a pendulum (small angle) (Q6821442)
 
 Model parameters (Q6480341):
-gravitational acceleration (Q6673989): 9.81
+1: gravitational acceleration (Q6673989): 9.81
 
 Input variables (Q6480299):
-vibration period (harmonic) (Q6821440): [0.5, 3.0], n=101
+1: vibration period (harmonic) (Q6821440): [0.5, 3.0], n=101
 
 Output variables (Q6480295):
-length of pendulum (Q6821159)
+1: length of pendulum (Q6821159)
 
 Analytical solutions (Q6775641):
 </code></pre>
@@ -3461,21 +3461,21 @@ Analytical solutions (Q6775641):
 <span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
-API of MathModDB:
-https://portal.mardi4nfdi.de/w/api.php
+API of MathModDB knowledge graph:
+-&gt; https://portal.mardi4nfdi.de/w/api.php
 
 Computational task (Q6534247): 
-determine period of a pendulum (Q6821445)
+-&gt; determine period of a pendulum (Q6821445)
 
 Model parameters (Q6480341):
-gravitational acceleration (Q6673989): 9.81
+1: gravitational acceleration (Q6673989): 9.81
 
 Input variables (Q6480299):
-length of pendulum (Q6821159): [0.1, 2.0], n=101
-pendular amplitude (initial value) (Q6821396): [3.0, 10.0], n=101
+1: length of pendulum (Q6821159): [0.1, 2.0], n=101
+2: pendular amplitude (initial value) (Q6821396): [3.0, 10.0], n=101
 
 Output variables (Q6480295):
-vibration period (harmonic) (Q6821440)
+1: vibration period (harmonic) (Q6821440)
 
 Analytical solutions (Q6775641):
 </code></pre>
@@ -3489,20 +3489,20 @@ Analytical solutions (Q6775641):
 <span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
-API of MathModDB:
-https://portal.mardi4nfdi.de/w/api.php
+API of MathModDB knowledge graph:
+-&gt; https://portal.mardi4nfdi.de/w/api.php
 
 Computational task (Q6534247): 
-determine period of a pendulum (small angle) (Q6821441)
+-&gt; determine period of a pendulum (small angle) (Q6821441)
 
 Model parameters (Q6480341):
-gravitational acceleration (Q6673989): 9.81
+1: gravitational acceleration (Q6673989): 9.81
 
 Input variables (Q6480299):
-length of pendulum (Q6821159): [0.1, 2.0], n=101
+1: length of pendulum (Q6821159): [0.1, 2.0], n=101
 
 Output variables (Q6480295):
-vibration period (harmonic) (Q6821440)
+1: vibration period (harmonic) (Q6821440)
 
 Analytical solutions (Q6775641):
 </code></pre>
@@ -3516,20 +3516,20 @@ Analytical solutions (Q6775641):
 <span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
-API of MathModDB:
-https://portal.mardi4nfdi.de/w/api.php
+API of MathModDB knowledge graph:
+-&gt; https://portal.mardi4nfdi.de/w/api.php
 
 Computational task (Q6534247): 
-determine resonance of a pendulum (small angle, damped, driven) (Q6822174)
+-&gt; determine resonance of a pendulum (small angle, damped, driven) (Q6822174)
 
 Model parameters (Q6480341):
-vibration frequency (harmonic) (Q6673747): 1.6
+1: vibration frequency (harmonic) (Q6673747): 1.6
 
 Input variables (Q6480299):
-damping coefficient (Q6673912): [0.06, 0.94], n=101
+1: damping coefficient (Q6673912): [0.06, 0.94], n=101
 
 Output variables (Q6480295):
-resonance frequency (Q6822173)
+1: resonance frequency (Q6822173)
 
 Analytical solutions (Q6775641):
 </code></pre>
@@ -3543,24 +3543,24 @@ Analytical solutions (Q6775641):
 <span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
-API of MathModDB:
-https://portal.mardi4nfdi.de/w/api.php
+API of MathModDB knowledge graph:
+-&gt; https://portal.mardi4nfdi.de/w/api.php
 
 Computational task (Q6534247): 
-plate with a hole: analytical solutions (Q6775627)
+-&gt; plate with a hole: analytical solutions (Q6775627)
 
 Model parameters (Q6480341):
-mechanical load (Q6775600): 10.0
-radius of hole in a plate (Q6775583): 1.0
+1: mechanical load (Q6775600): 10.0
+2: radius of hole in a plate (Q6775583): 1.0
 
 Input variables (Q6480299):
-Cartesian coordinate x (Q6775608): [-4.0, 4.0], n=121
-Cartesian coordinate y (Q6775609): [-4.0, 4.0], n=121
+1: Cartesian coordinate x (Q6775608): [-4.0, 4.0], n=121
+2: Cartesian coordinate y (Q6775609): [-4.0, 4.0], n=121
 
 Output variables (Q6480295):
-radial stress (Q7284694)
-tangential stress (Q7284695)
-shear stress (Q7284696)
+1: radial stress (Q7284694)
+2: tangential stress (Q7284695)
+3: shear stress (Q7284696)
 
 Analytical solutions (Q6775641):
 </code></pre>
@@ -3580,23 +3580,23 @@ Analytical solutions (Q6775641):
 <span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
-API of MathModDB:
-https://portal.mardi4nfdi.de/w/api.php
+API of MathModDB knowledge graph:
+-&gt; https://portal.mardi4nfdi.de/w/api.php
 
 Computational task (Q6534247): 
-rotating cylinders task: analytical solutions (Q6830767)
+-&gt; rotating cylinders task: analytical solutions (Q6830767)
 
 Model parameters (Q6480341):
-rotating cylinders constant A (Q6830688): 1.0
-rotating cylinders constant B (Q6830689): 1.0
-rotating cylinders constant C (Q6830690): 1.0
+1: rotating cylinders constant A (Q6830688): 1.0
+2: rotating cylinders constant B (Q6830689): 1.0
+3: rotating cylinders constant C (Q6830690): 1.0
 
 Input variables (Q6480299):
-radial coordinate (Q6673728): [1.0, 2.0], n=101
+1: radial coordinate (Q6673728): [1.0, 2.0], n=101
 
 Output variables (Q6480295):
-fluid pressure (free flow) (Q6673893)
-fluid velocity (free flow) (Q6673788)
+1: fluid pressure (free flow) (Q6673893)
+2: fluid velocity (free flow) (Q6673788)
 
 Analytical solutions (Q6775641):
 </code></pre>
@@ -3615,7 +3615,7 @@ Analytical solutions (Q6775641):
 <div id="44" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>QID <span class="op">=</span> <span class="st">&quot;Q6775627&quot;</span></span>
 <span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>entity <span class="op">=</span> <span class="fu">wb_get_entity_claims</span>(API, QID)</span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>entity <span class="op">=</span> <span class="fu">wb_get_entity_claims</span>(api, QID)</span>
 <span id="cb43-4"><a href="#cb43-4" aria-hidden="true" tabindex="-1"></a>claims <span class="op">=</span> <span class="fu">get</span>(entity, <span class="op">:</span>claims, <span class="cn">nothing</span>)</span>
 <span id="cb43-5"><a href="#cb43-5" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb43-6"><a href="#cb43-6" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> claims <span class="op">===</span> <span class="cn">nothing</span></span>
@@ -3635,7 +3635,7 @@ Analytical solutions (Q6775641):
 <span id="cb43-20"><a href="#cb43-20" aria-hidden="true" tabindex="-1"></a>        <span class="cf">end</span></span>
 <span id="cb43-21"><a href="#cb43-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
 <span id="cb43-22"><a href="#cb43-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb43-23"><a href="#cb43-23" aria-hidden="true" tabindex="-1"></a>    qualifier_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(API, <span class="fu">collect</span>(qualifier_pids))</span>
+<span id="cb43-23"><a href="#cb43-23" aria-hidden="true" tabindex="-1"></a>    qualifier_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(api, <span class="fu">collect</span>(qualifier_pids))</span>
 <span id="cb43-24"><a href="#cb43-24" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb43-25"><a href="#cb43-25" aria-hidden="true" tabindex="-1"></a>    <span class="fu">println</span>(<span class="st">&quot;=== Qualifier properties found on &quot;</span>, QID, <span class="st">&quot; ===&quot;</span>)</span>
 <span id="cb43-26"><a href="#cb43-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (pid, label) <span class="kw">in</span> qualifier_labels</span>
@@ -3679,7 +3679,7 @@ Analytical solutions (Q6775641):
 <span id="cb43-64"><a href="#cb43-64" aria-hidden="true" tabindex="-1"></a>                <span class="cf">end</span></span>
 <span id="cb43-65"><a href="#cb43-65" aria-hidden="true" tabindex="-1"></a>            <span class="cf">end</span></span>
 <span id="cb43-66"><a href="#cb43-66" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb43-67"><a href="#cb43-67" aria-hidden="true" tabindex="-1"></a>            role_value_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(API, <span class="fu">collect</span>(candidate_role_qids))</span>
+<span id="cb43-67"><a href="#cb43-67" aria-hidden="true" tabindex="-1"></a>            role_value_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(api, <span class="fu">collect</span>(candidate_role_qids))</span>
 <span id="cb43-68"><a href="#cb43-68" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb43-69"><a href="#cb43-69" aria-hidden="true" tabindex="-1"></a>            <span class="fu">println</span>(<span class="st">&quot;Property &quot;</span>, role_pid, <span class="st">&quot; (&quot;</span>, qualifier_labels[role_pid], <span class="st">&quot;) has values:&quot;</span>)</span>
 <span id="cb43-70"><a href="#cb43-70" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> (qid, label) <span class="kw">in</span> role_value_labels</span>
@@ -3699,7 +3699,7 @@ Analytical solutions (Q6775641):
 <span id="cb43-84"><a href="#cb43-84" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (pid, _) <span class="kw">in</span> <span class="fu">pairs</span>(claims)</span>
 <span id="cb43-85"><a href="#cb43-85" aria-hidden="true" tabindex="-1"></a>        <span class="fu">push!</span>(top_pids, <span class="fu">String</span>(pid))</span>
 <span id="cb43-86"><a href="#cb43-86" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
-<span id="cb43-87"><a href="#cb43-87" aria-hidden="true" tabindex="-1"></a>    top_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(API, <span class="fu">collect</span>(top_pids))</span>
+<span id="cb43-87"><a href="#cb43-87" aria-hidden="true" tabindex="-1"></a>    top_labels <span class="op">=</span> <span class="fu">wb_get_labels</span>(api, <span class="fu">collect</span>(top_pids))</span>
 <span id="cb43-88"><a href="#cb43-88" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb43-89"><a href="#cb43-89" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (pid, statements) <span class="kw">in</span> <span class="fu">pairs</span>(claims)</span>
 <span id="cb43-90"><a href="#cb43-90" aria-hidden="true" tabindex="-1"></a>        n_with_qual <span class="op">=</span> <span class="fu">count</span>(s <span class="op">-&gt;</span> <span class="fu">get</span>(s, <span class="op">:</span>qualifiers, <span class="cn">nothing</span>) <span class="op">!==</span> <span class="cn">nothing</span>, statements)</span>
