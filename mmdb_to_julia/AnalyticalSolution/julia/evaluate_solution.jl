@@ -11,6 +11,8 @@ gr()
 # ===============================
 
 function evaluate_solution(
+    task_label::String,
+    task_qid::String,
     parameters::Vector{<:NamedTuple{(:label, :qid, :value)}},
     inputs::Vector{<:NamedTuple{(:label, :qid, :min, :max, :n_values)}},
     outputs::Vector{<:NamedTuple{(:label, :qid)}},
@@ -126,7 +128,7 @@ function evaluate_solution(
     # ------------------------------------------------------------
     results = NamedTuple[]
 
-    graphics_dir = "graphics"
+    graphics_dir = joinpath("graphics", string(safe_symbol(task_label), "_", task_qid))
     mkpath(graphics_dir)
 
     for (i, sol) in enumerate(solutions)
