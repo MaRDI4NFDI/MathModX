@@ -184,6 +184,26 @@ function evaluate_solution(
                 left_margin = 10Plots.mm,
                 bottom_margin = 5Plots.mm
             )
+
+            # All parameters of the task, as small annotations stacked in
+            # the lower right corner (not just the ones this particular
+            # solution's formula happens to use).
+            param_lines = [
+                string(param_syms[par.qid], " = ", par.value === nothing ? "<no value>" : par.value)
+                for par in parameters
+            ]
+            if !isempty(param_lines)
+                x_min, x_max = extrema(axis_ranges[1])
+                y_min, y_max = extrema(values)
+                margin_x = 0.03 * (x_max - x_min)
+                margin_y = 0.06 * (y_max - y_min)
+                n = length(param_lines)
+                for (k, line) in enumerate(param_lines)
+                    y_pos = y_min + (n - k + 1) * margin_y
+                    annotate!(plt, x_max - margin_x, y_pos, text(line, 8, :right))
+                end
+            end
+
             plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
             println("  Saved curve plot to: ", plot_filename)
