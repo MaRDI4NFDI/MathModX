@@ -1,5 +1,7 @@
 using Symbolics
 using ModelingToolkit
+using Plots
+gr()
 
 # ===============================
 # Evaluate an analytical solution
@@ -9,7 +11,7 @@ using ModelingToolkit
 # Turn a human-readable label into a clean identifier for display.
 # (Symbolics.@parameters/@variables with $-interpolation don't actually
 # require valid Julia syntax in the name since they bypass the parser --
-# but a readable name makes the printed system useful.)
+# but a readable name makes the printed system, and filenames, useful.)
 function safe_symbol(label::String)
     cleaned = replace(strip(label), r"[^A-Za-z0-9_]+" => "_")
     cleaned = replace(cleaned, r"_+" => "_")
@@ -109,7 +111,9 @@ function evaluate_solution(
     # Which inputs actually have a range to build a grid over, in
     # a fixed order (this order defines "axis 1", "axis 2", ...).
     # ------------------------------------------------------------
-    varying_input_qids = [inp.qid for inp in inputs if input_ranges[inp.qid] !== nothing]
+    varying_inputs = [inp for inp in inputs if input_ranges[inp.qid] !== nothing]
+    varying_input_qids   = [inp.qid   for inp in varying_inputs]
+    varying_input_labels = [inp.label for inp in varying_inputs]
 
     if length(varying_input_qids) != length(inputs)
         println("Warning: some input variables have no specified range -- cannot build a grid for them.")
@@ -124,8 +128,10 @@ function evaluate_solution(
     # For each solution with a compiled function, resolve every one
     # of its symbols to a role (parameter value, input axis, or
     # unused output placeholder) using the "symbol represents" QID
-    # gathered by get_solutions.jl, then evaluate the compiled
-    # function over the full input grid.
+    # gathered by get_solutions.jl, evaluate the compiled function
+    # over the full input grid, and plot the result:
+    #   1D (one varying input)  -> curve plot
+    #   2D (two varying inputs) -> heat map
     # ------------------------------------------------------------
     results = NamedTuple[]
 
@@ -181,11 +187,43 @@ function evaluate_solution(
         println("  Evaluated on a grid of size ", size(values),
                 "; value range [", minimum(values), ", ", maximum(values), "]")
 
+        # --------------------------------------------------------
+        # Plot: curve for 1D, heat map for 2D
+        # --------------------------------------------------------
+        plot_filename = nothing
+
+        if length(axis_ranges) == 1
+            plt = plot(
+                axis_ranges[1], values;
+                xlabel = varying_input_labels[1],
+                ylabel = sol.label,
+                title = sol.label,
+                legend = false,
+                lw = 2
+            )
+            plot_filename = string(safe_symbol(sol.label), "_", sol.qid, ".png")
+            savefig(plt, plot_filename)
+            println("  Saved curve plot to: ", plot_filename)
+
+        elseif length(axis_ranges) == 2
+            plt = heatmap(
+                axis_ranges[1], axis_ranges[2], values';
+                xlabel = varying_input_labels[1],
+                ylabel = varying_input_labels[2],
+                title = sol.label,
+                color = :jet
+            )
+            plot_filename = string(safe_symbol(sol.label), "_", sol.qid, ".png")
+            savefig(plt, plot_filename)
+            println("  Saved heat map to: ", plot_filename)
+        end
+
         push!(results, (
-            label  = sol.label,
-            qid    = sol.qid,
-            axes   = axis_ranges,
-            values = values
+            label       = sol.label,
+            qid         = sol.qid,
+            axes        = axis_ranges,
+            values      = values,
+            plot_file   = plot_filename
         ))
     end
     println()
