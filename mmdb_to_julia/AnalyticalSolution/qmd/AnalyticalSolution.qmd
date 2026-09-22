@@ -1042,6 +1042,10 @@ nothing  # suppress echo of the returned named tuple
 execute("Q6821441") # determine period of a pendulum (small angle)
 nothing  # suppress echo of the returned named tuple
 ```
+```{julia}
+execute("Q6821445") # determine period of a pendulum
+nothing  # suppress echo of the returned named tuple
+```
 
 ## Appendix: diagnosing an item's role/qualifier structure
 
