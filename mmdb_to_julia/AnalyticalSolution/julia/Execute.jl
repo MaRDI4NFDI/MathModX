@@ -29,8 +29,8 @@ const api = "https://portal.mardi4nfdi.de/w/api.php"
 # =============================================
 function execute(qid::String)
     println()
-    println("API of MathModDB:")
-    println(api)
+    println("API of MathModDB knowledge graph:")
+    println("-> ", api)
     println()
 
     # ===============================
@@ -38,7 +38,7 @@ function execute(qid::String)
     # ===============================
     label = get(wb_get_labels(api, [qid]), qid, qid)
     println("Computational task (Q6534247): ")
-    println(label, " (", qid, ")")
+    println("-> ", label, " (", qid, ")")
     println()
 
     # ====================
@@ -108,6 +108,7 @@ function execute(qid::String)
         push!(compiled_solutions, merge(sol, (compiled_function = compiled_function,)))
 		
 		#------------------------
+		println("HALLO before")
 		evaluate_solution(
 			parameters,
 			inputs,
