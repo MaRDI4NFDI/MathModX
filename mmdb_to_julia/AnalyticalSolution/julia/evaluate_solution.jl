@@ -1,12 +1,12 @@
 # ===============================
-# Evaluate an analytical solution 
+# Evaluate an analytical solution
 # in ONE or in TWO dimensions
 # ===============================
 
 function evaluate_solution(
-    parameters::Vector{NamedTuple{(:label, :qid, :value), NTuple{3, Any}}},
-	inputs::Vector{NamedTuple{(:label, :qid, :min, :max, :n_values), NTuple{5, Any}}},
-	outputs::Vector{NamedTuple{(:label, :qid), NTuple{2, Any}}}
+    parameters::Vector{<:NamedTuple{(:label, :qid, :value)}},
+    inputs::Vector{<:NamedTuple{(:label, :qid, :min, :max, :n_values)}},
+    outputs::Vector{<:NamedTuple{(:label, :qid)}}
 )
 
 	if length(inputs)==1
