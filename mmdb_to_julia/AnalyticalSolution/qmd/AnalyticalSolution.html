@@ -3224,8 +3224,37 @@ Warning
 <section id="running-it" class="level2">
 <h2 class="anchored" data-anchor-id="running-it">Running it</h2>
 <div id="28" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6775627&quot;</span>) <span class="co"># Kirsch plate-with-hole</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6822166&quot;</span>) <span class="co"># determine amplitude of a pendulum (small angle, damped, driven)</span></span>
 <span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+API of MathModDB:
+https://portal.mardi4nfdi.de/w/api.php
+
+Computational task (Q6534247): 
+determine amplitude of a pendulum (small angle, damped, driven) (Q6822166)
+
+Model parameters (Q6480341):
+length of pendulum (Q6821159): 1.0
+gravitational acceleration (Q6673989): 9.81
+damping coefficient (Q6673912): 0.44
+
+Input variables (Q6480299):
+driving frequency (Q6822170): [0.3, 9.4], n=101
+
+Output variables (Q6480295):
+mathematical pendulum amplitude (small angle, damped, driven) (Q6822171)
+
+Analytical solutions (Q6775641):
+mathematical pendulum amplitude (small angle, damped, driven) (Q6822171)
+  defining formula: A(\Omega) \equiv \frac{D}{\sqrt{\left(\Omega^2-\frac{g}{\ell}\right)^2 + 4\kappa^2\Omega^2}}
+  symbols: A, \kappa, \Omega, \ell, g
+</code></pre>
+</div>
+</div>
+<div id="30" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6775627&quot;</span>) <span class="co"># Kirsch plate-with-hole</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
 API of MathModDB:
@@ -3260,9 +3289,9 @@ Kirsch equation for shear stress (Q7284476)
 </code></pre>
 </div>
 </div>
-<div id="30" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6830767&quot;</span>) <span class="co"># rotating cylinders</span></span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="32" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6830767&quot;</span>) <span class="co"># rotating cylinders</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
 API of MathModDB:
@@ -3293,9 +3322,9 @@ rotating cylinders pressure field (Q6830686)
 </code></pre>
 </div>
 </div>
-<div id="32" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6822174&quot;</span>) <span class="co"># determine resonance of a pendulum (small angle, damped, driven)</span></span>
-<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="34" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6822174&quot;</span>) <span class="co"># determine resonance of a pendulum (small angle, damped, driven)</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
 API of MathModDB:
@@ -3320,9 +3349,9 @@ resonance frequency (Q6822173)
 </code></pre>
 </div>
 </div>
-<div id="34" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6821441&quot;</span>) <span class="co"># determine period of a pendulum (small angle)</span></span>
-<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="36" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6821441&quot;</span>) <span class="co"># determine period of a pendulum (small angle)</span></span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
 API of MathModDB:
@@ -3347,9 +3376,9 @@ mathematical pendulum period (small angle) (Q6821439)
 </code></pre>
 </div>
 </div>
-<div id="36" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6821445&quot;</span>) <span class="co"># determine period of a pendulum</span></span>
-<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="38" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6821445&quot;</span>) <span class="co"># determine period of a pendulum</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
 API of MathModDB:
@@ -3375,9 +3404,9 @@ mathematical pendulum period (Q6821446)
 </code></pre>
 </div>
 </div>
-<div id="38" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6821442&quot;</span>) <span class="co"># determine length of a pendulum (small angle)</span></span>
-<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="40" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6821442&quot;</span>) <span class="co"># determine length of a pendulum (small angle)</span></span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
 API of MathModDB:
@@ -3402,9 +3431,9 @@ mathematical pendulum length (small angle) (Q6821443)
 </code></pre>
 </div>
 </div>
-<div id="40" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6821156&quot;</span>) <span class="co"># determine frequency of a pendulum (small angle)</span></span>
-<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="42" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6821156&quot;</span>) <span class="co"># determine frequency of a pendulum (small angle)</span></span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
 API of MathModDB:
@@ -3429,9 +3458,9 @@ mathematical pendulum frequency (small angle) (Q6821158)
 </code></pre>
 </div>
 </div>
-<div id="42" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6822174&quot;</span>) <span class="co"># determine resonance of a pendulum (small angle, damped, driven)</span></span>
-<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="44" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6822174&quot;</span>) <span class="co"># determine resonance of a pendulum (small angle, damped, driven)</span></span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
 API of MathModDB:
@@ -3456,9 +3485,9 @@ resonance frequency (Q6822173)
 </code></pre>
 </div>
 </div>
-<div id="44" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6821441&quot;</span>) <span class="co"># determine period of a pendulum (small angle)</span></span>
-<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="46" class="cell" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6821441&quot;</span>) <span class="co"># determine period of a pendulum (small angle)</span></span>
+<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
 API of MathModDB:
@@ -3480,34 +3509,6 @@ Analytical solutions (Q6775641):
 mathematical pendulum period (small angle) (Q6821439)
   defining formula: T=2\pi\sqrt{\frac{\ell}{g}}
   symbols: T, g, \ell
-</code></pre>
-</div>
-</div>
-<div id="46" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode julia code-with-copy"><code class="sourceCode julia"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="fu">execute</span>(<span class="st">&quot;Q6821445&quot;</span>) <span class="co"># determine period of a pendulum</span></span>
-<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a><span class="cn">nothing</span>  <span class="co"># suppress echo of the returned named tuple</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-API of MathModDB:
-https://portal.mardi4nfdi.de/w/api.php
-
-Computational task (Q6534247): 
-determine period of a pendulum (Q6821445)
-
-Model parameters (Q6480341):
-gravitational acceleration (Q6673989): 9.81
-
-Input variables (Q6480299):
-length of pendulum (Q6821159): [0.1, 2.0], n=101
-pendular amplitude (initial value) (Q6821396): [3.0, 10.0], n=101
-
-Output variables (Q6480295):
-vibration period (harmonic) (Q6821440)
-
-Analytical solutions (Q6775641):
-mathematical pendulum period (Q6821446)
-  defining formula: T = 4\sqrt\frac\ell{2g}\int^{\phi_0}_0 \frac{d\phi}{\sqrt{\cos\phi-\cos\phi_0}}
-  symbols: T, \ell, g, \phi, \phi_0
 </code></pre>
 </div>
 </div>

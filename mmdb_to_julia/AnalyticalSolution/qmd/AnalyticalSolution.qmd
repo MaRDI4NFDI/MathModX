@@ -1002,27 +1002,12 @@ end
 ## Running it
 
 ```{julia}
-execute("Q6775627") # Kirsch plate-with-hole
+execute("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
 nothing  # suppress echo of the returned named tuple
 ```
 
 ```{julia}
-execute("Q6830767") # rotating cylinders
-nothing  # suppress echo of the returned named tuple
-```
-
-```{julia}
-execute("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
-nothing  # suppress echo of the returned named tuple
-```
-
-```{julia}
-execute("Q6821441") # determine period of a pendulum (small angle)
-nothing  # suppress echo of the returned named tuple
-```
-
-```{julia}
-execute("Q6821445") # determine period of a pendulum
+execute("Q6821156") # determine frequency of a pendulum (small angle)
 nothing  # suppress echo of the returned named tuple
 ```
 
@@ -1030,20 +1015,29 @@ nothing  # suppress echo of the returned named tuple
 execute("Q6821442") # determine length of a pendulum (small angle)
 nothing  # suppress echo of the returned named tuple
 ```
+
 ```{julia}
-execute("Q6821156") # determine frequency of a pendulum (small angle)
+execute("Q6821445") # determine period of a pendulum
 nothing  # suppress echo of the returned named tuple
 ```
-```{julia}
-execute("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
-nothing  # suppress echo of the returned named tuple
-```
+
 ```{julia}
 execute("Q6821441") # determine period of a pendulum (small angle)
 nothing  # suppress echo of the returned named tuple
 ```
+
 ```{julia}
-execute("Q6821445") # determine period of a pendulum
+execute("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
+nothing  # suppress echo of the returned named tuple
+```
+
+```{julia}
+execute("Q6775627") # Kirsch plate-with-hole
+nothing  # suppress echo of the returned named tuple
+```
+
+```{julia}
+execute("Q6830767") # rotating cylinders
 nothing  # suppress echo of the returned named tuple
 ```
 
