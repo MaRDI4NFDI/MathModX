@@ -3,33 +3,12 @@ using ModelingToolkit
 using Plots
 gr()
 
+
+
 # ===============================
 # Evaluate an analytical solution
 # in ONE or in TWO dimensions
 # ===============================
-
-# Turn a human-readable label into a clean identifier for display.
-# (Symbolics.@parameters/@variables with $-interpolation don't actually
-# require valid Julia syntax in the name since they bypass the parser --
-# but a readable name makes the printed system, and filenames, useful.)
-function safe_symbol(label::String)
-    cleaned = replace(strip(label), r"[^A-Za-z0-9_]+" => "_")
-    cleaned = replace(cleaned, r"_+" => "_")
-    cleaned = strip(cleaned, '_')
-    isempty(cleaned) && (cleaned = "x")
-    occursin(r"^[0-9]", cleaned) && (cleaned = "_" * cleaned)
-    return Symbol(cleaned)
-end
-
-# Resolve one compiled-function argument's numeric value, given the role
-# assigned to it (:parameter carries the value itself, :input carries the
-# axis index into `coords`, :output is an unused placeholder).
-function resolve_arg(role, coords)
-    kind, payload = role
-    kind == :parameter && return payload
-    kind == :input && return coords[payload]
-    return 0.0  # :output -- the LHS symbol itself, unused by the RHS
-end
 
 function evaluate_solution(
     parameters::Vector{<:NamedTuple{(:label, :qid, :value)}},
@@ -38,11 +17,7 @@ function evaluate_solution(
     solutions::Vector{<:NamedTuple}
 )
 
-    if length(inputs) == 1
-        println("HALLO 1D")
-    elseif length(inputs) == 2
-        println("HALLO 2D")
-    else
+    if length(inputs) > 2
         println("Evaluation only possible for functions in 1d or in 2d")
         return
     end
@@ -55,6 +30,8 @@ function evaluate_solution(
     # can be matched against each solution's "symbol represents"
     # metadata below.
     # ------------------------------------------------------------
+
+	# Parameters
     param_syms   = Dict{String,Num}()
     param_values = Dict{String,Union{Float64,Nothing}}()
 
@@ -65,6 +42,7 @@ function evaluate_solution(
         param_values[par.qid] = par.value
     end
 
+	# Input variables
     input_syms   = Dict{String,Num}()
     input_ranges = Dict{String,Union{Tuple{Float64,Float64,Int},Nothing}}()
 
@@ -76,6 +54,7 @@ function evaluate_solution(
             nothing : (inp.min, inp.max, inp.n_values)
     end
 
+	# Output variables
     output_syms = Dict{String,Num}()
 
     for out in outputs
@@ -84,6 +63,7 @@ function evaluate_solution(
         output_syms[out.qid] = sym
     end
 
+	# Print everything to the console
     println()
     println("=== Symbolic system ===")
     println("Parameters (@parameters):")
@@ -228,12 +208,41 @@ function evaluate_solution(
     end
     println()
 
-    return (
-        param_syms    = param_syms,
-        param_values  = param_values,
-        input_syms    = input_syms,
-        input_ranges  = input_ranges,
-        output_syms   = output_syms,
-        results       = results
-    )
+#    return (
+#        param_syms    = param_syms,
+#        param_values  = param_values,
+#        input_syms    = input_syms,
+#        input_ranges  = input_ranges,
+#        output_syms   = output_syms,
+#        results       = results
+#    )
+end
+
+# ======================================================================
+# Turn a human-readable label into a clean identifier for display.
+# (Symbolics.@parameters/@variables with $-interpolation don't actually
+# require valid Julia syntax in the name since they bypass the parser --
+# but a readable name makes the printed system, and filenames, useful.)
+# ======================================================================
+
+function safe_symbol(label::String)
+    cleaned = replace(strip(label), r"[^A-Za-z0-9_]+" => "_")
+    cleaned = replace(cleaned, r"_+" => "_")
+    cleaned = strip(cleaned, '_')
+    isempty(cleaned) && (cleaned = "x")
+    occursin(r"^[0-9]", cleaned) && (cleaned = "_" * cleaned)
+    return Symbol(cleaned)
+end
+
+# ======================================================================
+# Resolve one compiled-function argument's numeric value, given the role
+# assigned to it (:parameter carries the value itself, :input carries the
+# axis index into `coords`, :output is an unused placeholder).
+# ======================================================================
+
+function resolve_arg(role, coords)
+    kind, payload = role
+    kind == :parameter && return payload
+    kind == :input && return coords[payload]
+    return 0.0  # :output -- the LHS symbol itself, unused by the RHS
 end
