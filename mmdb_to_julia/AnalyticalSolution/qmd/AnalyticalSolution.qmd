@@ -4,6 +4,15 @@ subtitle: "Analytical solutions from the MaRDI knowledge graph, in Julia/Modelin
 format:
   html:
     embed-resources: true
+    page-layout: full
+    include-in-header:
+      text: |
+        <style>
+          .cell-output, .cell-output-display, .output_area, .jp-OutputArea-output {
+            max-height: none !important;
+            overflow: visible !important;
+          }
+        </style>
 engine: julia
 ---
 
@@ -27,6 +36,7 @@ using HTTP
 using JSON3
 using Symbolics
 using ModelingToolkit
+using LaTeXStrings
 
 const API = "https://portal.mardi4nfdi.de/w/api.php"
 ```
@@ -974,17 +984,21 @@ function execute(qid::String)
     println("Analytical solutions (Q6775641):")
     solutions = get_solutions(API, qid)
     for sol in solutions
-        println(sol.label, " (", sol.qid, ")")
-        if sol.formula === nothing
-            println("  defining formula: <not found>")
-        else
-            println("  defining formula: ", sol.formula)
-        end
-        if isempty(sol.symbols)
-            println("  symbols: <none found>")
-        else
-            println("  symbols: ", join(sol.symbols, ", "))
-        end
+        formula_line = sol.formula === nothing ?
+            "\\text{  defining formula: <not found>}" :
+            "\\text{  defining formula: } " * sol.formula
+
+        symbols_line = isempty(sol.symbols) ?
+            "\\text{  symbols: <none found>}" :
+            "\\text{  symbols: } " * join(sol.symbols, ", ")
+
+        combined = "\\begin{aligned}" *
+            "&\\text{" * sol.label * " (" * sol.qid * ")} \\\\ " *
+            "&" * formula_line * " \\\\ " *
+            "&" * symbols_line *
+            "\\end{aligned}"
+
+        display(latexstring(combined))
     end
     println()
 
