@@ -11,6 +11,8 @@ gr()
 # ===============================
 
 function evaluate_solution(
+    task_label::String,
+    task_qid::String,
     parameters::Vector{<:NamedTuple{(:label, :qid, :value)}},
     inputs::Vector{<:NamedTuple{(:label, :qid, :min, :max, :n_values)}},
     outputs::Vector{<:NamedTuple{(:label, :qid)}},
@@ -105,6 +107,17 @@ function evaluate_solution(
     )
 
     # ------------------------------------------------------------
+    # Pre-pass: figure out which solution is the LAST one that will
+    # actually produce a plot, so its prompt can say "finish"
+    # instead of "continue".
+    # ------------------------------------------------------------
+    plottable = [
+        resolve_roles(sol, param_values, varying_input_qids, output_syms)[1] !== nothing
+        for sol in solutions
+    ]
+    last_plot_index = findlast(plottable)
+
+    # ------------------------------------------------------------
     # For each solution with a compiled function, resolve every one
     # of its symbols to a role (parameter value, input axis, or
     # unused output placeholder) using the "symbol represents" QID
@@ -115,47 +128,20 @@ function evaluate_solution(
     # ------------------------------------------------------------
     results = NamedTuple[]
 
-    for sol in solutions
+    graphics_dir = joinpath("graphics", string(safe_symbol(task_label), "_", task_qid))
+    mkpath(graphics_dir)
+
+    for (i, sol) in enumerate(solutions)
         println("Evaluating: ", sol.label, " (", sol.qid, ")")
 
-        if !haskey(sol, :compiled_function) || sol.compiled_function === nothing
-            println("  (no compiled function available -- skipping)")
+        roles, reason = resolve_roles(sol, param_values, varying_input_qids, output_syms)
+
+        if roles === nothing
+            println("  Skipping: ", reason)
             continue
         end
 
-        roles = Vector{Tuple{Symbol,Any}}(undef, length(sol.symbols))
-        unresolved = String[]
-
-        for (i, s) in enumerate(sol.symbols)
-            qid = s.represents_qid
-
-            if qid !== nothing && haskey(param_values, qid)
-                roles[i] = (:parameter, param_values[qid])
-            elseif qid !== nothing && qid in varying_input_qids
-                axis = findfirst(==(qid), varying_input_qids)
-                roles[i] = (:input, axis)
-            elseif qid !== nothing && haskey(output_syms, qid)
-                roles[i] = (:output, nothing)
-            else
-                roles[i] = (:unknown, nothing)
-                push!(unresolved, s.symbol)
-            end
-        end
-
-        if !isempty(unresolved)
-            println(
-                "  Skipping: could not resolve symbol(s) ", join(unresolved, ", "),
-                " to a known parameter, input, or output"
-            )
-            continue
-        end
-
-        missing_params = [s.symbol for (s, r) in zip(sol.symbols, roles)
-                           if r[1] == :parameter && r[2] === nothing]
-        if !isempty(missing_params)
-            println("  Skipping: parameter(s) ", join(missing_params, ", "), " have no numeric value")
-            continue
-        end
+        prompt = i == last_plot_index ? "Press [ENTER] to finish" : "Press [ENTER] to continue"
 
         grid = Iterators.product(axis_ranges...)
 
@@ -181,13 +167,13 @@ function evaluate_solution(
                 legend = false,
                 lw = 2
             )
-            plot_filename = string(safe_symbol(sol.label), "_", sol.qid, ".png")
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
             println("  Saved curve plot to: ", plot_filename)
 
             display(plt)
             gui()
-            println("Press [ENTER] to continue")
+            println(prompt)
             readline()
 
         elseif length(axis_ranges) == 2
@@ -198,13 +184,13 @@ function evaluate_solution(
                 title = sol.label,
                 color = :jet
             )
-            plot_filename = string(safe_symbol(sol.label), "_", sol.qid, ".png")
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
             println("  Saved heat map to: ", plot_filename)
 
             display(plt)
             gui()
-            println("Press [ENTER] to continue")
+            println(prompt)
             readline()
         end
 
@@ -255,4 +241,54 @@ function resolve_arg(role, coords)
     kind == :parameter && return payload
     kind == :input && return coords[payload]
     return 0.0  # :output -- the LHS symbol itself, unused by the RHS
+end
+
+# ======================================================================
+# Resolve every symbol of one solution to a role (:parameter with its
+# value, :input with its axis index, :output as an unused placeholder),
+# using each symbol's "symbol represents" QID.
+#
+# Returns (roles, nothing) on success, or (nothing, reason::String) if
+# the solution can't be evaluated (missing compiled function, a symbol
+# that doesn't resolve to anything known, or a parameter with no value).
+# ======================================================================
+
+function resolve_roles(sol, param_values, varying_input_qids, output_syms)
+    if !haskey(sol, :compiled_function) || sol.compiled_function === nothing
+        return nothing, "no compiled function available"
+    end
+
+    roles = Vector{Tuple{Symbol,Any}}(undef, length(sol.symbols))
+    unresolved = String[]
+
+    for (i, s) in enumerate(sol.symbols)
+        qid = s.represents_qid
+
+        if qid !== nothing && haskey(param_values, qid)
+            roles[i] = (:parameter, param_values[qid])
+        elseif qid !== nothing && qid in varying_input_qids
+            axis = findfirst(==(qid), varying_input_qids)
+            roles[i] = (:input, axis)
+        elseif qid !== nothing && haskey(output_syms, qid)
+            roles[i] = (:output, nothing)
+        else
+            roles[i] = (:unknown, nothing)
+            push!(unresolved, s.symbol)
+        end
+    end
+
+    if !isempty(unresolved)
+        return nothing, string(
+            "could not resolve symbol(s) ", join(unresolved, ", "),
+            " to a known parameter, input, or output"
+        )
+    end
+
+    missing_params = [s.symbol for (s, r) in zip(sol.symbols, roles)
+                       if r[1] == :parameter && r[2] === nothing]
+    if !isempty(missing_params)
+        return nothing, string("parameter(s) ", join(missing_params, ", "), " have no numeric value")
+    end
+
+    return roles, nothing
 end

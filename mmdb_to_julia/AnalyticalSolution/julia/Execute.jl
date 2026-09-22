@@ -116,6 +116,8 @@ function execute(qid::String)
     # over the input grid
     # ==========================================
     evaluate_solution(
+        label,
+        qid,
         parameters,
         inputs,
         outputs,
