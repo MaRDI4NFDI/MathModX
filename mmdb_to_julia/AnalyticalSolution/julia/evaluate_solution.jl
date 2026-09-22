@@ -97,6 +97,8 @@ function evaluate_solution(
     varying_input_qids   = [inp.qid   for inp in varying_inputs]
     varying_input_labels = [inp.label for inp in varying_inputs]
 
+    output_labels = Dict(out.qid => out.label for out in outputs)
+
     if length(varying_input_qids) != length(inputs)
         println("Warning: some input variables have no specified range -- cannot build a grid for them.")
     end
@@ -143,6 +145,19 @@ function evaluate_solution(
 
         prompt = i == last_plot_index ? "Press [ENTER] to finish" : "Press [ENTER] to continue"
 
+        output_role_idx = findfirst(r -> r[1] == :output, roles)
+        if output_role_idx === nothing
+            out_qid, out_label = nothing, nothing
+            println("  Computes output: <could not determine>")
+        else
+            out_qid = sol.symbols[output_role_idx].represents_qid
+            out_label = get(output_labels, out_qid, out_qid)
+            println("  Computes output: ", out_label, " (", out_qid, ")")
+        end
+
+        axis_label = out_label === nothing ? sol.label : out_label
+        filename_qid = out_qid === nothing ? sol.qid : out_qid
+
         grid = Iterators.product(axis_ranges...)
 
         values = map(grid) do coords
@@ -162,12 +177,14 @@ function evaluate_solution(
             plt = plot(
                 axis_ranges[1], values;
                 xlabel = varying_input_labels[1],
-                ylabel = sol.label,
+                ylabel = axis_label,
                 title = sol.label,
                 legend = false,
-                lw = 2
+                lw = 2,
+                left_margin = 10Plots.mm,
+                bottom_margin = 5Plots.mm
             )
-            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
             println("  Saved curve plot to: ", plot_filename)
 
@@ -182,9 +199,12 @@ function evaluate_solution(
                 xlabel = varying_input_labels[1],
                 ylabel = varying_input_labels[2],
                 title = sol.label,
-                color = :jet
+                colorbar_title = axis_label,
+                color = :jet,
+                right_margin = 12Plots.mm,
+                left_margin = 5Plots.mm
             )
-            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
             println("  Saved heat map to: ", plot_filename)
 
@@ -197,6 +217,8 @@ function evaluate_solution(
         push!(results, (
             label       = sol.label,
             qid         = sol.qid,
+            output_qid  = out_qid,
+            output_label = out_label,
             axes        = axis_ranges,
             values      = values,
             plot_file   = plot_filename
