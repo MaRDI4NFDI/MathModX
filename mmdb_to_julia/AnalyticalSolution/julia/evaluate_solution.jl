@@ -185,6 +185,11 @@ function evaluate_solution(
             savefig(plt, plot_filename)
             println("  Saved curve plot to: ", plot_filename)
 
+            display(plt)
+            gui()
+            println("Press [ENTER] to continue")
+            readline()
+
         elseif length(axis_ranges) == 2
             plt = heatmap(
                 axis_ranges[1], axis_ranges[2], values';
@@ -196,6 +201,11 @@ function evaluate_solution(
             plot_filename = string(safe_symbol(sol.label), "_", sol.qid, ".png")
             savefig(plt, plot_filename)
             println("  Saved heat map to: ", plot_filename)
+
+            display(plt)
+            gui()
+            println("Press [ENTER] to continue")
+            readline()
         end
 
         push!(results, (
