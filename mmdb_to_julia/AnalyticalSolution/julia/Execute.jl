@@ -46,8 +46,8 @@ function execute(qid::String)
     # ====================
     println("Model parameters (Q6480341):")
     parameters = get_parameters(api, qid)
-    for par in parameters
-        println(par.label, " (", par.qid, "): ", par.value)
+    for (i,par) in enumerate(parameters)
+        println("$i: ", par.label, " (", par.qid, "): ", par.value)
     end
     println()
 
@@ -56,8 +56,8 @@ function execute(qid::String)
     # ===================
     println("Input variables (Q6480299):")
     inputs = get_inputs(api, qid)
-    for inp in inputs
-        println(inp.label, " (", inp.qid, "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
+    for (i,inp) in enumerate(inputs)
+        println("$i: ", inp.label, " (", inp.qid, "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
     end
     println()
 
@@ -66,8 +66,8 @@ function execute(qid::String)
     # ====================
     println("Output variables (Q6480295):")
     outputs = get_outputs(api, qid)
-    for out in outputs
-        println(out.label, " (", out.qid, ")" )
+    for (i,out) in enumerate(outputs)
+        println("$i: ", out.label, " (", out.qid, ")" )
     end
     println()
 
@@ -78,8 +78,8 @@ function execute(qid::String)
     println("Analytical solutions (Q6775641):")
     solutions = get_solutions(api, qid)
     compiled_solutions = NamedTuple[]
-    for sol in solutions
-        println(sol.label, " (", sol.qid, ")")
+    for (i,sol) in enumerate(solutions)
+        println("$i: ", sol.label, " (", sol.qid, ")")
         if sol.formula === nothing
             println("  defining formula: <not found>")
         else
