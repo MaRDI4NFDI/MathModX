@@ -106,19 +106,21 @@ function execute(qid::String)
         symbol_names = [s.symbol for s in sol.symbols]
         compiled_function, _ = latex_to_function(sol.formula, symbol_names, sol.label)
         push!(compiled_solutions, merge(sol, (compiled_function = compiled_function,)))
-		
-		#------------------------
-		println("HALLO before")
-		evaluate_solution(
-			parameters,
-			inputs,
-			outputs
-		)
-		#------------------------
-		
     end
     solutions = compiled_solutions
     println()
+
+    # ==========================================
+    # Build the @parameters/@variables-tagged
+    # system and evaluate each compiled solution
+    # over the input grid
+    # ==========================================
+    evaluate_solution(
+        parameters,
+        inputs,
+        outputs,
+        solutions
+    )
 
 #    return (
 #        label = label,
