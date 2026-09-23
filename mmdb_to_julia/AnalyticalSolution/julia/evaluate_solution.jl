@@ -179,7 +179,9 @@ function evaluate_solution(
                 xlabel = varying_input_labels[1],
                 ylabel = axis_label,
                 title = sol.label,
-                legend = false,
+                label = haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
+                    sol.converted_formula : "",
+                legend = :topleft,
                 lw = 2,
                 left_margin = 10Plots.mm,
                 bottom_margin = 5Plots.mm

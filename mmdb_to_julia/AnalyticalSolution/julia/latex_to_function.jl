@@ -141,5 +141,5 @@ function latex_to_function(
 
     println("Label of this equation: ", label, "\n")
 
-    return (julia_function, label)
+    return (julia_function, label, julia_equation)
 end
