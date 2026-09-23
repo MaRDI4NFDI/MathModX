@@ -111,10 +111,14 @@ function latex_to_function(
 )
     # Every symbol used in the formula must exist as a global
     # symbolic variable, because eval() below resolves bare
-    # identifiers against this module's global scope.
+    # identifiers against this module's global scope. The raw LaTeX
+    # symbol name (e.g. "\ell") must go through the SAME conversion
+    # as the formula itself (-> "ℓ"), since that's the identifier
+    # the converted right-hand side will actually reference.
+    converted_symbols = [latex_to_julia(name; verbose = false) for name in latex_symbols]
     vars = Num[]
 
-    for name in latex_symbols
+    for name in converted_symbols
         sym = Symbol(name)
 
         if !isdefined(@__MODULE__, sym)
@@ -125,7 +129,7 @@ function latex_to_function(
     end
 
     julia_equation = latex_to_julia(latex_equation)
-    julia_equation = insert_implicit_multiplication(julia_equation, latex_symbols)
+    julia_equation = insert_implicit_multiplication(julia_equation, converted_symbols)
     lhs_str, rhs_str = split(julia_equation, "=")
 
     rhs_expr = Meta.parse(strip(rhs_str))
