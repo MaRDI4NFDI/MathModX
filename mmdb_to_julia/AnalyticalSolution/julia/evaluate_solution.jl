@@ -177,9 +177,16 @@ function evaluate_solution(
 
         grid = Iterators.product(axis_ranges...)
 
+        # For now, for 2D cases: exclude the region x^2+y^2 <= 1 (e.g. the
+        # hole in the plate-with-a-hole task), treating the two grid axes
+        # as Cartesian x, y.
         values = map(grid) do coords
-            args = [resolve_arg(role, coords) for role in roles]
-            sol.compiled_function(args...)
+            if length(coords) == 2 && coords[1]^2 + coords[2]^2 <= 1
+                NaN
+            else
+                args = [resolve_arg(role, coords) for role in roles]
+                sol.compiled_function(args...)
+            end
         end
 
         finite_values = filter(isfinite, values)
