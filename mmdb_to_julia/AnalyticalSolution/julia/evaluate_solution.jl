@@ -182,8 +182,16 @@ function evaluate_solution(
             sol.compiled_function(args...)
         end
 
-        println("  Evaluated on a grid of size ", size(values),
-                "; value range [", minimum(values), ", ", maximum(values), "]")
+        finite_values = filter(isfinite, values)
+        n_nonfinite = length(values) - length(finite_values)
+
+        if isempty(finite_values)
+            println("  Evaluated on a grid of size ", size(values), "; all values are non-finite (NaN/Inf)")
+        else
+            println("  Evaluated on a grid of size ", size(values),
+                    "; value range [", minimum(finite_values), ", ", maximum(finite_values), "]",
+                    n_nonfinite > 0 ? string(" (", n_nonfinite, " non-finite point(s) excluded, e.g. formula singularities)") : "")
+        end
 
         # --------------------------------------------------------
         # Plot: curve for 1D, heat map for 2D
