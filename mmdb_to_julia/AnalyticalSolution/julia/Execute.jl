@@ -104,8 +104,8 @@ function execute(qid::String)
         end
 
         symbol_names = [s.symbol for s in sol.symbols]
-        compiled_function, _ = latex_to_function(sol.formula, symbol_names, sol.label)
-        push!(compiled_solutions, merge(sol, (compiled_function = compiled_function,)))
+        compiled_function, _, converted_formula = latex_to_function(sol.formula, symbol_names, sol.label)
+        push!(compiled_solutions, merge(sol, (compiled_function = compiled_function, converted_formula = converted_formula)))
     end
     solutions = compiled_solutions
     println()

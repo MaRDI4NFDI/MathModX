@@ -33,8 +33,3 @@ and then add missing package, e.g.
 Pkg.add("MethodOfLines")
 ```
 
-Next things to be done in Sep 2026
-
-* get_formula.jl: Get LaTex formula from "defining formulation" for given API and QID
-
-* get_symbols.jl: Get LaTex symbols from "in defining formulation" for given API and QID for use in symbolic Julia/MTK

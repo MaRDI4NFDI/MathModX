@@ -4,7 +4,7 @@
 # This is intentionally narrow -- general LaTeX parsing is a much
 # bigger project 
 # ------------------------------------------------------------------
-function latex_to_julia(tex::String)
+function latex_to_julia(tex::String; verbose::Bool=true)
     s = tex
 
     # Fractions
@@ -43,7 +43,7 @@ function latex_to_julia(tex::String)
     s = replace(s, "}" => ")")
     s = replace(s, r"\s+" => "")
 
-	println("  Converted from LaTeX to Julia: ", s)
+	verbose && println("  Converted from LaTeX to Julia: ", s)
 
     return s
 end

@@ -158,6 +158,23 @@ function evaluate_solution(
         axis_label = out_label === nothing ? sol.label : out_label
         filename_qid = out_qid === nothing ? sol.qid : out_qid
 
+        # Which LaTeX symbol (in THIS solution's formula) plays each role,
+        # so axis labels can show "<label> : <symbol>". Symbols are run
+        # through latex_to_julia (same as when the compiled function's
+        # variables were created) so e.g. "\ell" becomes "ℓ" -- GR's text
+        # renderer chokes on a literal backslash otherwise.
+        output_symbol = output_role_idx === nothing ?
+            "" : latex_to_julia(sol.symbols[output_role_idx].symbol; verbose = false)
+
+        input_symbols_by_axis = Dict{Int,String}()
+        for (idx, r) in enumerate(roles)
+            if r[1] == :input
+                input_symbols_by_axis[r[2]] = latex_to_julia(sol.symbols[idx].symbol; verbose = false)
+            end
+        end
+
+        axis_title(text, sym) = isempty(sym) ? text : string(text, " : ", sym)
+
         grid = Iterators.product(axis_ranges...)
 
         values = map(grid) do coords
@@ -176,14 +193,36 @@ function evaluate_solution(
         if length(axis_ranges) == 1
             plt = plot(
                 axis_ranges[1], values;
-                xlabel = varying_input_labels[1],
-                ylabel = axis_label,
+                xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
+                ylabel = axis_title(axis_label, output_symbol),
                 title = sol.label,
-                legend = false,
+                label = haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
+                    sol.converted_formula : "",
+                legend = :topleft,
                 lw = 2,
                 left_margin = 10Plots.mm,
                 bottom_margin = 5Plots.mm
             )
+
+            # All parameters of the task, as small annotations stacked in
+            # the lower right corner (not just the ones this particular
+            # solution's formula happens to use).
+            param_lines = [
+                string(param_syms[par.qid], " = ", par.value === nothing ? "<no value>" : par.value)
+                for par in parameters
+            ]
+            if !isempty(param_lines)
+                x_min, x_max = extrema(axis_ranges[1])
+                y_min, y_max = extrema(values)
+                margin_x = 0.03 * (x_max - x_min)
+                margin_y = 0.06 * (y_max - y_min)
+                n = length(param_lines)
+                for (k, line) in enumerate(param_lines)
+                    y_pos = y_min + (n - k + 1) * margin_y
+                    annotate!(plt, x_max - margin_x, y_pos, text(line, 8, :right))
+                end
+            end
+
             plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
             println("  Saved curve plot to: ", plot_filename)
@@ -196,10 +235,10 @@ function evaluate_solution(
         elseif length(axis_ranges) == 2
             plt = heatmap(
                 axis_ranges[1], axis_ranges[2], values';
-                xlabel = varying_input_labels[1],
-                ylabel = varying_input_labels[2],
+                xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
+                ylabel = axis_title(varying_input_labels[2], get(input_symbols_by_axis, 2, "")),
                 title = sol.label,
-                colorbar_title = axis_label,
+                colorbar_title = axis_title(axis_label, output_symbol),
                 color = :jet,
                 right_margin = 12Plots.mm,
                 left_margin = 5Plots.mm
