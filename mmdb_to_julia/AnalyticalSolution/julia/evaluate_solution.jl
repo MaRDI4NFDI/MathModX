@@ -177,13 +177,28 @@ function evaluate_solution(
 
         grid = Iterators.product(axis_ranges...)
 
+        # For now, for 2D cases: exclude the region x^2+y^2 <= 1 (e.g. the
+        # hole in the plate-with-a-hole task), treating the two grid axes
+        # as Cartesian x, y.
         values = map(grid) do coords
-            args = [resolve_arg(role, coords) for role in roles]
-            sol.compiled_function(args...)
+            if length(coords) == 2 && coords[1]^2 + coords[2]^2 <= 1
+                NaN
+            else
+                args = [resolve_arg(role, coords) for role in roles]
+                sol.compiled_function(args...)
+            end
         end
 
-        println("  Evaluated on a grid of size ", size(values),
-                "; value range [", minimum(values), ", ", maximum(values), "]")
+        finite_values = filter(isfinite, values)
+        n_nonfinite = length(values) - length(finite_values)
+
+        if isempty(finite_values)
+            println("  Evaluated on a grid of size ", size(values), "; all values are non-finite (NaN/Inf)")
+        else
+            println("  Evaluated on a grid of size ", size(values),
+                    "; value range [", minimum(finite_values), ", ", maximum(finite_values), "]",
+                    n_nonfinite > 0 ? string(" (", n_nonfinite, " non-finite point(s) excluded, e.g. formula singularities)") : "")
+        end
 
         # --------------------------------------------------------
         # Plot: curve for 1D, heat map for 2D
