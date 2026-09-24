@@ -13,6 +13,11 @@ jl_folder_to_qmd(
     subtitle = "Analytical solutions from the MaRDI knowledge graph, in Julia/ModelingToolkit")
 ```
 
+To add computational tasks with analytical solution, run in command line: 
+```bash
+python update_analytical_solution_qmd.py    
+```
+
 From ....mmdb_to_julia/AnalyticalSolution/qmd in command line run: 
 
 ```bash

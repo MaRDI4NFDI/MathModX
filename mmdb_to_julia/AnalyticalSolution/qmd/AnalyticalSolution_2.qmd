@@ -1,5 +1,5 @@
 ---
-title: "My Making MathModDB Executable"
+title: "Making MathModDB Executable"
 subtitle: "Analytical solutions from the MaRDI knowledge graph, in Julia/ModelingToolkit"
 format:
   html:
@@ -58,7 +58,7 @@ const api = "https://portal.mardi4nfdi.de/w/api.php"
 # Extract everything known about one of MaRDI's
 # computational task, identified by its QID
 # =============================================
-function execute(qid::String)
+function execute(qid::String; interactive::Bool = true)
     println()
     println("API of MathModDB knowledge graph:")
     println("-> ", api)
@@ -135,8 +135,8 @@ function execute(qid::String)
         end
 
         symbol_names = [s.symbol for s in sol.symbols]
-        compiled_function, _ = latex_to_function(sol.formula, symbol_names, sol.label)
-        push!(compiled_solutions, merge(sol, (compiled_function = compiled_function,)))
+        compiled_function, _, converted_formula = latex_to_function(sol.formula, symbol_names, sol.label)
+        push!(compiled_solutions, merge(sol, (compiled_function = compiled_function, converted_formula = converted_formula)))
     end
     solutions = compiled_solutions
     println()
@@ -152,7 +152,8 @@ function execute(qid::String)
         parameters,
         inputs,
         outputs,
-        solutions
+        solutions;
+        interactive = interactive
     )
 
 #    return (
@@ -184,7 +185,8 @@ function evaluate_solution(
     parameters::Vector{<:NamedTuple{(:label, :qid, :value)}},
     inputs::Vector{<:NamedTuple{(:label, :qid, :min, :max, :n_values)}},
     outputs::Vector{<:NamedTuple{(:label, :qid)}},
-    solutions::Vector{<:NamedTuple}
+    solutions::Vector{<:NamedTuple};
+    interactive::Bool = true
 )
 
     if length(inputs) > 2
@@ -265,6 +267,8 @@ function evaluate_solution(
     varying_input_qids   = [inp.qid   for inp in varying_inputs]
     varying_input_labels = [inp.label for inp in varying_inputs]
 
+    output_labels = Dict(out.qid => out.label for out in outputs)
+
     if length(varying_input_qids) != length(inputs)
         println("Warning: some input variables have no specified range -- cannot build a grid for them.")
     end
@@ -311,6 +315,36 @@ function evaluate_solution(
 
         prompt = i == last_plot_index ? "Press [ENTER] to finish" : "Press [ENTER] to continue"
 
+        output_role_idx = findfirst(r -> r[1] == :output, roles)
+        if output_role_idx === nothing
+            out_qid, out_label = nothing, nothing
+            println("  Computes output: <could not determine>")
+        else
+            out_qid = sol.symbols[output_role_idx].represents_qid
+            out_label = get(output_labels, out_qid, out_qid)
+            println("  Computes output: ", out_label, " (", out_qid, ")")
+        end
+
+        axis_label = out_label === nothing ? sol.label : out_label
+        filename_qid = out_qid === nothing ? sol.qid : out_qid
+
+        # Which LaTeX symbol (in THIS solution's formula) plays each role,
+        # so axis labels can show "<label> : <symbol>". Symbols are run
+        # through latex_to_julia (same as when the compiled function's
+        # variables were created) so e.g. "\ell" becomes "ℓ" -- GR's text
+        # renderer chokes on a literal backslash otherwise.
+        output_symbol = output_role_idx === nothing ?
+            "" : latex_to_julia(sol.symbols[output_role_idx].symbol; verbose = false)
+
+        input_symbols_by_axis = Dict{Int,String}()
+        for (idx, r) in enumerate(roles)
+            if r[1] == :input
+                input_symbols_by_axis[r[2]] = latex_to_julia(sol.symbols[idx].symbol; verbose = false)
+            end
+        end
+
+        axis_title(text, sym) = isempty(sym) ? text : string(text, " : ", sym)
+
         grid = Iterators.product(axis_ranges...)
 
         values = map(grid) do coords
@@ -329,42 +363,75 @@ function evaluate_solution(
         if length(axis_ranges) == 1
             plt = plot(
                 axis_ranges[1], values;
-                xlabel = varying_input_labels[1],
-                ylabel = sol.label,
+                xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
+                ylabel = axis_title(axis_label, output_symbol),
                 title = sol.label,
-                legend = false,
-                lw = 2
+                label = haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
+                    sol.converted_formula : "",
+                legend = :topleft,
+                lw = 2,
+                left_margin = 10Plots.mm,
+                bottom_margin = 5Plots.mm
             )
-            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
+
+            # All parameters of the task, as small annotations stacked in
+            # the lower right corner (not just the ones this particular
+            # solution's formula happens to use).
+            param_lines = [
+                string(param_syms[par.qid], " = ", par.value === nothing ? "<no value>" : par.value)
+                for par in parameters
+            ]
+            if !isempty(param_lines)
+                x_min, x_max = extrema(axis_ranges[1])
+                y_min, y_max = extrema(values)
+                margin_x = 0.03 * (x_max - x_min)
+                margin_y = 0.06 * (y_max - y_min)
+                n = length(param_lines)
+                for (k, line) in enumerate(param_lines)
+                    y_pos = y_min + (n - k + 1) * margin_y
+                    annotate!(plt, x_max - margin_x, y_pos, text(line, 8, :right))
+                end
+            end
+
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
             println("  Saved curve plot to: ", plot_filename)
 
             display(plt)
-            gui()
-            println(prompt)
-            readline()
+            if interactive
+                gui()
+                println(prompt)
+                readline()
+            end
 
         elseif length(axis_ranges) == 2
             plt = heatmap(
                 axis_ranges[1], axis_ranges[2], values';
-                xlabel = varying_input_labels[1],
-                ylabel = varying_input_labels[2],
+                xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
+                ylabel = axis_title(varying_input_labels[2], get(input_symbols_by_axis, 2, "")),
                 title = sol.label,
-                color = :jet
+                colorbar_title = axis_title(axis_label, output_symbol),
+                color = :jet,
+                right_margin = 12Plots.mm,
+                left_margin = 5Plots.mm
             )
-            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
             println("  Saved heat map to: ", plot_filename)
 
             display(plt)
-            gui()
-            println(prompt)
-            readline()
+            if interactive
+                gui()
+                println(prompt)
+                readline()
+            end
         end
 
         push!(results, (
             label       = sol.label,
             qid         = sol.qid,
+            output_qid  = out_qid,
+            output_label = out_label,
             axes        = axis_ranges,
             values      = values,
             plot_file   = plot_filename
@@ -766,10 +833,167 @@ function get_solutions(
 end
 ```
 
+## get_computational_tasks
+
+```{julia}
+include("../julia/wikibase_helpers.jl")
+
+const query_api = "https://query.portal.mardi4nfdi.de/sparql"
+
+const computational_tasks_with_analytical_solutions_query = """
+SELECT DISTINCT ?computational_taskLabel ?computational_task ?analytical_solutionLabel ?analytical_solution
+WHERE {
+  ?computational_task wdt:P31 wd:Q6534247 ;
+        wdt:P1495 wd:Q6534265 .
+
+  ?computational_task p:P1560 ?stmt .
+  ?stmt ps:P1560 ?analytical_solution ;
+        ?qualProp wd:Q6775641 .
+
+  FILTER(REGEX(STR(?qualProp), "^https://portal\\\\.mardi4nfdi\\\\.de/prop/qualifier/P[0-9]+\$"))
+
+  OPTIONAL { ?computational_task rdfs:label ?computational_taskLabel . FILTER(LANG(?computational_taskLabel) = "en") }
+  OPTIONAL { ?analytical_solution rdfs:label ?analytical_solutionLabel . FILTER(LANG(?analytical_solutionLabel) = "en") }
+}
+ORDER BY ?computational_taskLabel
+"""
+
+# ============================================================================
+# Run the SPARQL query above against the MaRDI query service and return the
+# distinct list of computational tasks that have at least one analytical
+# solution, as (qid, label) pairs -- deduplicated, since a task with several
+# analytical solutions would otherwise appear once per solution.
+# ============================================================================
+
+function get_computational_tasks_with_analytical_solutions(
+    query_api::String = query_api,
+    query::String = computational_tasks_with_analytical_solutions_query
+)
+    url = query_api * "?query=" * HTTP.escapeuri(query) * "&format=json"
+
+    body = http_get_json(url)
+
+    results  = get(body, :results, nothing)
+    bindings = results === nothing ? nothing : get(results, :bindings, nothing)
+    bindings === nothing && return NamedTuple[]
+
+    tasks = NamedTuple[]
+    seen  = Set{String}()
+
+    for binding in bindings
+        task = get(binding, :computational_task, nothing)
+        task === nothing && continue
+
+        uri = get(task, :value, nothing)
+        uri === nothing && continue
+
+        m = match(r"Q[0-9]+$", uri)
+        m === nothing && continue
+        qid = String(m.match)
+
+        qid in seen && continue
+        push!(seen, qid)
+
+        label_field = get(binding, :computational_taskLabel, nothing)
+        label = label_field === nothing ? qid : String(get(label_field, :value, qid))
+
+        push!(tasks, (qid = qid, label = label))
+    end
+
+    return tasks
+end
+```
+
 ## latex_to_function
 
 ```{julia}
 include("../julia/latex_to_julia.jl")
+
+# ------------------------------------------------------------------
+# Math function names that must NOT be split apart when they appear
+# as a bare identifier run (e.g. "cos" must stay "cos", never be
+# decomposed into single-letter symbols even if c/o/s happened to
+# individually be valid symbol names).
+# ------------------------------------------------------------------
+const KNOWN_MATH_FUNCTIONS = Set([
+    "cos", "sin", "tan", "exp", "log", "sqrt", "abs",
+    "atan", "asin", "acos", "sinh", "cosh", "tanh"
+])
+
+# ------------------------------------------------------------------
+# Try to decompose an identifier run into a sequence of known symbol
+# names via greedy longest-match, e.g. "AR" with symbols ["A","R"]
+# -> ["A", "R"]. Returns `nothing` if the run can't be fully
+# decomposed (i.e. it's presumably already a single valid symbol on
+# its own, or something we don't recognize -- left untouched either
+# way).
+# ------------------------------------------------------------------
+function try_decompose(run::String, names_sorted::Vector{String})
+    chars = collect(run)
+    n = length(chars)
+    tokens = String[]
+    i = 1
+    while i <= n
+        matched = false
+        for name in names_sorted
+            nl = length(name)
+            if i + nl - 1 <= n && String(chars[i:i+nl-1]) == name
+                push!(tokens, name)
+                i += nl
+                matched = true
+                break
+            end
+        end
+        matched || return nothing
+    end
+    return tokens
+end
+
+# ------------------------------------------------------------------
+# LaTeX (and hence latex_to_julia's output) allows implicit
+# multiplication by simply writing symbols next to each other, e.g.
+# "AR" meaning A*R -- but Julia's parser reads "AR" as ONE identifier
+# unless told otherwise. This scans for identifier runs that aren't
+# a known symbol or math function, and -- only if the WHOLE run can
+# be decomposed into a sequence of known symbol names -- inserts
+# explicit "*" between them.
+# ------------------------------------------------------------------
+function insert_implicit_multiplication(expr_str::String, symbol_names::Vector{String})
+    symset = Set(symbol_names)
+    names_sorted = sort(collect(symset), by = length, rev = true)
+
+    chars = collect(expr_str)
+    len = length(chars)
+    io = IOBuffer()
+
+    identifier_start(c) = isletter(c) || c == '_'
+    identifier_char(c)  = isletter(c) || isdigit(c) || c == '_'
+
+    pos = 1
+    while pos <= len
+        c = chars[pos]
+        if identifier_start(c)
+            start = pos
+            pos += 1
+            while pos <= len && identifier_char(chars[pos])
+                pos += 1
+            end
+            run = String(chars[start:pos-1])
+
+            if run in symset || run in KNOWN_MATH_FUNCTIONS
+                print(io, run)
+            else
+                decomposed = try_decompose(run, names_sorted)
+                print(io, decomposed === nothing ? run : join(decomposed, "*"))
+            end
+        else
+            print(io, c)
+            pos += 1
+        end
+    end
+
+    return String(take!(io))
+end
 
 # ------------------------------------------------------------------
 # Convert a LaTeX formula, together with the list of symbol names
@@ -793,11 +1017,15 @@ function latex_to_function(
 )
     # Every symbol used in the formula must exist as a global
     # symbolic variable, because eval() below resolves bare
-    # identifiers against this module's global scope.
+    # identifiers against this module's global scope. The raw LaTeX
+    # symbol name (e.g. "\ell") must go through the SAME conversion
+    # as the formula itself (-> "ℓ"), since that's the identifier
+    # the converted right-hand side will actually reference.
+    converted_symbols = [latex_to_julia(name; verbose = false) for name in latex_symbols]
     vars = Num[]
 
-    for name in latex_symbols
-        sym = Symbol(latex_to_julia(name))
+    for name in converted_symbols
+        sym = Symbol(name)
 
         if !isdefined(@__MODULE__, sym)
             @eval $sym = Symbolics.variable($(QuoteNode(sym)))
@@ -807,16 +1035,19 @@ function latex_to_function(
     end
 
     julia_equation = latex_to_julia(latex_equation)
+    julia_equation = insert_implicit_multiplication(julia_equation, converted_symbols)
     lhs_str, rhs_str = split(julia_equation, "=")
 
     rhs_expr = Meta.parse(strip(rhs_str))
     rhs = eval(rhs_expr)
 
-    println("  Constructed symbolic expression: ", strip(lhs_str), " = ", rhs)
+    println("Constructed symbolic expression: ", strip(lhs_str), " = ", rhs)
 
-    julia_function = build_function(rhs, vars; expression = Val{false})
+    julia_function = build_function(rhs, vars...; expression = Val{false})
 
-    return (julia_function, label)
+    println("Label of this equation: ", label, "\n")
+
+    return (julia_function, label, julia_equation)
 end
 ```
 
@@ -829,7 +1060,7 @@ end
 # This is intentionally narrow -- general LaTeX parsing is a much
 # bigger project 
 # ------------------------------------------------------------------
-function latex_to_julia(tex::String)
+function latex_to_julia(tex::String; verbose::Bool=true)
     s = tex
 
     # Fractions
@@ -868,7 +1099,7 @@ function latex_to_julia(tex::String)
     s = replace(s, "}" => ")")
     s = replace(s, r"\s+" => "")
 
-	println("  Converted from LaTeX to Julia: ", s)
+	verbose && println("  Converted from LaTeX to Julia: ", s)
 
     return s
 end
@@ -1502,3 +1733,38 @@ function get_string_claims_with_qualifier_entity(
 end
 ```
 
+
+## Run all computational tasks
+
+```{julia}
+# =========================================================
+# Run execute() for every computational task in the MaRDI
+# knowledge graph that has at least one analytical solution
+# =========================================================
+# Defensive include: execute() is already defined by the "## Execute"
+# chunk earlier in this document during a normal top-to-bottom render,
+# but re-including it here makes this chunk safe to re-run on its own
+# too (e.g. after a kernel restart), since Julia just warns on and
+# then accepts a redefinition of the same method.
+include("../julia/Execute.jl")
+
+tasks = get_computational_tasks_with_analytical_solutions()
+
+println("Found ", length(tasks), " computational task(s) with an analytical solution:")
+for t in tasks
+    println("- ", t.label, " (", t.qid, ")")
+end
+println()
+
+for t in tasks
+    println("=" ^ 70)
+    println("Running execute(\"", t.qid, "\")  -- ", t.label)
+    println("=" ^ 70)
+
+    try
+        execute(t.qid; interactive = false); nothing
+    catch err
+        @error "execute(\"$(t.qid)\") failed" exception = (err, catch_backtrace())
+    end
+end
+```
