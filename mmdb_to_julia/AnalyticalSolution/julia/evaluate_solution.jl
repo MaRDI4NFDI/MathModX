@@ -242,6 +242,12 @@ function evaluate_solution(
             savefig(plt, plot_filename)
             println("  Saved curve plot to: ", plot_filename)
 
+            # flush this solution's printed text before its
+            # figure is displayed, so the two stay together and in order.
+            if isdefined(Main, :flush_captured_output)
+                Base.invokelatest(flush_captured_output)
+            end
+
             display(plt)
             gui()
             println(prompt)
@@ -261,6 +267,12 @@ function evaluate_solution(
             plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
             println("  Saved heat map to: ", plot_filename)
+
+            # flush this solution's printed text before its
+            # figure is displayed, so the two stay together and in order.
+            if isdefined(Main, :flush_captured_output)
+                Base.invokelatest(flush_captured_output)
+            end
 
             display(plt)
             gui()
