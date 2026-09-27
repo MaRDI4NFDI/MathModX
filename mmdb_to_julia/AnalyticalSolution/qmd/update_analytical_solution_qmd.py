@@ -250,6 +250,62 @@ INTERACTIVE_PATCHES = [
     ),
 ]
 
+# The defining formula is raw LaTeX (e.g. "A(\\Omega) \\equiv \\frac{D}{...}"),
+# printed as plain text -- wrapping it in \(...\) tells MathJax to typeset
+# it as math instead of showing the LaTeX source.
+#
+# That alone isn't enough: Quarto decides whether to load MathJax at all
+# by scanning the document's static markdown source for math syntax
+# BEFORE running any code, so math that only appears in a cell's printed
+# output (like this) is invisible to that scan and MathJax never gets
+# loaded, no matter how the output is formatted. The include-in-header
+# block below forces it to load unconditionally, by loading it from a CDN
+# directly instead of relying on Quarto's auto-detection.
+FORMULA_PATCHES = [
+    (
+        "wrap the defining formula in \\(...\\) so MathJax renders it",
+        '            println("  defining formula: ", sol.formula)',
+        '            println("  defining formula: \\\\(", sol.formula, "\\\\)")',
+        1,
+    ),
+]
+
+MATHJAX_MARKER = "MathJax-script"
+
+OLD_HEADER_STYLE_BLOCK = (
+    "        </style>\n"
+    "engine: julia"
+)
+NEW_HEADER_STYLE_BLOCK = (
+    "        </style>\n"
+    "        <script id=\"MathJax-script\" async\n"
+    '          src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js">\n'
+    "        </script>\n"
+    "engine: julia"
+)
+
+# MathJax's default config never looks for math inside <pre>/<code> (or
+# script/style/textarea) tags -- and flush_captured_output() below wraps
+# every captured line, including the formula, in exactly that kind of
+# <pre>. processHtmlClass opts specific elements back in without touching
+# the default skip behavior for the echoed-source-code <pre> blocks
+# Quarto also emits (those still must stay untouched, raw text).
+MATHJAX_CONFIG_MARKER = "processHtmlClass"
+
+OLD_MATHJAX_SCRIPT_TAG = (
+    "        <script id=\"MathJax-script\" async\n"
+    '          src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js">\n'
+    "        </script>\n"
+)
+NEW_MATHJAX_SCRIPT_TAG = (
+    "        <script>\n"
+    "          window.MathJax = { options: { processHtmlClass: 'mathjax-process' } };\n"
+    "        </script>\n"
+    "        <script id=\"MathJax-script\" async\n"
+    '          src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js">\n'
+    "        </script>\n"
+)
+
 QID_LINK_HELPERS_MARKER = "struct RawHTML"
 
 API_CONST_LINE = 'const api = "https://portal.mardi4nfdi.de/w/api.php"'
@@ -304,7 +360,7 @@ function flush_captured_output()
         chunk = String(readavailable(pipe))
         isempty(chunk) && return
         display(RawHTML(
-            "<pre style=\"white-space: pre-wrap; font-family: inherit;\">" *
+            "<pre class=\"mathjax-process\" style=\"white-space: pre-wrap; font-family: inherit;\">" *
             linkify_qids(chunk) *
             "</pre>"
         ))
@@ -313,6 +369,14 @@ function flush_captured_output()
     end
 end
 '''
+
+# For a real file where flush_captured_output() already exists (so the
+# marker-gated insert above is skipped), the pre tag it already has needs
+# the same class added on its own.
+OLD_FLUSH_PRE_TAG = r'''            "<pre style=\"white-space: pre-wrap; font-family: inherit;\">" *
+            linkify_qids(chunk) *'''
+NEW_FLUSH_PRE_TAG = r'''            "<pre class=\"mathjax-process\" style=\"white-space: pre-wrap; font-family: inherit;\">" *
+            linkify_qids(chunk) *'''
 
 EXECUTE_IMPL_RENAME_OLD = (
     "function execute(qid::String; interactive::Bool = true)\n"
@@ -472,6 +536,46 @@ def main():
             mismatches.append(description)
 
     print()
+    print("Loading MathJax (Quarto doesn't detect math generated at runtime):")
+
+    if MATHJAX_MARKER in new_text:
+        print("  [skipped]  MathJax script tag already present.")
+    elif OLD_HEADER_STYLE_BLOCK in new_text:
+        new_text = new_text.replace(OLD_HEADER_STYLE_BLOCK, NEW_HEADER_STYLE_BLOCK, 1)
+        print("  [applied]  added a MathJax <script> tag to include-in-header.")
+    else:
+        print("  [MISMATCH] could not find the include-in-header style block to add MathJax after.")
+        mismatches.append("load MathJax unconditionally")
+
+    # NEW_MATHJAX_SCRIPT_TAG contains OLD_MATHJAX_SCRIPT_TAG as a substring
+    # (the config script is prepended, not replacing anything), so apply_patch's
+    # usual "check old first" order would re-match and re-apply this forever.
+    # Check the marker first instead, same as the MATHJAX_MARKER check above.
+    if MATHJAX_CONFIG_MARKER in new_text:
+        print("  [skipped]  MathJax processHtmlClass config already present.")
+    elif OLD_MATHJAX_SCRIPT_TAG in new_text:
+        new_text = new_text.replace(OLD_MATHJAX_SCRIPT_TAG, NEW_MATHJAX_SCRIPT_TAG, 1)
+        print("  [applied]  configure MathJax to process math inside our <pre> output blocks")
+    else:
+        print("  [MISMATCH] could not find the MathJax script tag to add config before.")
+        mismatches.append("MathJax processHtmlClass config")
+
+    print()
+    print("Rendering the defining formula as math (MathJax):")
+
+    for patch_spec in FORMULA_PATCHES:
+        description, old, new, expected_count = patch_spec[:4]
+        already_marker = patch_spec[4] if len(patch_spec) > 4 else None
+        new_text, status = apply_patch(new_text, description, old, new, expected_count, already_marker)
+        if status == "applied":
+            print(f"  [applied]  {description}")
+        elif status == "already":
+            print(f"  [skipped]  {description} (already present)")
+        else:
+            print(f"  [MISMATCH] {description} -- could not find the expected text.")
+            mismatches.append(description)
+
+    print()
     print("Making QIDs in execute()'s printed output clickable:")
 
     if QID_LINK_HELPERS_MARKER in new_text:
@@ -497,6 +601,21 @@ def main():
     else:
         print("  [MISMATCH] could not find linkify_qids() to add flush_captured_output() after.")
         mismatches.append("insert flush_captured_output() helper")
+
+    new_text, status = apply_patch(
+        new_text,
+        "mark captured-output <pre> blocks for MathJax processing",
+        OLD_FLUSH_PRE_TAG,
+        NEW_FLUSH_PRE_TAG,
+        1,
+    )
+    if status == "applied":
+        print("  [applied]  mark captured-output <pre> blocks for MathJax processing.")
+    elif status == "already":
+        print("  [skipped]  captured-output <pre> already marked for MathJax.")
+    else:
+        print("  [MISMATCH] could not find the captured-output <pre> tag to mark.")
+        mismatches.append("mark captured-output <pre> for MathJax")
 
     if EXECUTE_IMPL_RENAME_OLD in new_text:
         new_text = new_text.replace(EXECUTE_IMPL_RENAME_OLD, EXECUTE_IMPL_RENAME_NEW, 1)
