@@ -2,35 +2,40 @@
 """
 update_analytical_solution_qmd.py
 
-Patches AnalyticalSolution_2.qmd (or Analytical_Solution_2.qmd) to add:
+Patches AnalyticalSolution_2.qmd so that:
 
-  1. A new "## get_computational_tasks" section, defining
-     get_computational_tasks_with_analytical_solutions() -- runs the SPARQL
-     query against https://query.portal.mardi4nfdi.de/sparql and returns the
-     distinct list of computational tasks that have at least one analytical
-     solution. Inserted right before the "## latex_to_function" section
-     (i.e. right after "## get_solutions").
+  1. A "## get_computational_tasks" section is inserted before
+     "## latex_to_function", defining
+     get_computational_tasks_with_analytical_solutions() (runs a SPARQL
+     query and returns every computational task that has an analytical
+     solution).
 
-  2. A new "## Run all computational tasks" section, appended at the very
-     end of the file, which calls execute(qid; interactive = false) for
-     every task returned by that query (each call wrapped in try/catch so
-     one failing task doesn't abort the batch).
+  2. A "## Run all computational tasks" section is appended at the end,
+     calling execute(qid; interactive = false) for each of those tasks.
 
-  3. An "interactive::Bool = true" keyword argument threaded through the
-     pre-existing "execute" and "evaluate_solution" functions, so that a
-     single manual call like execute("Q6821156") still pauses between
-     plots with "Press [ENTER] to continue" exactly as before, while the
-     batch loop in section 2 (which passes interactive = false) runs
-     straight through all tasks without blocking on readline().
+  3. execute() and evaluate_solution() take an interactive::Bool = true
+     keyword, so a manual execute("Q...") still pauses between plots
+     (readline()), while the batch loop passes interactive = false and
+     runs straight through.
+
+  4. Every QID execute() prints -- as "(Q123)" or a quoted "Q123" argument
+     -- becomes a clickable link to that item's MaRDI portal page.
+     execute()'s body is renamed to _execute_impl(), and a thin execute()
+     wrapper captures its printed output via redirect_stdout(), linkifies
+     it, and displays it as HTML. flush_captured_output() lets code still
+     running inside that captured region (evaluate_solution.jl, right
+     before each display(plt)) show what's been printed so far, so each
+     solution's text appears directly above its own figure instead of
+     all being dumped at the end.
+
+  5. ENV["GKSwstype"] = "100" is set at the top of the Setup chunk, before
+     `using Plots` -- GR picks its default (interactive) workstation type
+     the moment it's loaded, so this has to happen before that, not later.
 
 Usage:
     python3 update_analytical_solution_qmd.py [path/to/file.qmd]
 
-If no path is given, it looks for "AnalyticalSolution_2.qmd" and then
-"Analytical_Solution_2.qmd" in the current directory.
-
-A timestamped backup (<file>.bak-YYYYmmdd-HHMMSS) is written before any
-change. Re-running the script on an already-patched file is a no-op.
+A timestamped backup is written before any change. Safe to re-run.
 """
 
 import sys
@@ -72,13 +77,6 @@ WHERE {
 }
 ORDER BY ?computational_taskLabel
 """
-
-# ============================================================================
-# Run the SPARQL query above against the MaRDI query service and return the
-# distinct list of computational tasks that have at least one analytical
-# solution, as (qid, label) pairs -- deduplicated, since a task with several
-# analytical solutions would otherwise appear once per solution.
-# ============================================================================
 
 function get_computational_tasks_with_analytical_solutions(
     query_api::String = query_api,
@@ -125,15 +123,8 @@ RUN_SECTION = r'''
 ## Run all computational tasks
 
 ```{julia}
-# =========================================================
-# Run execute() for every computational task in the MaRDI
-# knowledge graph that has at least one analytical solution
-# =========================================================
-# Defensive include: execute() is already defined by the "## Execute"
-# chunk earlier in this document during a normal top-to-bottom render,
-# but re-including it here makes this chunk safe to re-run on its own
-# too (e.g. after a kernel restart), since Julia just warns on and
-# then accepts a redefinition of the same method.
+# Defensive include: safe to re-run this chunk on its own (e.g. after a
+# kernel restart) even though execute() is already defined by "## Execute".
 include("../julia/Execute.jl")
 
 tasks = get_computational_tasks_with_analytical_solutions()
@@ -158,21 +149,7 @@ end
 ```
 '''
 
-# ============================================================================
-# Patches to the two PRE-EXISTING sections ("## Execute" and
-# "## evaluate_solution"), threading an `interactive::Bool = true` keyword
-# argument through both functions so the batch loop above can opt out of
-# the per-plot "Press [ENTER] to continue" / readline() pause by passing
-# interactive = false, while a manual execute("Q...") call keeps pausing
-# between plots exactly as before (interactive defaults to true).
-#
-# Each entry is (description, old_text, new_text, count). `count` is the
-# exact number of occurrences `old_text` is expected to have (str.replace
-# is only given that count, so a mismatch -- e.g. 1 expected but 2 found --
-# still only touches `count` of them; see the idempotency/verification
-# logic in apply_patch below for how mismatches are reported).
-# ============================================================================
-
+# Each entry: (description, old_text, new_text, expected_count[, already_marker]).
 INTERACTIVE_PATCHES = [
     (
         "execute() signature: add interactive::Bool = true",
@@ -223,14 +200,28 @@ INTERACTIVE_PATCHES = [
         1,
     ),
     (
-        "evaluate_solution(): guard gui()/readline() with `if interactive` (1D and 2D branches)",
+        "evaluate_solution(): guard readline() with `if interactive`, never pop up a "
+        "native plot window",
         "            display(plt)\n"
         "            gui()\n"
         "            println(prompt)\n"
         "            readline()",
         "            display(plt)\n"
         "            if interactive\n"
+        "                println(prompt)\n"
+        "                readline()\n"
+        "            end",
+        2,
+        "            if interactive\n",
+    ),
+    (
+        "evaluate_solution(): remove leftover gui() from an already-guarded block",
+        "            if interactive\n"
         "                gui()\n"
+        "                println(prompt)\n"
+        "                readline()\n"
+        "            end",
+        "            if interactive\n"
         "                println(prompt)\n"
         "                readline()\n"
         "            end",
@@ -243,34 +234,172 @@ INTERACTIVE_PATCHES = [
         1,
     ),
     (
-        "Run section: append '; nothing' to the execute(...) call to suppress its return value",
+        "Run section: append '; nothing' to suppress execute(...)'s return value",
         "        execute(t.qid; interactive = false)\n",
         "        execute(t.qid; interactive = false); nothing\n",
         1,
     ),
+    (
+        'Setup chunk: set ENV["GKSwstype"] = "100" before `using Plots`',
+        "## Setup\n\n```{julia}\nusing Symbolics\n",
+        "## Setup\n\n```{julia}\n"
+        'ENV["GKSwstype"] = "100"  # headless GR -- must be set before Plots/GR loads\n'
+        "using Symbolics\n",
+        1,
+        'ENV["GKSwstype"] = "100"',
+    ),
 ]
 
+QID_LINK_HELPERS_MARKER = "struct RawHTML"
 
-def apply_patch(text, description, old, new, expected_count):
-    """
-    Apply one (old -> new) patch to `text`.
+API_CONST_LINE = 'const api = "https://portal.mardi4nfdi.de/w/api.php"'
 
-    Returns (new_text, status) where status is one of:
-      "applied"    -- old was found (expected_count times) and replaced
-      "already"    -- new is already present -- nothing to do
-      "mismatch"   -- neither old nor new found as expected -- text unchanged
+QID_LINK_HELPERS = r'''
+
+# Every QID execute() prints -- "(Q123)" or a quoted "Q123" argument -- is
+# turned into a clickable link to that item's MaRDI portal page.
+
+struct RawHTML
+    content::String
+end
+Base.show(io::IO, ::MIME"text/html", x::RawHTML) = print(io, x.content)
+
+function html_escape(s::String)
+    s = replace(s, "&" => "&amp;")
+    s = replace(s, "<" => "&lt;")
+    s = replace(s, ">" => "&gt;")
+    return s
+end
+
+function linkify_qids(text::String)
+    escaped = html_escape(text)
+    escaped = replace(
+        escaped,
+        r"\((Q[0-9]+)\)" =>
+            s"(<a href=\"https://portal.mardi4nfdi.de/wiki/Item:\1\" target=\"_blank\">\1</a>)",
+    )
+    escaped = replace(
+        escaped,
+        r"\"(Q[0-9]+)\"" =>
+            s"\"<a href=\"https://portal.mardi4nfdi.de/wiki/Item:\1\" target=\"_blank\">\1</a>\"",
+    )
+    return escaped
+end
+'''
+
+FLUSH_HELPER_MARKER = "function flush_captured_output()"
+
+FLUSH_HELPER_BLOCK = r'''
+const _CAPTURE_PIPE = Ref{Any}(nothing)
+
+function flush_captured_output()
+    try
+        pipe = _CAPTURE_PIPE[]
+        pipe === nothing && return
+        flush(stdout)
+        eof(pipe)  # bytesavailable() alone never triggers a real read of
+                   # the pipe -- eof() does, and only blocks briefly here
+                   # since callers always print something first.
+        bytesavailable(pipe) == 0 && return
+        chunk = String(readavailable(pipe))
+        isempty(chunk) && return
+        display(RawHTML(
+            "<pre style=\"white-space: pre-wrap; font-family: inherit;\">" *
+            linkify_qids(chunk) *
+            "</pre>"
+        ))
+    catch
+        # best-effort only -- never abort the task currently running
+    end
+end
+'''
+
+EXECUTE_IMPL_RENAME_OLD = (
+    "function execute(qid::String; interactive::Bool = true)\n"
+    "    println()\n"
+    '    println("API of MathModDB knowledge graph:")'
+)
+EXECUTE_IMPL_RENAME_NEW = (
+    "function _execute_impl(qid::String; interactive::Bool = true)\n"
+    "    println()\n"
+    '    println("API of MathModDB knowledge graph:")'
+)
+
+EXECUTE_IMPL_MARKER = "function _execute_impl(qid::String; interactive::Bool = true)"
+
+EXECUTE_WRAPPER_MARKER = "flush(wr)\n        redirect_stdout(old_stdout)"
+
+# redirect_stdout() (no do-block) returns a real Pipe -- redirect_stdout(io)
+# do...end doesn't accept a plain IOBuffer. _CAPTURE_PIPE exposes the read
+# end so flush_captured_output() can be called mid-flight from
+# evaluate_solution.jl, right before each plot. flush(wr) has to happen
+# BEFORE redirect_stdout(old_stdout) restores the original stdout --
+# otherwise the final flush_captured_output() call flushes the wrong
+# stream and silently drops anything printed by a task that errors before
+# reaching evaluate_solution().
+EXECUTE_WRAPPER = r'''function execute(qid::String; interactive::Bool = true)
+    old_stdout = stdout
+    rd, wr = redirect_stdout()
+    _CAPTURE_PIPE[] = rd
+    result = nothing
+    try
+        result = _execute_impl(qid; interactive = interactive)
+    finally
+        flush(wr)
+        redirect_stdout(old_stdout)
+        close(wr)
+        flush_captured_output()
+        _CAPTURE_PIPE[] = nothing
+    end
+    return result
+end
+
+'''
+
+# The Run section's per-task banner was a plain println(), so its quoted
+# QID stayed plain text even after the fixes above -- route it through the
+# same linkify_qids helper.
+OLD_RUN_BANNER = (
+    "for t in tasks\n"
+    '    println("=" ^ 70)\n'
+    '    println("Running execute(\\"", t.qid, "\\")  -- ", t.label)\n'
+    '    println("=" ^ 70)\n'
+    "\n"
+    "    try"
+)
+NEW_RUN_BANNER = (
+    "for t in tasks\n"
+    "    banner = string(\n"
+    '        "=" ^ 70, "\\n",\n'
+    '        "Running execute(\\"", t.qid, "\\")  -- ", t.label, "\\n",\n'
+    '        "=" ^ 70,\n'
+    "    )\n"
+    "    display(RawHTML(\n"
+    '        "<pre style=\\"white-space: pre-wrap; font-family: inherit;\\">" *\n'
+    "        linkify_qids(banner) *\n"
+    '        "</pre>"\n'
+    "    ))\n"
+    "\n"
+    "    try"
+)
+
+
+def apply_patch(text, description, old, new, expected_count, already_marker=None):
     """
-    if text.count(new) >= expected_count:
+    Replace `old` with `new` in `text`. Checks `old` first (not `new`,
+    which for some patches is a substring of `old` and would otherwise
+    look "already applied" before it actually is). `already_marker`
+    (defaults to `new`) is what's checked once `old` is gone, to report
+    "already applied" vs a genuine mismatch.
+    """
+    if text.count(old) > 0:
+        return text.replace(old, new, expected_count), "applied"
+
+    marker = new if already_marker is None else already_marker
+    if text.count(marker) > 0:
         return text, "already"
 
-    found = text.count(old)
-
-    if found == 0:
-        return text, "mismatch"
-
-    # Replace up to expected_count occurrences, left to right.
-    patched = text.replace(old, new, expected_count)
-    return patched, "applied"
+    return text, "mismatch"
 
 
 def find_target_file(cli_arg):
@@ -301,14 +430,6 @@ def main():
     already_has_tasks = GET_TASKS_HEADER in text
     already_has_run = RUN_HEADER in text
 
-    # Note: even if both sections are already present (e.g. this file was
-    # patched by an older version of this script), we still fall through to
-    # apply the INTERACTIVE_PATCHES below -- an older run may have inserted
-    # the sections without the interactive::Bool threading, or without
-    # interactive = false in the batch call, and re-running should still fix
-    # those. Only truly nothing left to do (all patches already applied) is
-    # detected and reported at the very end.
-
     if INSERT_BEFORE_MARKER not in text and not already_has_tasks:
         sys.exit(
             f"error: could not find the marker '{INSERT_BEFORE_MARKER}' in {target}.\n"
@@ -317,12 +438,11 @@ def main():
         )
 
     new_text = text
+    mismatches = []
 
     if not already_has_tasks:
         new_text = new_text.replace(
-            INSERT_BEFORE_MARKER,
-            GET_COMPUTATIONAL_TASKS_SECTION + INSERT_BEFORE_MARKER,
-            1,
+            INSERT_BEFORE_MARKER, GET_COMPUTATIONAL_TASKS_SECTION + INSERT_BEFORE_MARKER, 1
         )
         print(f"Inserted '{GET_TASKS_HEADER}' section before '{INSERT_BEFORE_MARKER}'.")
     else:
@@ -338,11 +458,11 @@ def main():
 
     print()
     print("Threading interactive::Bool through execute()/evaluate_solution():")
-    mismatches = []
 
-    for description, old, new, expected_count in INTERACTIVE_PATCHES:
-        new_text, status = apply_patch(new_text, description, old, new, expected_count)
-
+    for patch_spec in INTERACTIVE_PATCHES:
+        description, old, new, expected_count = patch_spec[:4]
+        already_marker = patch_spec[4] if len(patch_spec) > 4 else None
+        new_text, status = apply_patch(new_text, description, old, new, expected_count, already_marker)
         if status == "applied":
             print(f"  [applied]  {description}")
         elif status == "already":
@@ -350,6 +470,60 @@ def main():
         else:
             print(f"  [MISMATCH] {description} -- could not find the expected text.")
             mismatches.append(description)
+
+    print()
+    print("Making QIDs in execute()'s printed output clickable:")
+
+    if QID_LINK_HELPERS_MARKER in new_text:
+        print("  [skipped]  linkify helpers already present.")
+    elif API_CONST_LINE in new_text:
+        new_text = new_text.replace(API_CONST_LINE, API_CONST_LINE + QID_LINK_HELPERS, 1)
+        print("  [applied]  inserted RawHTML/linkify_qids helpers after the api const.")
+    else:
+        print("  [MISMATCH] could not find the api const line to insert helpers after.")
+        mismatches.append("insert QID-linkify helpers")
+
+    if FLUSH_HELPER_MARKER in new_text:
+        print("  [skipped]  flush_captured_output() already present.")
+    elif QID_LINK_HELPERS_MARKER in new_text:
+        # Insert right after linkify_qids(), which the helpers above define.
+        anchor = "    return escaped\nend\n"
+        if anchor in new_text:
+            new_text = new_text.replace(anchor, anchor + FLUSH_HELPER_BLOCK, 1)
+            print("  [applied]  added flush_captured_output() for incremental display.")
+        else:
+            print("  [MISMATCH] could not find linkify_qids() to add flush_captured_output() after.")
+            mismatches.append("insert flush_captured_output() helper")
+    else:
+        print("  [MISMATCH] could not find linkify_qids() to add flush_captured_output() after.")
+        mismatches.append("insert flush_captured_output() helper")
+
+    if EXECUTE_IMPL_RENAME_OLD in new_text:
+        new_text = new_text.replace(EXECUTE_IMPL_RENAME_OLD, EXECUTE_IMPL_RENAME_NEW, 1)
+        print("  [applied]  renamed execute()'s implementation to _execute_impl().")
+    elif EXECUTE_IMPL_MARKER in new_text:
+        print("  [skipped]  already renamed to _execute_impl().")
+    else:
+        print("  [MISMATCH] could not find execute()'s implementation to rename.")
+        mismatches.append("rename execute() implementation to _execute_impl()")
+
+    if EXECUTE_WRAPPER_MARKER in new_text:
+        print("  [skipped]  execute() wrapper already present and up to date.")
+    elif EXECUTE_IMPL_MARKER in new_text:
+        new_text = new_text.replace(EXECUTE_IMPL_MARKER, EXECUTE_WRAPPER + EXECUTE_IMPL_MARKER, 1)
+        print("  [applied]  added execute() wrapper that captures + linkifies output.")
+    else:
+        print("  [MISMATCH] could not find _execute_impl() to wrap.")
+        mismatches.append("insert execute() wrapper")
+
+    if NEW_RUN_BANNER in new_text:
+        print("  [skipped]  Run section banner already clickable.")
+    elif OLD_RUN_BANNER in new_text:
+        new_text = new_text.replace(OLD_RUN_BANNER, NEW_RUN_BANNER, 1)
+        print("  [applied]  made the Run section's 'Running execute(\"Q...\")' banner clickable.")
+    else:
+        print("  [MISMATCH] could not find the Run section's banner to update.")
+        mismatches.append("make Run section banner clickable")
 
     if new_text == text:
         print()

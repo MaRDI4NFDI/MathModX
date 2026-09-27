@@ -244,8 +244,9 @@ function evaluate_solution(
 
             # flush this solution's printed text before its
             # figure is displayed, so the two stay together and in order.
-            if isdefined(Main, :flush_captured_output)
-                Base.invokelatest(flush_captured_output)
+            try
+                flush_captured_output()
+            catch
             end
 
             display(plt)
@@ -270,8 +271,9 @@ function evaluate_solution(
 
             # flush this solution's printed text before its
             # figure is displayed, so the two stay together and in order.
-            if isdefined(Main, :flush_captured_output)
-                Base.invokelatest(flush_captured_output)
+            try
+                flush_captured_output()
+            catch
             end
 
             display(plt)

@@ -18,6 +18,11 @@ Let it run by typing inside julia:
 ```julia
 include("Execute.jl")
 ```
+and for e.g. Q6830767 run inside julia
+
+```julia
+execute("Q6830767") 
+```
 
 # Extra
 If packages are missing then in julia run:

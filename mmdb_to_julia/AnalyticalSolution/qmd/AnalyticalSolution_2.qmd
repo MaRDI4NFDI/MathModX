@@ -19,6 +19,7 @@ engine: julia
 ## Setup
 
 ```{julia}
+ENV["GKSwstype"] = "100"  # headless GR -- must be set before Plots/GR loads
 using Symbolics
 using ModelingToolkit
 using Plots
@@ -54,11 +55,82 @@ include("../julia/evaluate_solution.jl")
 # ==========================
 const api = "https://portal.mardi4nfdi.de/w/api.php"
 
+# Every QID execute() prints -- "(Q123)" or a quoted "Q123" argument -- is
+# turned into a clickable link to that item's MaRDI portal page.
+
+struct RawHTML
+    content::String
+end
+Base.show(io::IO, ::MIME"text/html", x::RawHTML) = print(io, x.content)
+
+function html_escape(s::String)
+    s = replace(s, "&" => "&amp;")
+    s = replace(s, "<" => "&lt;")
+    s = replace(s, ">" => "&gt;")
+    return s
+end
+
+function linkify_qids(text::String)
+    escaped = html_escape(text)
+    escaped = replace(
+        escaped,
+        r"\((Q[0-9]+)\)" =>
+            s"(<a href=\"https://portal.mardi4nfdi.de/wiki/Item:\1\" target=\"_blank\">\1</a>)",
+    )
+    escaped = replace(
+        escaped,
+        r"\"(Q[0-9]+)\"" =>
+            s"\"<a href=\"https://portal.mardi4nfdi.de/wiki/Item:\1\" target=\"_blank\">\1</a>\"",
+    )
+    return escaped
+end
+
+const _CAPTURE_PIPE = Ref{Any}(nothing)
+
+function flush_captured_output()
+    try
+        pipe = _CAPTURE_PIPE[]
+        pipe === nothing && return
+        flush(stdout)
+        eof(pipe)  # bytesavailable() alone never triggers a real read of
+                   # the pipe -- eof() does, and only blocks briefly here
+                   # since callers always print something first.
+        bytesavailable(pipe) == 0 && return
+        chunk = String(readavailable(pipe))
+        isempty(chunk) && return
+        display(RawHTML(
+            "<pre style=\"white-space: pre-wrap; font-family: inherit;\">" *
+            linkify_qids(chunk) *
+            "</pre>"
+        ))
+    catch
+        # best-effort only -- never abort the task currently running
+    end
+end
+
+
 # =============================================
 # Extract everything known about one of MaRDI's
 # computational task, identified by its QID
 # =============================================
 function execute(qid::String; interactive::Bool = true)
+    old_stdout = stdout
+    rd, wr = redirect_stdout()
+    _CAPTURE_PIPE[] = rd
+    result = nothing
+    try
+        result = _execute_impl(qid; interactive = interactive)
+    finally
+        flush(wr)
+        redirect_stdout(old_stdout)
+        close(wr)
+        flush_captured_output()
+        _CAPTURE_PIPE[] = nothing
+    end
+    return result
+end
+
+function _execute_impl(qid::String; interactive::Bool = true)
     println()
     println("API of MathModDB knowledge graph:")
     println("-> ", api)
@@ -347,13 +419,28 @@ function evaluate_solution(
 
         grid = Iterators.product(axis_ranges...)
 
+        # For now, for 2D cases: exclude the region x^2+y^2 <= 1 (e.g. the
+        # hole in the plate-with-a-hole task), treating the two grid axes
+        # as Cartesian x, y.
         values = map(grid) do coords
-            args = [resolve_arg(role, coords) for role in roles]
-            sol.compiled_function(args...)
+            if length(coords) == 2 && coords[1]^2 + coords[2]^2 <= 1
+                NaN
+            else
+                args = [resolve_arg(role, coords) for role in roles]
+                sol.compiled_function(args...)
+            end
         end
 
-        println("  Evaluated on a grid of size ", size(values),
-                "; value range [", minimum(values), ", ", maximum(values), "]")
+        finite_values = filter(isfinite, values)
+        n_nonfinite = length(values) - length(finite_values)
+
+        if isempty(finite_values)
+            println("  Evaluated on a grid of size ", size(values), "; all values are non-finite (NaN/Inf)")
+        else
+            println("  Evaluated on a grid of size ", size(values),
+                    "; value range [", minimum(finite_values), ", ", maximum(finite_values), "]",
+                    n_nonfinite > 0 ? string(" (", n_nonfinite, " non-finite point(s) excluded, e.g. formula singularities)") : "")
+        end
 
         # --------------------------------------------------------
         # Plot: curve for 1D, heat map for 2D
@@ -397,9 +484,15 @@ function evaluate_solution(
             savefig(plt, plot_filename)
             println("  Saved curve plot to: ", plot_filename)
 
+            # flush this solution's printed text before its
+            # figure is displayed, so the two stay together and in order.
+            try
+                flush_captured_output()
+            catch
+            end
+
             display(plt)
             if interactive
-                gui()
                 println(prompt)
                 readline()
             end
@@ -419,9 +512,15 @@ function evaluate_solution(
             savefig(plt, plot_filename)
             println("  Saved heat map to: ", plot_filename)
 
+            # flush this solution's printed text before its
+            # figure is displayed, so the two stay together and in order.
+            try
+                flush_captured_output()
+            catch
+            end
+
             display(plt)
             if interactive
-                gui()
                 println(prompt)
                 readline()
             end
@@ -857,13 +956,6 @@ WHERE {
 }
 ORDER BY ?computational_taskLabel
 """
-
-# ============================================================================
-# Run the SPARQL query above against the MaRDI query service and return the
-# distinct list of computational tasks that have at least one analytical
-# solution, as (qid, label) pairs -- deduplicated, since a task with several
-# analytical solutions would otherwise appear once per solution.
-# ============================================================================
 
 function get_computational_tasks_with_analytical_solutions(
     query_api::String = query_api,
@@ -1737,15 +1829,8 @@ end
 ## Run all computational tasks
 
 ```{julia}
-# =========================================================
-# Run execute() for every computational task in the MaRDI
-# knowledge graph that has at least one analytical solution
-# =========================================================
-# Defensive include: execute() is already defined by the "## Execute"
-# chunk earlier in this document during a normal top-to-bottom render,
-# but re-including it here makes this chunk safe to re-run on its own
-# too (e.g. after a kernel restart), since Julia just warns on and
-# then accepts a redefinition of the same method.
+# Defensive include: safe to re-run this chunk on its own (e.g. after a
+# kernel restart) even though execute() is already defined by "## Execute".
 include("../julia/Execute.jl")
 
 tasks = get_computational_tasks_with_analytical_solutions()
@@ -1757,9 +1842,16 @@ end
 println()
 
 for t in tasks
-    println("=" ^ 70)
-    println("Running execute(\"", t.qid, "\")  -- ", t.label)
-    println("=" ^ 70)
+    banner = string(
+        "=" ^ 70, "\n",
+        "Running execute(\"", t.qid, "\")  -- ", t.label, "\n",
+        "=" ^ 70,
+    )
+    display(RawHTML(
+        "<pre style=\"white-space: pre-wrap; font-family: inherit;\">" *
+        linkify_qids(banner) *
+        "</pre>"
+    ))
 
     try
         execute(t.qid; interactive = false); nothing
