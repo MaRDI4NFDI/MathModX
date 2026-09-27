@@ -2435,7 +2435,7 @@ overflow: visible !important;
 <span id="cb2-164"><a href="#cb2-164" aria-hidden="true" tabindex="-1"></a>                represents_str <span class="op">=</span> s.represents_label <span class="op">===</span> <span class="cn">nothing</span> ?</span>
 <span id="cb2-165"><a href="#cb2-165" aria-hidden="true" tabindex="-1"></a>                    <span class="st">&quot;&lt;not specified&gt;&quot;</span> <span class="op">:</span></span>
 <span id="cb2-166"><a href="#cb2-166" aria-hidden="true" tabindex="-1"></a>                    <span class="fu">string</span>(s.represents_label, <span class="st">&quot; (&quot;</span>, s.represents_qid, <span class="st">&quot;)&quot;</span>)</span>
-<span id="cb2-167"><a href="#cb2-167" aria-hidden="true" tabindex="-1"></a>                <span class="fu">println</span>(<span class="st">&quot;    &quot;</span>, s.symbol, <span class="st">&quot; -&gt; &quot;</span>, represents_str)</span>
+<span id="cb2-167"><a href="#cb2-167" aria-hidden="true" tabindex="-1"></a>                <span class="fu">println</span>(<span class="st">&quot;    </span><span class="sc">\\</span><span class="st">(&quot;</span>, s.symbol, <span class="st">&quot;</span><span class="sc">\\</span><span class="st">)&quot;</span>, <span class="st">&quot; -&gt; &quot;</span>, represents_str)</span>
 <span id="cb2-168"><a href="#cb2-168" aria-hidden="true" tabindex="-1"></a>            <span class="cf">end</span></span>
 <span id="cb2-169"><a href="#cb2-169" aria-hidden="true" tabindex="-1"></a>        <span class="cf">end</span></span>
 <span id="cb2-170"><a href="#cb2-170" aria-hidden="true" tabindex="-1"></a></span>
@@ -4396,11 +4396,11 @@ Analytical solutions (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775641" 
 1: mathematical pendulum amplitude (small angle, damped, driven) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6822171" target="_blank">Q6822171</a>)
   defining formula: \(A(\Omega) \equiv \frac{D}{\sqrt{\left(\Omega^2-\frac{g}{\ell}\right)^2 + 4\kappa^2\Omega^2}}\)
   symbols:
-    A -&gt; mathematical pendulum amplitude (small angle, damped, driven) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6822171" target="_blank">Q6822171</a>)
-    \kappa -&gt; damping coefficient (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673912" target="_blank">Q6673912</a>)
-    \Omega -&gt; driving frequency (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6822170" target="_blank">Q6822170</a>)
-    \ell -&gt; length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>)
-    g -&gt; gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>)
+    \(A\) -&gt; mathematical pendulum amplitude (small angle, damped, driven) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6822171" target="_blank">Q6822171</a>)
+    \(\kappa\) -&gt; damping coefficient (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673912" target="_blank">Q6673912</a>)
+    \(\Omega\) -&gt; driving frequency (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6822170" target="_blank">Q6822170</a>)
+    \(\ell\) -&gt; length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>)
+    \(g\) -&gt; gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>)
   Converted from LaTeX to Julia: A(\Omega)\equiv\frac(D)(sqrt((\Omega^2-(g)/(ℓ))^2+4\kappa^2\Omega^2))
 </pre>
 </div>
@@ -4429,9 +4429,9 @@ Analytical solutions (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775641" 
 1: mathematical pendulum frequency (small angle) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821158" target="_blank">Q6821158</a>)
   defining formula: \(\omega = \sqrt{\frac{g}{\ell}}\)
   symbols:
-    \omega -&gt; vibration frequency (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673747" target="_blank">Q6673747</a>)
-    g -&gt; gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>)
-    \ell -&gt; length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>)
+    \(\omega\) -&gt; vibration frequency (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673747" target="_blank">Q6673747</a>)
+    \(g\) -&gt; gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>)
+    \(\ell\) -&gt; length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>)
   Converted from LaTeX to Julia: ω=sqrt((g)/(ℓ))
 Constructed symbolic expression: ω = sqrt(g / ℓ)
 Label of this equation: mathematical pendulum frequency (small angle)
@@ -4483,9 +4483,9 @@ Analytical solutions (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775641" 
 1: mathematical pendulum length (small angle) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821443" target="_blank">Q6821443</a>)
   defining formula: \(\ell = \frac{g}{\pi^2} \frac{T^2}{4}\)
   symbols:
-    \ell -&gt; length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>)
-    g -&gt; gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>)
-    T -&gt; vibration period (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821440" target="_blank">Q6821440</a>)
+    \(\ell\) -&gt; length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>)
+    \(g\) -&gt; gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>)
+    \(T\) -&gt; vibration period (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821440" target="_blank">Q6821440</a>)
   Converted from LaTeX to Julia: ℓ=(g)/(π^2)*(T^2)/(4)
 Constructed symbolic expression: ℓ = 0.025330295910584444(T^2)*g
 Label of this equation: mathematical pendulum length (small angle)
@@ -4538,11 +4538,11 @@ Analytical solutions (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775641" 
 1: mathematical pendulum period (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821446" target="_blank">Q6821446</a>)
   defining formula: \(T = 4\sqrt\frac\ell{2g}\int^{\phi_0}_0 \frac{d\phi}{\sqrt{\cos\phi-\cos\phi_0}}\)
   symbols:
-    T -&gt; vibration period (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821440" target="_blank">Q6821440</a>)
-    \ell -&gt; length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>)
-    g -&gt; gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>)
-    \phi -&gt; pendular amplitude (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821157" target="_blank">Q6821157</a>)
-    \phi_0 -&gt; pendular amplitude (initial value) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821396" target="_blank">Q6821396</a>)
+    \(T\) -&gt; vibration period (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821440" target="_blank">Q6821440</a>)
+    \(\ell\) -&gt; length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>)
+    \(g\) -&gt; gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>)
+    \(\phi\) -&gt; pendular amplitude (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821157" target="_blank">Q6821157</a>)
+    \(\phi_0\) -&gt; pendular amplitude (initial value) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821396" target="_blank">Q6821396</a>)
   Converted from LaTeX to Julia: T=4sqrt\fracℓ(2g)\int^(\phi_0)_0\frac(d\phi)(sqrt(cos\phi-cos\phi_0))
 </pre>
 </div>
@@ -4571,9 +4571,9 @@ Analytical solutions (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775641" 
 1: mathematical pendulum period (small angle) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821439" target="_blank">Q6821439</a>)
   defining formula: \(T=2*\pi*\sqrt{\frac{\ell}{g}}\)
   symbols:
-    T -&gt; vibration period (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821440" target="_blank">Q6821440</a>)
-    g -&gt; gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>)
-    \ell -&gt; length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>)
+    \(T\) -&gt; vibration period (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821440" target="_blank">Q6821440</a>)
+    \(g\) -&gt; gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>)
+    \(\ell\) -&gt; length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>)
   Converted from LaTeX to Julia: T=2*π*sqrt((ℓ)/(g))
 Constructed symbolic expression: T = 6.283185307179586sqrt(ℓ / g)
 Label of this equation: mathematical pendulum period (small angle)
@@ -4625,9 +4625,9 @@ Analytical solutions (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775641" 
 1: resonance frequency (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6822173" target="_blank">Q6822173</a>)
   defining formula: \(\Omega_{res} \equiv \sqrt {\omega^2-2\kappa^2}\)
   symbols:
-    \Omega_{res} -&gt; resonance frequency (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6822173" target="_blank">Q6822173</a>)
-    \omega -&gt; vibration frequency (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673747" target="_blank">Q6673747</a>)
-    \kappa -&gt; damping coefficient (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673912" target="_blank">Q6673912</a>)
+    \(\Omega_{res}\) -&gt; resonance frequency (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6822173" target="_blank">Q6822173</a>)
+    \(\omega\) -&gt; vibration frequency (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673747" target="_blank">Q6673747</a>)
+    \(\kappa\) -&gt; damping coefficient (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673912" target="_blank">Q6673912</a>)
   Converted from LaTeX to Julia: \Omega_(res)\equivsqrt(ω^2-2\kappa^2)
 </pre>
 </div>
@@ -4660,11 +4660,11 @@ Analytical solutions (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775641" 
 1: Kirsch equation for radial stress (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q7284474" target="_blank">Q7284474</a>)
   defining formula: \(\sigma = \frac{p}{2}\left(1-\frac{a^2}{x^2+y^2}\right)+\frac{p}{2}\left(1-\frac{a^2}{x^2+y^2}\right)\left(1-\frac{3a^2}{x^2+y^2}\right)\cos(2\arctan(y,x))\)
   symbols:
-    \sigma -&gt; radial stress (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q7284694" target="_blank">Q7284694</a>)
-    a -&gt; radius of hole in a plate (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775583" target="_blank">Q6775583</a>)
-    x -&gt; Cartesian coordinate x (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775608" target="_blank">Q6775608</a>)
-    y -&gt; Cartesian coordinate y (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775609" target="_blank">Q6775609</a>)
-    p -&gt; mechanical load (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775600" target="_blank">Q6775600</a>)
+    \(\sigma\) -&gt; radial stress (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q7284694" target="_blank">Q7284694</a>)
+    \(a\) -&gt; radius of hole in a plate (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775583" target="_blank">Q6775583</a>)
+    \(x\) -&gt; Cartesian coordinate x (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775608" target="_blank">Q6775608</a>)
+    \(y\) -&gt; Cartesian coordinate y (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775609" target="_blank">Q6775609</a>)
+    \(p\) -&gt; mechanical load (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775600" target="_blank">Q6775600</a>)
   Converted from LaTeX to Julia: σ=(p)/(2)*(1-(a^2)/(x^2+y^2))+(p)/(2)*(1-(a^2)/(x^2+y^2))*(1-(3a^2)/(x^2+y^2))cos(2atan(y,x))
 Constructed symbolic expression: σ = (1//2)*p*(1 + (-(a^2)) / (x^2 + y^2)) + (1//2)*cos(2atan(y, x))*p*(1 + (-3(a^2)) / (x^2 + y^2))*(1 + (-(a^2)) / (x^2 + y^2))
 Label of this equation: Kirsch equation for radial stress
@@ -4672,11 +4672,11 @@ Label of this equation: Kirsch equation for radial stress
 2: Kirsch equation for tangential stress (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q7284475" target="_blank">Q7284475</a>)
   defining formula: \(\sigma =\frac{p}{2}\left(1+\frac{a^2}{x^2+y^2}\right) - \frac{p}{2}\left(1+\frac{3a^4}{(x^2+y^2)^2}\right)\cos(2\arctan(y,x))\)
   symbols:
-    \sigma -&gt; tangential stress (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q7284695" target="_blank">Q7284695</a>)
-    a -&gt; radius of hole in a plate (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775583" target="_blank">Q6775583</a>)
-    x -&gt; Cartesian coordinate x (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775608" target="_blank">Q6775608</a>)
-    y -&gt; Cartesian coordinate y (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775609" target="_blank">Q6775609</a>)
-    p -&gt; mechanical load (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775600" target="_blank">Q6775600</a>)
+    \(\sigma\) -&gt; tangential stress (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q7284695" target="_blank">Q7284695</a>)
+    \(a\) -&gt; radius of hole in a plate (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775583" target="_blank">Q6775583</a>)
+    \(x\) -&gt; Cartesian coordinate x (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775608" target="_blank">Q6775608</a>)
+    \(y\) -&gt; Cartesian coordinate y (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775609" target="_blank">Q6775609</a>)
+    \(p\) -&gt; mechanical load (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775600" target="_blank">Q6775600</a>)
   Converted from LaTeX to Julia: σ=(p)/(2)*(1+(a^2)/(x^2+y^2))-(p)/(2)*(1+(3a^4)/((x^2+y^2)^2))cos(2atan(y,x))
 Constructed symbolic expression: σ = (1//2)*p*(1 + (a^2) / (x^2 + y^2)) - (1//2)*cos(2atan(y, x))*p*(1 + (3(a^4)) / ((x^2 + y^2)^2))
 Label of this equation: Kirsch equation for tangential stress
@@ -4684,11 +4684,11 @@ Label of this equation: Kirsch equation for tangential stress
 3: Kirsch equation for shear stress (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q7284476" target="_blank">Q7284476</a>)
   defining formula: \(\sigma = -\frac{p}{2}\left(1-\frac{a^2}{x^2+y^2}\right)\left(1+\frac{3a^2}{x^2+y^2}\right)\sin(2\arctan(y,x))\)
   symbols:
-    \sigma -&gt; shear stress (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q7284696" target="_blank">Q7284696</a>)
-    a -&gt; radius of hole in a plate (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775583" target="_blank">Q6775583</a>)
-    x -&gt; Cartesian coordinate x (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775608" target="_blank">Q6775608</a>)
-    y -&gt; Cartesian coordinate y (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775609" target="_blank">Q6775609</a>)
-    p -&gt; mechanical load (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775600" target="_blank">Q6775600</a>)
+    \(\sigma\) -&gt; shear stress (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q7284696" target="_blank">Q7284696</a>)
+    \(a\) -&gt; radius of hole in a plate (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775583" target="_blank">Q6775583</a>)
+    \(x\) -&gt; Cartesian coordinate x (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775608" target="_blank">Q6775608</a>)
+    \(y\) -&gt; Cartesian coordinate y (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775609" target="_blank">Q6775609</a>)
+    \(p\) -&gt; mechanical load (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775600" target="_blank">Q6775600</a>)
   Converted from LaTeX to Julia: σ=-(p)/(2)*(1-(a^2)/(x^2+y^2))*(1+(3a^2)/(x^2+y^2))sin(2atan(y,x))
 Constructed symbolic expression: σ = (-1//2)*p*sin(2atan(y, x))*(1 + (3(a^2)) / (x^2 + y^2))*(1 + (-(a^2)) / (x^2 + y^2))
 Label of this equation: Kirsch equation for shear stress
@@ -4767,10 +4767,10 @@ Analytical solutions (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775641" 
 1: rotating cylinders velocity field (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830685" target="_blank">Q6830685</a>)
   defining formula: \(u=A*R+\frac{B}{R}\)
   symbols:
-    R -&gt; radial coordinate (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673728" target="_blank">Q6673728</a>)
-    u -&gt; fluid velocity (free flow) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673788" target="_blank">Q6673788</a>)
-    A -&gt; rotating cylinders constant A (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830688" target="_blank">Q6830688</a>)
-    B -&gt; rotating cylinders constant B (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830689" target="_blank">Q6830689</a>)
+    \(R\) -&gt; radial coordinate (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673728" target="_blank">Q6673728</a>)
+    \(u\) -&gt; fluid velocity (free flow) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673788" target="_blank">Q6673788</a>)
+    \(A\) -&gt; rotating cylinders constant A (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830688" target="_blank">Q6830688</a>)
+    \(B\) -&gt; rotating cylinders constant B (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830689" target="_blank">Q6830689</a>)
   Converted from LaTeX to Julia: u=A*R+(B)/(R)
 Constructed symbolic expression: u = B / R + A*R
 Label of this equation: rotating cylinders velocity field
@@ -4778,11 +4778,11 @@ Label of this equation: rotating cylinders velocity field
 2: rotating cylinders pressure field (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830686" target="_blank">Q6830686</a>)
   defining formula: \(p=\frac{A^2*R^2}{2}+2*A*B*\log(R)+\frac{B^2}{2*R^2}+C\)
   symbols:
-    R -&gt; radial coordinate (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673728" target="_blank">Q6673728</a>)
-    p -&gt; fluid pressure (free flow) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673893" target="_blank">Q6673893</a>)
-    A -&gt; rotating cylinders constant A (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830688" target="_blank">Q6830688</a>)
-    B -&gt; rotating cylinders constant B (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830689" target="_blank">Q6830689</a>)
-    C -&gt; rotating cylinders constant C (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830690" target="_blank">Q6830690</a>)
+    \(R\) -&gt; radial coordinate (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673728" target="_blank">Q6673728</a>)
+    \(p\) -&gt; fluid pressure (free flow) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673893" target="_blank">Q6673893</a>)
+    \(A\) -&gt; rotating cylinders constant A (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830688" target="_blank">Q6830688</a>)
+    \(B\) -&gt; rotating cylinders constant B (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830689" target="_blank">Q6830689</a>)
+    \(C\) -&gt; rotating cylinders constant C (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6830690" target="_blank">Q6830690</a>)
   Converted from LaTeX to Julia: p=(A^2*R^2)/(2)+2*A*B*log(R)+(B^2)/(2*R^2)+C
 Constructed symbolic expression: p = C + (B^2) / (2(R^2)) + 2A*B*log(R) + (1//2)*(A^2)*(R^2)
 Label of this equation: rotating cylinders pressure field

@@ -202,7 +202,7 @@ function _execute_impl(qid::String; interactive::Bool = true)
                 represents_str = s.represents_label === nothing ?
                     "<not specified>" :
                     string(s.represents_label, " (", s.represents_qid, ")")
-                println("    ", s.symbol, " -> ", represents_str)
+                println("    \\(", s.symbol, "\\)", " -> ", represents_str)
             end
         end
 

@@ -268,6 +268,12 @@ FORMULA_PATCHES = [
         '            println("  defining formula: \\\\(", sol.formula, "\\\\)")',
         1,
     ),
+    (
+        "wrap each symbol name in \\(...\\) so MathJax renders it",
+        '                println("    ", s.symbol, " -> ", represents_str)',
+        '                println("    \\\\(", s.symbol, "\\\\)", " -> ", represents_str)',
+        1,
+    ),
 ]
 
 MATHJAX_MARKER = "MathJax-script"
@@ -561,7 +567,7 @@ def main():
         mismatches.append("MathJax processHtmlClass config")
 
     print()
-    print("Rendering the defining formula as math (MathJax):")
+    print("Rendering the formula and symbol names as math (MathJax):")
 
     for patch_spec in FORMULA_PATCHES:
         description, old, new, expected_count = patch_spec[:4]
