@@ -120,6 +120,21 @@ function evaluate_solution(
     last_plot_index = findlast(plottable)
 
     # ------------------------------------------------------------
+    # Symbol used for each parameter (by QID), gathered from all
+    # solutions' symbol lists, so plot annotations can show e.g.
+    # "gravitational_acceleration : g = 9.81". Symbols go through
+    # latex_to_julia so e.g. "\ell" becomes "ℓ" (GR's text renderer
+    # chokes on a literal backslash).
+    # ------------------------------------------------------------
+    param_symbol_by_qid = Dict{String,String}()
+    for s in solutions, symbol_info in s.symbols
+        qid = symbol_info.represents_qid
+        if qid !== nothing && haskey(param_values, qid) && !haskey(param_symbol_by_qid, qid)
+            param_symbol_by_qid[qid] = latex_to_julia(symbol_info.symbol; verbose = false)
+        end
+    end
+
+    # ------------------------------------------------------------
     # For each solution with a compiled function, resolve every one
     # of its symbols to a role (parameter value, input axis, or
     # unused output placeholder) using the "symbol represents" QID
@@ -205,6 +220,17 @@ function evaluate_solution(
         # --------------------------------------------------------
         plot_filename = nothing
 
+        # All parameters of the task (not just the ones this particular
+        # solution's formula happens to use), as "<name> : <symbol> = <value>"
+        # lines for small corner annotations in both plot types.
+        param_lines = [
+            string(
+                axis_title(string(param_syms[par.qid]), get(param_symbol_by_qid, par.qid, "")),
+                " = ", par.value === nothing ? "<no value>" : par.value
+            )
+            for par in parameters
+        ]
+
         if length(axis_ranges) == 1
             plt = plot(
                 axis_ranges[1], values;
@@ -219,23 +245,14 @@ function evaluate_solution(
                 bottom_margin = 5Plots.mm
             )
 
-            # All parameters of the task, as small annotations stacked in
-            # the lower right corner (not just the ones this particular
-            # solution's formula happens to use).
-            param_lines = [
-                string(param_syms[par.qid], " = ", par.value === nothing ? "<no value>" : par.value)
-                for par in parameters
-            ]
+            # Parameters as small annotations stacked in the lower right corner.
             if !isempty(param_lines)
                 x_min, x_max = extrema(axis_ranges[1])
                 y_min, y_max = extrema(values)
-                margin_x = 0.03 * (x_max - x_min)
-                margin_y = 0.06 * (y_max - y_min)
-                n = length(param_lines)
-                for (k, line) in enumerate(param_lines)
-                    y_pos = y_min + (n - k + 1) * margin_y
-                    annotate!(plt, x_max - margin_x, y_pos, text(line, 8, :right))
-                end
+                annotate_parameters!(
+                    plt, param_lines,
+                    x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
+                )
             end
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
@@ -265,6 +282,18 @@ function evaluate_solution(
                 right_margin = 12Plots.mm,
                 left_margin = 5Plots.mm
             )
+
+            # Parameters as small annotations stacked in the lower right
+            # corner of the map, in data coordinates of the two axes.
+            if !isempty(param_lines)
+                x_min, x_max = extrema(axis_ranges[1])
+                y_min, y_max = extrema(axis_ranges[2])
+                annotate_parameters!(
+                    plt, param_lines,
+                    x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
+                )
+            end
+
             plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
             println("  Saved heat map to: ", plot_filename)
@@ -318,6 +347,19 @@ function safe_symbol(label::String)
     isempty(cleaned) && (cleaned = "x")
     occursin(r"^[0-9]", cleaned) && (cleaned = "_" * cleaned)
     return Symbol(cleaned)
+end
+
+# ======================================================================
+# Stack small annotation lines in a plot's lower right corner: x_pos is
+# the right edge, y_base the bottom, dy the vertical spacing (all in data
+# coordinates). The first line ends up topmost.
+# ======================================================================
+
+function annotate_parameters!(plt, lines, x_pos, y_base, dy)
+    n = length(lines)
+    for (k, line) in enumerate(lines)
+        annotate!(plt, x_pos, y_base + (n - k + 1) * dy, text(line, 8, :right))
+    end
 end
 
 # ======================================================================
