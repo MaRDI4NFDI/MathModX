@@ -11,6 +11,8 @@
 # execute("Q6821156") # determine frequency of a pendulum (small angle)
 # execute("Q6821442") # determine length of a pendulum (small angle)
 # execute("Q6821441") # determine period of a pendulum (small angle)
+# execute("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
+# execute("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
 # =====================================================================
 include("get_parameters.jl")
 include("get_inputs.jl")
