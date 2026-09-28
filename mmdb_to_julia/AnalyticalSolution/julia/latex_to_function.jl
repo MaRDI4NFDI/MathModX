@@ -14,6 +14,12 @@ const KNOWN_MATH_FUNCTIONS = Set([
     "atan", "asin", "acos", "sinh", "cosh", "tanh"
 ])
 
+# Mathematical constants that are always available (bound in Base), never
+# part of a task's own symbol list, and so must be recognized separately
+# during decomposition -- e.g. "\pi\sqrt{...}" converts to "πsqrt(...)",
+# glued together with no separator.
+const KNOWN_MATH_CONSTANTS = Set(["π"])
+
 # ------------------------------------------------------------------
 # Try to decompose an identifier run into a sequence of known symbol
 # names via greedy longest-match, e.g. "AR" with symbols ["A","R"]
@@ -54,7 +60,10 @@ end
 # ------------------------------------------------------------------
 function insert_implicit_multiplication(expr_str::String, symbol_names::Vector{String})
     symset = Set(symbol_names)
-    names_sorted = sort(collect(symset), by = length, rev = true)
+    decompose_pool = sort(
+        collect(union(symset, KNOWN_MATH_FUNCTIONS, KNOWN_MATH_CONSTANTS)),
+        by = length, rev = true
+    )
 
     chars = collect(expr_str)
     len = length(chars)
@@ -77,7 +86,7 @@ function insert_implicit_multiplication(expr_str::String, symbol_names::Vector{S
             if run in symset || run in KNOWN_MATH_FUNCTIONS
                 print(io, run)
             else
-                decomposed = try_decompose(run, names_sorted)
+                decomposed = try_decompose(run, decompose_pool)
                 print(io, decomposed === nothing ? run : join(decomposed, "*"))
             end
         else
@@ -87,6 +96,23 @@ function insert_implicit_multiplication(expr_str::String, symbol_names::Vector{S
     end
 
     return String(take!(io))
+end
+
+# ------------------------------------------------------------------
+# Collect the bare identifiers (variables / constants) used in a parsed
+# expression. Function names in call position (sqrt, cos, +, ...) are
+# skipped.
+# ------------------------------------------------------------------
+function free_identifiers!(acc::Set{Symbol}, ex)
+    if ex isa Symbol
+        push!(acc, ex)
+    elseif ex isa Expr
+        first_arg = ex.head == :call ? 2 : 1
+        for a in ex.args[first_arg:end]
+            free_identifiers!(acc, a)
+        end
+    end
+    return acc
 end
 
 # ------------------------------------------------------------------
@@ -133,6 +159,24 @@ function latex_to_function(
     lhs_str, rhs_str = split(julia_equation, "=")
 
     rhs_expr = Meta.parse(strip(rhs_str))
+
+    # Every identifier in the formula must be either one of this solution's
+    # listed symbols or a known constant; otherwise eval() below would fail
+    # with an unhelpful "UndefVarError". This typically means the formula
+    # uses a symbol that is missing under "in defining formula" on the portal.
+    known = Set(Symbol.(converted_symbols))
+    union!(known, Symbol.(collect(KNOWN_MATH_CONSTANTS)))
+    unknown = setdiff(free_identifiers!(Set{Symbol}(), rhs_expr), known)
+
+    if !isempty(unknown)
+        error(
+            "Solution \"", label, "\": the formula uses symbol(s) ",
+            join(sort(string.(collect(unknown))), ", "),
+            " that are not listed under \"in defining formula\".\n",
+            "Formula (converted): ", julia_equation
+        )
+    end
+
     rhs = eval(rhs_expr)
 
     println("Constructed symbolic expression: ", strip(lhs_str), " = ", rhs)

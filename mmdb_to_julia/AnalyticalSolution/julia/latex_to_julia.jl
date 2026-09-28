@@ -2,35 +2,131 @@
 # A minimal LaTeX -> Julia-syntax translator for simple
 # constructs (fractions, superscripts/subscripts, trig, sqrt).
 # This is intentionally narrow -- general LaTeX parsing is a much
-# bigger project 
+# bigger project
 # ------------------------------------------------------------------
+
+# LaTeX command name => the Julia identifier character it becomes.
+# (Returned by a function rather than stored in a `const`, so that
+# re-including this file in a running session never triggers a
+# constant-redefinition warning.)
+function latex_letters()
+    return [
+        "alpha" => "\u03b1",   # α
+        "beta" => "\u03b2",   # β
+        "gamma" => "\u03b3",   # γ
+        "delta" => "\u03b4",   # δ
+        "epsilon" => "\u03b5",   # ε
+        "varepsilon" => "\u03f5",   # ϵ
+        "zeta" => "\u03b6",   # ζ
+        "eta" => "\u03b7",   # η
+        "theta" => "\u03b8",   # θ
+        "vartheta" => "\u03d1",   # ϑ
+        "iota" => "\u03b9",   # ι
+        "kappa" => "\u03ba",   # κ
+        "lambda" => "\u03bb",   # λ
+        "mu" => "\u03bc",   # μ
+        "nu" => "\u03bd",   # ν
+        "xi" => "\u03be",   # ξ
+        "pi" => "\u03c0",   # π
+        "rho" => "\u03c1",   # ρ
+        "varrho" => "\u03f1",   # ϱ
+        "sigma" => "\u03c3",   # σ
+        "varsigma" => "\u03c2",   # ς
+        "tau" => "\u03c4",   # τ
+        "upsilon" => "\u03c5",   # υ
+        "phi" => "\u03c6",   # φ
+        "varphi" => "\u03d5",   # ϕ
+        "chi" => "\u03c7",   # χ
+        "psi" => "\u03c8",   # ψ
+        "omega" => "\u03c9",   # ω
+        "Gamma" => "\u0393",   # Γ
+        "Delta" => "\u0394",   # Δ
+        "Theta" => "\u0398",   # Θ
+        "Lambda" => "\u039b",   # Λ
+        "Xi" => "\u039e",   # Ξ
+        "Pi" => "\u03a0",   # Π
+        "Sigma" => "\u03a3",   # Σ
+        "Upsilon" => "\u03a5",   # Υ
+        "Phi" => "\u03a6",   # Φ
+        "Psi" => "\u03a8",   # Ψ
+        "Omega" => "\u03a9",   # Ω
+        "ell" => "\u2113",   # ℓ
+    ]
+end
+
+# Index of the "}" matching the "{" at index i of s, or nothing.
+function matching_brace(s::String, i::Int)
+    depth = 0
+    for j in i:lastindex(s)
+        isvalid(s, j) || continue
+        c = s[j]
+        if c == '{'
+            depth += 1
+        elseif c == '}'
+            depth -= 1
+            depth == 0 && return j
+        end
+    end
+    return nothing
+end
+
+# Read a "{...}" group starting at or after index `pos` (skipping
+# spaces). Returns (content, index_after_group), or nothing if there
+# is no balanced group there.
+function read_group(s::String, pos::Int)
+    p = pos
+    while p <= lastindex(s) && isspace(s[p])
+        p = nextind(s, p)
+    end
+    (p <= lastindex(s) && s[p] == '{') || return nothing
+    close = matching_brace(s, p)
+    close === nothing && return nothing
+    return (s[nextind(s, p):prevind(s, close)], nextind(s, close))
+end
+
+# \frac{num}{den} -> (num)/(den), with arbitrary nesting inside the
+# braces. The LAST \frac in the string never contains another \frac in
+# its arguments, so converting from the back handles nesting without
+# recursion. A malformed fraction is left as it is.
+function convert_fractions(s::String)
+    while true
+        r = findlast("\\frac", s)
+        r === nothing && return s
+        num = read_group(s, nextind(s, last(r)))
+        num === nothing && return s
+        den = read_group(s, num[2])
+        den === nothing && return s
+        s = string(
+            s[1:prevind(s, first(r))],
+            "(", num[1], ")/(", den[1], ")",
+            s[den[2]:end]
+        )
+    end
+end
+
 function latex_to_julia(tex::String; verbose::Bool=true)
     s = tex
 
     # Fractions
-    frac_pattern = r"\\frac\{([^{}]+)\}\{([^{}]+)\}"
-    while occursin(frac_pattern, s)
-        s = replace(s, frac_pattern => s"(\1)/(\2)")
+    s = replace(s, r"\\[dt]frac" => "\\frac")
+    s = convert_fractions(s)
+
+    # Greek letters and \ell. This must come BEFORE any rule that strips
+    # the backslash of a following command (e.g. "\pi\sqrt" must not
+    # turn into "\pisqrt" first).
+    for (name, letter) in latex_letters()
+        s = replace(s, Regex("\\\\" * name * "(?![A-Za-z])") => letter)
     end
 
-    # Square root
+    # Square root (its braces become parentheses below)
     s = replace(s, r"\\sqrt" => "sqrt")
-
-    # Greek letters
-    s = replace(s, r"\\sigma" => "σ")
-    s = replace(s, r"\\theta" => "θ")
-    s = replace(s, r"\\omega" => "ω")
-    s = replace(s, r"\\pi"    => "π")
-
-    # Other letter-like symbols
-    s = replace(s, r"\\ell" => "ℓ")
 
     # Left and right brackets
     s = replace(s, "\\left(" => "(")
     s = replace(s, "\\right)" => ")")
-	
-	# Add a multiplication sign * between two parenthesized groups
-	s = replace(s, r"\)\s*\(" => ")*(")
+
+    # Add a multiplication sign * between two parenthesized groups
+    s = replace(s, r"\)\s*\(" => ")*(")
 
     # Trigonometric and logarithm functions
     s = replace(s, "\\cos" => "cos")
@@ -43,7 +139,12 @@ function latex_to_julia(tex::String; verbose::Bool=true)
     s = replace(s, "}" => ")")
     s = replace(s, r"\s+" => "")
 
-	verbose && println("  Converted from LaTeX to Julia: ", s)
+    # Exponent digits directly followed by a letter, e.g. "k^2W": in
+    # LaTeX that means k^2 * W, but Julia reads "2W" as a coefficient
+    # and would parse k^(2W). Insert the missing "*".
+    s = replace(s, r"\^(\d+)(?=\p{L})" => s"^\1*")
+
+    verbose && println("  Converted from LaTeX to Julia: ", s)
 
     return s
 end

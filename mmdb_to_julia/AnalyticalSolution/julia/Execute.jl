@@ -4,13 +4,14 @@
 # from a computational task available at the MaRDI portal
 # 
 # Examples
-# ============================================
-# include("Execute.jl")
-# execute("Q6775627"); nothing # Kirsch plate-with-hole
-# execute("Q6830767"); nothing # rotating cylinders
-# execute("Q6821156"); nothing # determine frequency of a pendulum (small angle)
-# execute("Q6821442"); nothing # determine length of a pendulum (small angle)
-# =======================================================
+# =====================================================================
+# include("Execute.jl") # read this file and define the functions
+# execute("Q6775627") # Kirsch plate-with-hole
+# execute("Q6830767") # rotating cylinders
+# execute("Q6821156") # determine frequency of a pendulum (small angle)
+# execute("Q6821442") # determine length of a pendulum (small angle)
+# execute("Q6821441") # determine period of a pendulum (small angle)
+# =====================================================================
 include("get_parameters.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
