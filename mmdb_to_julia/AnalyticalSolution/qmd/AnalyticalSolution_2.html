@@ -4318,85 +4318,15 @@ overflow: visible !important;
 <span id="cb22-29"><a href="#cb22-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">end</span></span>
 <span id="cb22-30"><a href="#cb22-30" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<div class="ansi-escaped-output">
-<pre>Found 8 computational task(s) with an analytical solution:
+<pre><code>Found 7 computational task(s) with an analytical solution:
 - determine amplitude of a pendulum (small angle, damped, driven) (Q6822166)
 - determine frequency of a pendulum (small angle) (Q6821156)
 - determine length of a pendulum (small angle) (Q6821442)
-- determine period of a pendulum (Q6821445)
 - determine period of a pendulum (small angle) (Q6821441)
 - determine resonance of a pendulum (small angle, damped, driven) (Q6822174)
 - plate with a hole: analytical solutions (Q6775627)
 - rotating cylinders task: analytical solutions (Q6830767)
-
-<span class="ansi-bright-red-fg ansi-bold">┌ </span><span class="ansi-bright-red-fg ansi-bold">Error: </span>execute(&quot;Q6821445&quot;) failed
-<span class="ansi-bright-red-fg ansi-bold">│ </span>  exception =
-<span class="ansi-bright-red-fg ansi-bold">│ </span>   Solution &quot;mathematical pendulum period&quot;: the formula uses symbol(s) cos, dφ, int, sqrt that are not listed under &quot;in defining formula&quot;.
-<span class="ansi-bright-red-fg ansi-bold">│ </span>   Formula (converted): T=4sqrt\fracℓ(2g)\int^(φ_0)_0(dφ)/(sqrt(cos*φ-cos*φ_0))
-<span class="ansi-bright-red-fg ansi-bold">│ </span>   Stacktrace:
-<span class="ansi-bright-red-fg ansi-bold">│ </span>     [1] <span class="ansi-bold">error</span><span class="ansi-bold">(</span>::String, ::String, ::String, ::String, ::String, ::String, ::String<span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">Base</span> <span class="ansi-bright-black-fg">.\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">error.jl:54</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>     [2] <span class="ansi-bold">latex_to_function</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">latex_equation</span>::String, <span class="ansi-bright-black-fg">latex_symbols</span>::Vector<span class="ansi-bright-black-fg">{String}</span>, <span class="ansi-bright-black-fg">label</span>::String<span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-magenta-fg">Main.Notebook</span> <span class="ansi-bright-black-fg">C:\Users\shehu\Documents\MaRDI\Repos\MaRDI4NFDI\mmdb_applications\mmdb_to_julia\AnalyticalSolution\julia\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">latex_to_function.jl:172</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>     [3] <span class="ansi-bold">_execute_impl</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">qid</span>::String; <span class="ansi-bright-black-fg">interactive</span>::Bool<span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-magenta-fg">Main.Notebook</span> <span class="ansi-bright-black-fg">C:\Users\shehu\Documents\MaRDI\Repos\MaRDI4NFDI\mmdb_applications\mmdb_to_julia\AnalyticalSolution\qmd\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">AnalyticalSolution_2.qmd:219</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>     [4] <span class="ansi-bold">_execute_impl</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">C:\Users\shehu\Documents\MaRDI\Repos\MaRDI4NFDI\mmdb_applications\mmdb_to_julia\AnalyticalSolution\qmd\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">AnalyticalSolution_2.qmd:142</span><span class="ansi-bright-black-fg"> [inlined]</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>     [5] <span class="ansi-bold">execute</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">qid</span>::String; <span class="ansi-bright-black-fg">interactive</span>::Bool<span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-magenta-fg">Main.Notebook</span> <span class="ansi-bright-black-fg">C:\Users\shehu\Documents\MaRDI\Repos\MaRDI4NFDI\mmdb_applications\mmdb_to_julia\AnalyticalSolution\qmd\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">AnalyticalSolution_2.qmd:131</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>     [6] <span class="ansi-bold">execute</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">C:\Users\shehu\Documents\MaRDI\Repos\MaRDI4NFDI\mmdb_applications\mmdb_to_julia\AnalyticalSolution\qmd\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">AnalyticalSolution_2.qmd:125</span><span class="ansi-bright-black-fg"> [inlined]</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>     [7] top-level scope
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">C:\Users\shehu\Documents\MaRDI\Repos\MaRDI4NFDI\mmdb_applications\mmdb_to_julia\AnalyticalSolution\qmd\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">AnalyticalSolution_2.qmd:2053</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>     [8] <span class="ansi-bold">eval</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">m</span>::Module, <span class="ansi-bright-black-fg">e</span>::Any<span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">Core</span> <span class="ansi-bright-black-fg">.\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">boot.jl:489</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>     [9] <span class="ansi-bold">(::QuartoNotebookWorker.var&quot;#21#22&quot;{Module, Expr})</span><span class="ansi-bold">(</span><span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-cyan-fg">QuartoNotebookWorker</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">render.jl:222</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [10] <span class="ansi-bold">(::QuartoNotebookWorker.Packages.IOCapture.var&quot;#12#13&quot;{Type{InterruptException}, QuartoNotebookWorker.var&quot;#21#22&quot;{Module, Expr}, IOContext{Base.PipeEndpoint}, IOContext{Base.PipeEndpoint}, IOContext{Base.PipeEndpoint}, IOContext{Base.PipeEndpoint}})</span><span class="ansi-bold">(</span><span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-cyan-fg">QuartoNotebookWorker.Packages.IOCapture</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\vendor\IOCapture\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">IOCapture.jl:170</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [11] <span class="ansi-bold">with_logstate</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">f</span>::QuartoNotebookWorker.Packages.IOCapture.var&quot;#12#13&quot;<span class="ansi-bright-black-fg">{Type{InterruptException}, QuartoNotebookWorker.var&quot;#21#22&quot;{Module, Expr}, IOContext{Base.PipeEndpoint}, IOContext{Base.PipeEndpoint}, IOContext{Base.PipeEndpoint}, IOContext{Base.PipeEndpoint}}</span>, <span class="ansi-bright-black-fg">logstate</span>::Base.CoreLogging.LogState<span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">Base.CoreLogging</span> <span class="ansi-bright-black-fg">.\logging\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">logging.jl:542</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [12] <span class="ansi-bold">with_logger</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">f</span>::Function, <span class="ansi-bright-black-fg">logger</span>::Base.CoreLogging.ConsoleLogger<span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">Base.CoreLogging</span> <span class="ansi-bright-black-fg">.\logging\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">logging.jl:653</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [13] <span class="ansi-bold">capture</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">f</span>::QuartoNotebookWorker.var&quot;#21#22&quot;<span class="ansi-bright-black-fg">{Module, Expr}</span>; <span class="ansi-bright-black-fg">rethrow</span>::Type, <span class="ansi-bright-black-fg">color</span>::Bool, <span class="ansi-bright-black-fg">passthrough</span>::Bool, <span class="ansi-bright-black-fg">capture_buffer</span>::IOBuffer, <span class="ansi-bright-black-fg">io_context</span>::Vector<span class="ansi-bright-black-fg">{Pair{Symbol, Any}}</span><span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-cyan-fg">QuartoNotebookWorker.Packages.IOCapture</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\vendor\IOCapture\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">IOCapture.jl:167</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [14] <span class="ansi-bold">capture</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">render.jl:248</span><span class="ansi-bright-black-fg"> [inlined]</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [15] <span class="ansi-bold">io_capture</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">f</span>::Function; <span class="ansi-bright-black-fg">cell_options</span>::Dict<span class="ansi-bright-black-fg">{String, Any}</span>, <span class="ansi-bright-black-fg">kws</span>::@Kwargs<span class="ansi-bright-black-fg">{rethrow::DataType, color::Bool, io_context::Vector{Pair{Symbol, Any}}}</span><span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-cyan-fg">QuartoNotebookWorker</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">render.jl:250</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [16] <span class="ansi-bold">io_capture</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">render.jl:246</span><span class="ansi-bright-black-fg"> [inlined]</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [17] <span class="ansi-bold">include_str</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">mod</span>::Module, <span class="ansi-bright-black-fg">code</span>::String; <span class="ansi-bright-black-fg">file</span>::String, <span class="ansi-bright-black-fg">line</span>::Int64, <span class="ansi-bright-black-fg">cell_options</span>::Dict<span class="ansi-bright-black-fg">{String, Any}</span><span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-cyan-fg">QuartoNotebookWorker</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">render.jl:201</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [18] <span class="ansi-bold">#invokelatest_gr#232</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">.\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">reflection.jl:1350</span><span class="ansi-bright-black-fg"> [inlined]</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [19] <span class="ansi-bold">invokelatest_gr</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">.\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">reflection.jl:1342</span><span class="ansi-bright-black-fg"> [inlined]</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [20] <span class="ansi-bold">#7</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">render.jl:18</span><span class="ansi-bright-black-fg"> [inlined]</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [21] <span class="ansi-bold">with_inline_display</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">f</span>::QuartoNotebookWorker.var&quot;#7#8&quot;<span class="ansi-bright-black-fg">{String, String, Int64, Dict{String, Any}}</span>, <span class="ansi-bright-black-fg">cell_options</span>::Dict<span class="ansi-bright-black-fg">{String, Any}</span><span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-cyan-fg">QuartoNotebookWorker</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">InlineDisplay.jl:31</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [22] <span class="ansi-bold">_render_thunk</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">thunk</span>::Function, <span class="ansi-bright-black-fg">code</span>::String, <span class="ansi-bright-black-fg">cell_options</span>::Dict<span class="ansi-bright-black-fg">{String, Any}</span>, <span class="ansi-bright-black-fg">is_expansion_ref</span>::Base.RefValue<span class="ansi-bright-black-fg">{Bool}</span>; <span class="ansi-bright-black-fg">inline</span>::Bool<span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-cyan-fg">QuartoNotebookWorker</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">render.jl:43</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [23] <span class="ansi-bold">_render_thunk</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">render.jl:35</span><span class="ansi-bright-black-fg"> [inlined]</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [24] <span class="ansi-bold">#render#4</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">render.jl:15</span><span class="ansi-bright-black-fg"> [inlined]</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [25] <span class="ansi-bold">render</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">code</span>::String, <span class="ansi-bright-black-fg">file</span>::String, <span class="ansi-bright-black-fg">line</span>::Int64, <span class="ansi-bright-black-fg">cell_options</span>::Dict<span class="ansi-bright-black-fg">{String, Any}</span><span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-cyan-fg">QuartoNotebookWorker</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\QuartoNotebookWorker\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">render.jl:1</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [26] <span class="ansi-bold">render</span><span class="ansi-bold">(</span>::String, ::Vararg<span class="ansi-bright-black-fg">{Any}</span>; <span class="ansi-bright-black-fg">kwargs</span>::@Kwargs<span class="ansi-bright-black-fg">{}</span><span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-green-fg">Main</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">startup.jl:145</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [27] top-level scope
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span style="text-decoration:underline" class="ansi-bright-black-fg">none:1</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [28] <span class="ansi-bold">eval</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">m</span>::Module, <span class="ansi-bright-black-fg">e</span>::Any<span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">Core</span> <span class="ansi-bright-black-fg">.\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">boot.jl:489</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [29] <span class="ansi-bold">(::Main.var&quot;#22#23&quot;)</span><span class="ansi-bold">(</span><span class="ansi-bright-black-fg">chan</span>::Channel<span class="ansi-bright-black-fg">{Any}</span><span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-green-fg">Main</span> <span class="ansi-bright-black-fg">C:\Users\shehu\.julia\packages\QuartoNotebookRunner\evCNi\src\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">startup.jl:158</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    [30] <span class="ansi-bold">(::Base.var&quot;#576#577&quot;{Main.var&quot;#22#23&quot;, Channel{Any}})</span><span class="ansi-bold">(</span><span class="ansi-bold">)</span>
-<span class="ansi-bright-red-fg ansi-bold">│ </span>    <span class="ansi-bright-black-fg">   @</span> <span class="ansi-bright-black-fg">Base</span> <span class="ansi-bright-black-fg">.\</span><span style="text-decoration:underline" class="ansi-bright-black-fg">channels.jl:141</span>
-<span class="ansi-bright-red-fg ansi-bold">└ </span><span class="ansi-bright-black-fg">@ Main.Notebook C:\Users\shehu\Documents\MaRDI\Repos\MaRDI4NFDI\mmdb_applications\mmdb_to_julia\AnalyticalSolution\qmd\AnalyticalSolution_2.qmd:2055</span>
-</pre>
-</div>
+</code></pre>
 </div>
 <div class="cell-output cell-output-display">
 <pre style="white-space: pre-wrap; font-family: inherit;">======================================================================
@@ -4568,40 +4498,6 @@ Evaluating: mathematical pendulum length (small angle) (<a href="https://portal.
 </div>
 <div class="cell-output cell-output-display">
 <pre class="mathjax-process" style="white-space: pre-wrap; font-family: inherit;"></pre>
-</div>
-<div class="cell-output cell-output-display">
-<pre style="white-space: pre-wrap; font-family: inherit;">======================================================================
-Running execute(&quot;<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821445" target="_blank">Q6821445</a>&quot;)  -- determine period of a pendulum
-======================================================================</pre>
-</div>
-<div class="cell-output cell-output-display">
-<pre class="mathjax-process" style="white-space: pre-wrap; font-family: inherit;">API of MathModDB knowledge graph:
--&gt; https://portal.mardi4nfdi.de/w/api.php
-
-Computational task (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6534247" target="_blank">Q6534247</a>): 
--&gt; determine period of a pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821445" target="_blank">Q6821445</a>)
-
-Model parameters (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6480341" target="_blank">Q6480341</a>):
-1: gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>): 9.81
-
-Input variables (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6480299" target="_blank">Q6480299</a>):
-1: length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>): [0.1, 2.0], n=101
-2: pendular amplitude (initial value) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821396" target="_blank">Q6821396</a>): [3.0, 10.0], n=101
-
-Output variables (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6480295" target="_blank">Q6480295</a>):
-1: vibration period (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821440" target="_blank">Q6821440</a>)
-
-Analytical solutions (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6775641" target="_blank">Q6775641</a>):
-1: mathematical pendulum period (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821446" target="_blank">Q6821446</a>)
-  defining formula: \(T = 4\sqrt\frac\ell{2g}\int^{\phi_0}_0 \frac{d\phi}{\sqrt{\cos\phi-\cos\phi_0}}\)
-  symbols:
-    \(T\) -&gt; vibration period (harmonic) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821440" target="_blank">Q6821440</a>)
-    \(\ell\) -&gt; length of pendulum (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821159" target="_blank">Q6821159</a>)
-    \(g\) -&gt; gravitational acceleration (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6673989" target="_blank">Q6673989</a>)
-    \(\phi\) -&gt; pendular amplitude (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821157" target="_blank">Q6821157</a>)
-    \(\phi_0\) -&gt; pendular amplitude (initial value) (<a href="https://portal.mardi4nfdi.de/wiki/Item:Q6821396" target="_blank">Q6821396</a>)
-  Converted from LaTeX to Julia: T=4sqrt\fracℓ(2g)\int^(φ_0)_0(dφ)/(sqrt(cosφ-cosφ_0))
-</pre>
 </div>
 <div class="cell-output cell-output-display">
 <pre style="white-space: pre-wrap; font-family: inherit;">======================================================================
