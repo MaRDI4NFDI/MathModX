@@ -179,11 +179,11 @@ function latex_to_function(
 
     rhs = eval(rhs_expr)
 
-    println("Constructed symbolic expression: ", strip(lhs_str), " = ", rhs)
+    println("  Constructed symbolic expression: ", strip(lhs_str), " = ", rhs)
 
     julia_function = build_function(rhs, vars...; expression = Val{false})
 
-    println("Label of this equation: ", label, "\n")
+    # println("Label of this equation: ", label, "\n")
 
     return (julia_function, label, julia_equation)
 end

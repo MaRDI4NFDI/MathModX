@@ -65,29 +65,29 @@ function evaluate_solution(
         output_syms[out.qid] = sym
     end
 
-	# Print everything to the console
-    println()
-    println("=== Symbolic system ===")
-    println("Parameters (@parameters):")
-    for par in parameters
-        val = param_values[par.qid]
-        println(
-            "  ", param_syms[par.qid], " = ", val === nothing ? "<no value>" : val,
-            "  (", par.label, ", ", par.qid, ")"
-        )
-    end
-    println("Input variables (@variables):")
-    for inp in inputs
-        range = input_ranges[inp.qid]
-        range_str = range === nothing ?
-            "<no range>" : string("[", range[1], ", ", range[2], "], n=", range[3])
-        println("  ", input_syms[inp.qid], " in ", range_str, "  (", inp.label, ", ", inp.qid, ")")
-    end
-    println("Output variables (@variables):")
-    for out in outputs
-        println("  ", output_syms[out.qid], "  (", out.label, ", ", out.qid, ")")
-    end
-    println()
+	# Print everything to the console (informational -- commented out)
+    # println()
+    # println("=== Symbolic system ===")
+    # println("Parameters (@parameters):")
+    # for par in parameters
+    #     val = param_values[par.qid]
+    #     println(
+    #         "  ", param_syms[par.qid], " = ", val === nothing ? "<no value>" : val,
+    #         "  (", par.label, ", ", par.qid, ")"
+    #     )
+    # end
+    # println("Input variables (@variables):")
+    # for inp in inputs
+    #     range = input_ranges[inp.qid]
+    #     range_str = range === nothing ?
+    #         "<no range>" : string("[", range[1], ", ", range[2], "], n=", range[3])
+    #     println("  ", input_syms[inp.qid], " in ", range_str, "  (", inp.label, ", ", inp.qid, ")")
+    # end
+    # println("Output variables (@variables):")
+    # for out in outputs
+    #     println("  ", output_syms[out.qid], "  (", out.label, ", ", out.qid, ")")
+    # end
+    # println()
 
     # ------------------------------------------------------------
     # Which inputs actually have a range to build a grid over, in
@@ -149,7 +149,7 @@ function evaluate_solution(
     mkpath(graphics_dir)
 
     for (i, sol) in enumerate(solutions)
-        println("Evaluating: ", sol.label, " (", sol.qid, ")")
+        # println("Evaluating: ", sol.label, " (", sol.qid, ")")  # informational
 
         roles, reason = resolve_roles(sol, param_values, varying_input_qids, output_syms)
 
@@ -167,7 +167,7 @@ function evaluate_solution(
         else
             out_qid = sol.symbols[output_role_idx].represents_qid
             out_label = get(output_labels, out_qid, out_qid)
-            println("  Computes output: ", out_label, " (", out_qid, ")")
+            # println("  Computes output: ", out_label, " (", out_qid, ")")  # informational
         end
 
         axis_label = out_label === nothing ? sol.label : out_label
@@ -210,9 +210,9 @@ function evaluate_solution(
         if isempty(finite_values)
             println("  Evaluated on a grid of size ", size(values), "; all values are non-finite (NaN/Inf)")
         else
-            println("  Evaluated on a grid of size ", size(values),
-                    "; value range [", minimum(finite_values), ", ", maximum(finite_values), "]",
-                    n_nonfinite > 0 ? string(" (", n_nonfinite, " non-finite point(s) excluded, e.g. formula singularities)") : "")
+            # println("  Evaluated on a grid of size ", size(values),
+            #         "; value range [", minimum(finite_values), ", ", maximum(finite_values), "]",
+            #         n_nonfinite > 0 ? string(" (", n_nonfinite, " non-finite point(s) excluded, e.g. formula singularities)") : "")  # informational
         end
 
         # --------------------------------------------------------
@@ -257,7 +257,7 @@ function evaluate_solution(
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
-            println("  Saved curve plot to: ", plot_filename)
+            # println("  Saved curve plot to: ", plot_filename)  # informational
 
             # flush this solution's printed text before its
             # figure is displayed, so the two stay together and in order.
@@ -296,7 +296,7 @@ function evaluate_solution(
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
-            println("  Saved heat map to: ", plot_filename)
+            # println("  Saved heat map to: ", plot_filename)  # informational
 
             # flush this solution's printed text before its
             # figure is displayed, so the two stay together and in order.
@@ -321,7 +321,7 @@ function evaluate_solution(
             plot_file   = plot_filename
         ))
     end
-    println()
+    # println()  # informational
 
 #    return (
 #        param_syms    = param_syms,
