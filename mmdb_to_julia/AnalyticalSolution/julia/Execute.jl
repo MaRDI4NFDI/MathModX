@@ -15,6 +15,7 @@
 # execute("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
 # =====================================================================
 include("get_parameters.jl")
+include("get_constants.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
 include("get_solutions.jl")
@@ -49,8 +50,24 @@ function execute(qid::String)
     # ====================
     println("Model parameters (Q6480341):")
     parameters = get_parameters(api, qid)
+    if isempty(parameters)
+        println("-> none found")
+    end
     for (i,par) in enumerate(parameters)
         println("$i: ", par.label, " (", par.qid, "): ", par.value)
+    end
+    println()
+
+    # =================
+    # Get constants
+    # =================
+    println("Constants (Q6480317):")
+    constants = get_constants(api, qid)
+    if isempty(constants)
+        println("-> none found")
+    end
+    for (i,con) in enumerate(constants)
+        println("$i: ", con.label, " (", con.qid, "): ", con.value)
     end
     println()
 
@@ -59,6 +76,9 @@ function execute(qid::String)
     # ===================
     println("Input variables (Q6480299):")
     inputs = get_inputs(api, qid)
+    if isempty(inputs)
+        println("-> none found")
+    end
     for (i,inp) in enumerate(inputs)
         println("$i: ", inp.label, " (", inp.qid, "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
     end
@@ -69,6 +89,9 @@ function execute(qid::String)
     # ====================
     println("Output variables (Q6480295):")
     outputs = get_outputs(api, qid)
+    if isempty(outputs)
+        println("-> none found")
+    end
     for (i,out) in enumerate(outputs)
         println("$i: ", out.label, " (", out.qid, ")" )
     end
@@ -122,6 +145,7 @@ function execute(qid::String)
         label,
         qid,
         parameters,
+        constants,
         inputs,
         outputs,
         solutions

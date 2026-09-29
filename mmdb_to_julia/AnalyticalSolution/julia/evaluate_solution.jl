@@ -13,9 +13,10 @@ gr()
 function evaluate_solution(
     task_label::String,
     task_qid::String,
-    parameters::Vector{<:NamedTuple{(:label, :qid, :value)}},
-    inputs::Vector{<:NamedTuple{(:label, :qid, :min, :max, :n_values)}},
-    outputs::Vector{<:NamedTuple{(:label, :qid)}},
+    parameters::Vector{<:NamedTuple},
+    constants::Vector{<:NamedTuple},
+    inputs::Vector{<:NamedTuple},
+    outputs::Vector{<:NamedTuple},
     solutions::Vector{<:NamedTuple}
 )
 
@@ -42,6 +43,21 @@ function evaluate_solution(
         sym = only(@parameters $sym_name)
         param_syms[par.qid]   = sym
         param_values[par.qid] = par.value
+    end
+
+	# Constants (distinct from parameters: tagged @constants, not
+	# @parameters). @constants requires an assigned value at creation
+	# time, so a missing value gets a 0.0 placeholder symbolically --
+	# the real "no value" state is tracked separately in const_values,
+	# exactly like param_values does for parameters.
+    const_syms   = Dict{String,Num}()
+    const_values = Dict{String,Union{Float64,Nothing}}()
+
+    for con in constants
+        sym_name = safe_symbol(con.label)
+        sym = only(@constants $sym_name = (con.value === nothing ? 0.0 : con.value))
+        const_syms[con.qid]   = sym
+        const_values[con.qid] = con.value
     end
 
 	# Input variables
@@ -74,6 +90,14 @@ function evaluate_solution(
     #     println(
     #         "  ", param_syms[par.qid], " = ", val === nothing ? "<no value>" : val,
     #         "  (", par.label, ", ", par.qid, ")"
+    #     )
+    # end
+    # println("Constants (@constants):")
+    # for con in constants
+    #     val = const_values[con.qid]
+    #     println(
+    #         "  ", const_syms[con.qid], " = ", val === nothing ? "<no value>" : val,
+    #         "  (", con.label, ", ", con.qid, ")"
     #     )
     # end
     # println("Input variables (@variables):")
@@ -114,7 +138,7 @@ function evaluate_solution(
     # instead of "continue".
     # ------------------------------------------------------------
     plottable = [
-        resolve_roles(sol, param_values, varying_input_qids, output_syms)[1] !== nothing
+        resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)[1] !== nothing
         for sol in solutions
     ]
     last_plot_index = findlast(plottable)
@@ -127,10 +151,13 @@ function evaluate_solution(
     # chokes on a literal backslash).
     # ------------------------------------------------------------
     param_symbol_by_qid = Dict{String,String}()
+    const_symbol_by_qid = Dict{String,String}()
     for s in solutions, symbol_info in s.symbols
         qid = symbol_info.represents_qid
         if qid !== nothing && haskey(param_values, qid) && !haskey(param_symbol_by_qid, qid)
             param_symbol_by_qid[qid] = latex_to_julia(symbol_info.symbol; verbose = false)
+        elseif qid !== nothing && haskey(const_values, qid) && !haskey(const_symbol_by_qid, qid)
+            const_symbol_by_qid[qid] = latex_to_julia(symbol_info.symbol; verbose = false)
         end
     end
 
@@ -151,7 +178,7 @@ function evaluate_solution(
     for (i, sol) in enumerate(solutions)
         # println("Evaluating: ", sol.label, " (", sol.qid, ")")  # informational
 
-        roles, reason = resolve_roles(sol, param_values, varying_input_qids, output_syms)
+        roles, reason = resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)
 
         if roles === nothing
             println("  Skipping: ", reason)
@@ -230,6 +257,14 @@ function evaluate_solution(
             )
             for par in parameters
         ]
+        const_lines = [
+            string(
+                axis_title(string(const_syms[con.qid]), get(const_symbol_by_qid, con.qid, "")),
+                " = ", con.value === nothing ? "<no value>" : con.value
+            )
+            for con in constants
+        ]
+        param_lines = vcat(param_lines, const_lines)
 
         if length(axis_ranges) == 1
             plt = plot(
@@ -364,28 +399,30 @@ end
 
 # ======================================================================
 # Resolve one compiled-function argument's numeric value, given the role
-# assigned to it (:parameter carries the value itself, :input carries the
-# axis index into `coords`, :output is an unused placeholder).
+# assigned to it (:parameter and :constant both carry the value itself,
+# :input carries the axis index into `coords`, :output is an unused
+# placeholder).
 # ======================================================================
 
 function resolve_arg(role, coords)
     kind, payload = role
-    kind == :parameter && return payload
+    (kind == :parameter || kind == :constant) && return payload
     kind == :input && return coords[payload]
     return 0.0  # :output -- the LHS symbol itself, unused by the RHS
 end
 
 # ======================================================================
-# Resolve every symbol of one solution to a role (:parameter with its
-# value, :input with its axis index, :output as an unused placeholder),
-# using each symbol's "symbol represents" QID.
+# Resolve every symbol of one solution to a role (:parameter or
+# :constant with its value, :input with its axis index, :output as an
+# unused placeholder), using each symbol's "symbol represents" QID.
 #
 # Returns (roles, nothing) on success, or (nothing, reason::String) if
 # the solution can't be evaluated (missing compiled function, a symbol
-# that doesn't resolve to anything known, or a parameter with no value).
+# that doesn't resolve to anything known, or a parameter/constant with
+# no value).
 # ======================================================================
 
-function resolve_roles(sol, param_values, varying_input_qids, output_syms)
+function resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)
     if !haskey(sol, :compiled_function) || sol.compiled_function === nothing
         return nothing, "no compiled function available"
     end
@@ -398,6 +435,8 @@ function resolve_roles(sol, param_values, varying_input_qids, output_syms)
 
         if qid !== nothing && haskey(param_values, qid)
             roles[i] = (:parameter, param_values[qid])
+        elseif qid !== nothing && haskey(const_values, qid)
+            roles[i] = (:constant, const_values[qid])
         elseif qid !== nothing && qid in varying_input_qids
             axis = findfirst(==(qid), varying_input_qids)
             roles[i] = (:input, axis)
@@ -416,10 +455,10 @@ function resolve_roles(sol, param_values, varying_input_qids, output_syms)
         )
     end
 
-    missing_params = [s.symbol for (s, r) in zip(sol.symbols, roles)
-                       if r[1] == :parameter && r[2] === nothing]
-    if !isempty(missing_params)
-        return nothing, string("parameter(s) ", join(missing_params, ", "), " have no numeric value")
+    missing_values = [s.symbol for (s, r) in zip(sol.symbols, roles)
+                       if (r[1] == :parameter || r[1] == :constant) && r[2] === nothing]
+    if !isempty(missing_values)
+        return nothing, string("parameter(s)/constant(s) ", join(missing_values, ", "), " have no numeric value")
     end
 
     return roles, nothing
