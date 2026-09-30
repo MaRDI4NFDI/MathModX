@@ -4,16 +4,13 @@
 # from a computational task available at the MaRDI portal
 # 
 # Examples
-# =====================================================================
-# include("Execute.jl") # read this file and define the functions
-# execute("Q6775627") # Kirsch plate-with-hole
-# execute("Q6830767") # rotating cylinders
-# execute("Q6821156") # determine frequency of a pendulum (small angle)
-# execute("Q6821442") # determine length of a pendulum (small angle)
-# execute("Q6821441") # determine period of a pendulum (small angle)
-# execute("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
-# execute("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
-# =====================================================================
+# ============================================
+# include("Execute.jl")
+# execute("Q6775627"); nothing # Kirsch plate-with-hole
+# execute("Q6830767"); nothing # rotating cylinders
+# execute("Q6821156"); nothing # determine frequency of a pendulum (small angle)
+# execute("Q6821442"); nothing # determine length of a pendulum (small angle)
+# =======================================================
 include("get_parameters.jl")
 include("get_constants.jl")
 include("get_inputs.jl")
@@ -58,10 +55,19 @@ function execute(qid::String)
     end
     println()
 
+    if length(parameters) > 1
+        error(
+            "Model has ", length(parameters), " parameters (",
+            join([p.label for p in parameters], ", "),
+            "); at most one parameter is allowed per model. ",
+            "Additional parameters should be converted to constants on the portal."
+        )
+    end
+
     # =================
     # Get constants
     # =================
-    println("Constants (Q6480317):")
+    println("Constants:")
     constants = get_constants(api, qid)
     if isempty(constants)
         println("-> none found")

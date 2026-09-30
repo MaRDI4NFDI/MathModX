@@ -266,29 +266,34 @@ function evaluate_solution(
         ]
         param_lines = vcat(param_lines, const_lines)
 
+        formula_text = haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
+            sol.converted_formula : ""
+
         if length(axis_ranges) == 1
             plt = plot(
                 axis_ranges[1], values;
                 xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                 ylabel = axis_title(axis_label, output_symbol),
-                title = sol.label,
-                label = haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
-                    sol.converted_formula : "",
-                legend = :topleft,
+                legend = false,
+                framestyle = :box,
                 lw = 2,
                 left_margin = 10Plots.mm,
-                bottom_margin = 5Plots.mm
+                bottom_margin = 5Plots.mm,
+                top_margin = 8Plots.mm
             )
+
+            x_min, x_max = extrema(axis_ranges[1])
+            y_min, y_max = extrema(values)
 
             # Parameters as small annotations stacked in the lower right corner.
             if !isempty(param_lines)
-                x_min, x_max = extrema(axis_ranges[1])
-                y_min, y_max = extrema(values)
                 annotate_parameters!(
                     plt, param_lines,
                     x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
                 )
             end
+
+            plt = with_title_rows(plt, sol.label, formula_text)
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
@@ -311,23 +316,27 @@ function evaluate_solution(
                 axis_ranges[1], axis_ranges[2], values';
                 xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                 ylabel = axis_title(varying_input_labels[2], get(input_symbols_by_axis, 2, "")),
-                title = sol.label,
                 colorbar_title = axis_title(axis_label, output_symbol),
                 color = :jet,
+                framestyle = :box,
                 right_margin = 12Plots.mm,
-                left_margin = 5Plots.mm
+                left_margin = 5Plots.mm,
+                top_margin = 8Plots.mm
             )
+
+            x_min, x_max = extrema(axis_ranges[1])
+            y_min, y_max = extrema(axis_ranges[2])
 
             # Parameters as small annotations stacked in the lower right
             # corner of the map, in data coordinates of the two axes.
             if !isempty(param_lines)
-                x_min, x_max = extrema(axis_ranges[1])
-                y_min, y_max = extrema(axis_ranges[2])
                 annotate_parameters!(
                     plt, param_lines,
                     x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
                 )
             end
+
+            plt = with_title_rows(plt, sol.label, formula_text)
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
             savefig(plt, plot_filename)
@@ -383,6 +392,35 @@ function safe_symbol(label::String)
     occursin(r"^[0-9]", cleaned) && (cleaned = "_" * cleaned)
     return Symbol(cleaned)
 end
+
+# ======================================================================
+# Add a second, smaller-font title row above a plot, as its own blank
+# subplot (no axes/data), so it can never overlap the plot's own data --
+# unlike an annotation placed at a data coordinate, or Plots' own
+# multi-line `title`, which can't mix font sizes.
+# ======================================================================
+
+function blank_text_row(text_str::String, fontsize::Int)
+    return plot(
+        xlims = (0, 1), ylims = (0, 1),
+        grid = false, showaxis = false, ticks = false, legend = false,
+        annotations = (0.5, 0.5, Plots.text(text_str, fontsize, :center)),
+        top_margin = 0Plots.mm, bottom_margin = 0Plots.mm
+    )
+end
+
+function with_title_rows(plt, label_text::String, formula_text::String)
+    isempty(formula_text) && return plot(
+        blank_text_row(label_text, 12), plt,
+        layout = Plots.grid(2, 1, heights = [0.08, 0.92])
+    )
+
+    return plot(
+        blank_text_row(label_text, 12), blank_text_row(formula_text, 6), plt,
+        layout = Plots.grid(3, 1, heights = [0.08, 0.06, 0.86])
+    )
+end
+
 
 # ======================================================================
 # Stack small annotation lines in a plot's lower right corner: x_pos is
