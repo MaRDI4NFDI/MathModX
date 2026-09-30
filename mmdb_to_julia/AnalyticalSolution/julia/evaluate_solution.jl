@@ -257,6 +257,10 @@ function evaluate_solution(
             )
             for par in parameters
         ]
+        # The model has at most one parameter (enforced in Execute.jl), so
+        # this is either empty or a single "<name> : <symbol> = <value>" line.
+        parameter_legend = isempty(param_lines) ? "" : first(param_lines)
+
         const_lines = [
             string(
                 axis_title(string(const_syms[con.qid]), get(const_symbol_by_qid, con.qid, "")),
@@ -274,7 +278,8 @@ function evaluate_solution(
                 axis_ranges[1], values;
                 xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                 ylabel = axis_title(axis_label, output_symbol),
-                legend = false,
+                label = parameter_legend,
+                legend = isempty(parameter_legend) ? false : :topright,
                 framestyle = :box,
                 lw = 2,
                 left_margin = 10Plots.mm,
@@ -285,10 +290,12 @@ function evaluate_solution(
             x_min, x_max = extrema(axis_ranges[1])
             y_min, y_max = extrema(values)
 
-            # Parameters as small annotations stacked in the lower right corner.
-            if !isempty(param_lines)
+            # Constants as small annotations stacked in the lower right corner
+            # (the parameter, if any, is already in the legend above -- see
+            # parameter_legend).
+            if !isempty(const_lines)
                 annotate_parameters!(
-                    plt, param_lines,
+                    plt, const_lines,
                     x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
                 )
             end
