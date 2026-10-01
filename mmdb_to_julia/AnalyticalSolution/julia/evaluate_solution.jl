@@ -360,7 +360,7 @@ function evaluate_solution(
 
             plt = with_title_rows(plt, sol.label, formula_text)
 
-            plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
             # println("  Saved curve plot to: ", plot_filename)  # informational
 
@@ -405,7 +405,7 @@ function evaluate_solution(
 
             plt = with_title_rows(plt, sol.label, formula_text)
 
-            plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
             # println("  Saved heat map to: ", plot_filename)  # informational
 
