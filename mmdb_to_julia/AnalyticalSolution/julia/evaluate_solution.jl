@@ -302,7 +302,9 @@ function evaluate_solution(
                 plt = plot(
                     xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                     ylabel = axis_title(axis_label, output_symbol),
+                    guidefontsize = 8,
                     legend = :topright,
+                    legendfontsize = 6,
                     framestyle = :box,
                     left_margin = 10Plots.mm,
                     bottom_margin = 5Plots.mm,
@@ -328,8 +330,10 @@ function evaluate_solution(
                     axis_ranges[1], values;
                     xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                     ylabel = axis_title(axis_label, output_symbol),
+                    guidefontsize = 8,
                     label = parameter_legend,
                     legend = isempty(parameter_legend) ? false : :topright,
+                    legendfontsize = 6,
                     framestyle = :box,
                     lw = 2,
                     left_margin = 10Plots.mm,
@@ -375,6 +379,8 @@ function evaluate_solution(
                 xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                 ylabel = axis_title(varying_input_labels[2], get(input_symbols_by_axis, 2, "")),
                 colorbar_title = axis_title(axis_label, output_symbol),
+                guidefontsize = 8,
+                colorbar_titlefontsize = 8,
                 color = :jet,
                 framestyle = :box,
                 right_margin = 12Plots.mm,
@@ -469,12 +475,12 @@ end
 
 function with_title_rows(plt, label_text::String, formula_text::String)
     isempty(formula_text) && return plot(
-        blank_text_row(label_text, 12), plt,
+        blank_text_row(label_text, 9), plt,
         layout = Plots.grid(2, 1, heights = [0.08, 0.92])
     )
 
     return plot(
-        blank_text_row(label_text, 12), blank_text_row(formula_text, 6), plt,
+        blank_text_row(label_text, 9), blank_text_row(formula_text, 6), plt,
         layout = Plots.grid(3, 1, heights = [0.08, 0.06, 0.86])
     )
 end
@@ -489,7 +495,7 @@ end
 function annotate_parameters!(plt, lines, x_pos, y_base, dy)
     n = length(lines)
     for (k, line) in enumerate(lines)
-        annotate!(plt, x_pos, y_base + (n - k + 1) * dy, text(line, 8, :right))
+        annotate!(plt, x_pos, y_base + (n - k + 1) * dy, text(line, 6, :right))
     end
 end
 
