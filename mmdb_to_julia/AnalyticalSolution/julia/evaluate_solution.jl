@@ -34,15 +34,23 @@ function evaluate_solution(
     # metadata below.
     # ------------------------------------------------------------
 
-	# Parameters
-    param_syms   = Dict{String,Num}()
-    param_values = Dict{String,Union{Float64,Nothing}}()
+	# Parameters. Each parameter can now carry more than one numeric
+	# value (param_value_lists), e.g. to sweep it across several values
+	# for comparison curves. param_values keeps the FIRST value as a
+	# plain scalar, used everywhere below exactly as before (role
+	# resolution, symbolic printing, the default/single-curve case);
+	# the multi-value sweep is handled separately, only in the 1D
+	# curve-plotting branch further down.
+    param_syms        = Dict{String,Num}()
+    param_value_lists = Dict{String,Vector{Float64}}()
+    param_values      = Dict{String,Union{Float64,Nothing}}()
 
     for par in parameters
         sym_name = safe_symbol(par.label)
         sym = only(@parameters $sym_name)
-        param_syms[par.qid]   = sym
-        param_values[par.qid] = par.value
+        param_syms[par.qid]        = sym
+        param_value_lists[par.qid] = par.values
+        param_values[par.qid]      = isempty(par.values) ? nothing : first(par.values)
     end
 
 	# Constants (distinct from parameters: tagged @constants, not
@@ -54,10 +62,11 @@ function evaluate_solution(
     const_values = Dict{String,Union{Float64,Nothing}}()
 
     for con in constants
+        con_value = isempty(con.values) ? nothing : first(con.values)
         sym_name = safe_symbol(con.label)
-        sym = only(@constants $sym_name = (con.value === nothing ? 0.0 : con.value))
+        sym = only(@constants $sym_name = (con_value === nothing ? 0.0 : con_value))
         const_syms[con.qid]   = sym
-        const_values[con.qid] = con.value
+        const_values[con.qid] = con_value
     end
 
 	# Input variables
@@ -86,9 +95,9 @@ function evaluate_solution(
     # println("=== Symbolic system ===")
     # println("Parameters (@parameters):")
     # for par in parameters
-    #     val = param_values[par.qid]
+    #     vals = param_value_lists[par.qid]
     #     println(
-    #         "  ", param_syms[par.qid], " = ", val === nothing ? "<no value>" : val,
+    #         "  ", param_syms[par.qid], " = ", isempty(vals) ? "<no value>" : join(vals, ", "),
     #         "  (", par.label, ", ", par.qid, ")"
     #     )
     # end
@@ -253,18 +262,20 @@ function evaluate_solution(
         param_lines = [
             string(
                 axis_title(string(param_syms[par.qid]), get(param_symbol_by_qid, par.qid, "")),
-                " = ", par.value === nothing ? "<no value>" : par.value
+                " = ", isempty(par.values) ? "<no value>" : join(par.values, ", ")
             )
             for par in parameters
         ]
         # The model has at most one parameter (enforced in Execute.jl), so
-        # this is either empty or a single "<name> : <symbol> = <value>" line.
+        # this is either empty or a single "<name> : <symbol> = <value(s)>"
+        # line. Used for the legend only in the single-value case -- see
+        # the sweep handling in the 1D branch below for multiple values.
         parameter_legend = isempty(param_lines) ? "" : first(param_lines)
 
         const_lines = [
             string(
                 axis_title(string(const_syms[con.qid]), get(const_symbol_by_qid, con.qid, "")),
-                " = ", con.value === nothing ? "<no value>" : con.value
+                " = ", const_values[con.qid] === nothing ? "<no value>" : const_values[con.qid]
             )
             for con in constants
         ]
@@ -274,25 +285,65 @@ function evaluate_solution(
             sol.converted_formula : ""
 
         if length(axis_ranges) == 1
-            plt = plot(
-                axis_ranges[1], values;
-                xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
-                ylabel = axis_title(axis_label, output_symbol),
-                label = parameter_legend,
-                legend = isempty(parameter_legend) ? false : :topright,
-                framestyle = :box,
-                lw = 2,
-                left_margin = 10Plots.mm,
-                bottom_margin = 5Plots.mm,
-                top_margin = 8Plots.mm
-            )
+            # If this solution's formula actually uses the (only) parameter,
+            # and that parameter has more than one value, plot one curve per
+            # value instead of a single curve -- each a different color
+            # (Plots' default palette cycling), labeled with its value.
+            param_role_idx = isempty(parameters) ? nothing : findfirst(r -> r[1] == :parameter, roles)
+            sweep_values = param_role_idx === nothing ?
+                Float64[] : get(param_value_lists, parameters[1].qid, Float64[])
 
-            x_min, x_max = extrema(axis_ranges[1])
-            y_min, y_max = extrema(values)
+            if length(sweep_values) > 1
+                param_name = axis_title(
+                    string(param_syms[parameters[1].qid]),
+                    get(param_symbol_by_qid, parameters[1].qid, "")
+                )
+
+                plt = plot(
+                    xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
+                    ylabel = axis_title(axis_label, output_symbol),
+                    legend = :topright,
+                    framestyle = :box,
+                    left_margin = 10Plots.mm,
+                    bottom_margin = 5Plots.mm,
+                    top_margin = 8Plots.mm
+                )
+
+                sweep_curve_values = Vector{Vector{Float64}}()
+                for v in sweep_values
+                    these_roles = copy(roles)
+                    these_roles[param_role_idx] = (:parameter, v)
+                    these_values = map(grid) do coords
+                        args = [resolve_arg(role, coords) for role in these_roles]
+                        sol.compiled_function(args...)
+                    end
+                    push!(sweep_curve_values, these_values)
+                    plot!(plt, axis_ranges[1], these_values; label = string(param_name, " = ", v), lw = 2)
+                end
+
+                x_min, x_max = extrema(axis_ranges[1])
+                y_min, y_max = extrema(vcat(sweep_curve_values...))
+            else
+                plt = plot(
+                    axis_ranges[1], values;
+                    xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
+                    ylabel = axis_title(axis_label, output_symbol),
+                    label = parameter_legend,
+                    legend = isempty(parameter_legend) ? false : :topright,
+                    framestyle = :box,
+                    lw = 2,
+                    left_margin = 10Plots.mm,
+                    bottom_margin = 5Plots.mm,
+                    top_margin = 8Plots.mm
+                )
+
+                x_min, x_max = extrema(axis_ranges[1])
+                y_min, y_max = extrema(values)
+            end
 
             # Constants as small annotations stacked in the lower right corner
-            # (the parameter, if any, is already in the legend above -- see
-            # parameter_legend).
+            # (the parameter, if any, is already in the legend above -- either
+            # as parameter_legend or as the per-curve sweep labels).
             if !isempty(const_lines)
                 annotate_parameters!(
                     plt, const_lines,

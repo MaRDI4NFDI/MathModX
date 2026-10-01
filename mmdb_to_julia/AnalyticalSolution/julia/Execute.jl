@@ -54,7 +54,8 @@ function execute(qid::String)
         println("-> none found")
     end
     for (i,par) in enumerate(parameters)
-        println("$i: ", par.label, " (", par.qid, "): ", par.value)
+        println("$i: ", par.label, " (", par.qid, "): ",
+                isempty(par.values) ? "<no value>" : join(par.values, ", "))
     end
     println()
 
@@ -76,9 +77,20 @@ function execute(qid::String)
         println("-> none found")
     end
     for (i,con) in enumerate(constants)
-        println("$i: ", con.label, " (", con.qid, "): ", con.value)
+        println("$i: ", con.label, " (", con.qid, "): ",
+                isempty(con.values) ? "<no value>" : join(con.values, ", "))
     end
     println()
+
+    for con in constants
+        if length(con.values) > 1
+            error(
+                "Constant \"", con.label, "\" (", con.qid, ") has ", length(con.values),
+                " numeric values (", join(con.values, ", "), "); constants must have exactly one value. ",
+                "Multiple values are only supported for the model's (single) parameter."
+            )
+        end
+    end
 
     # ===================
     # Get input variables
