@@ -294,9 +294,9 @@ function evaluate_solution(
                 Float64[] : get(param_value_lists, parameters[1].qid, Float64[])
 
             if length(sweep_values) > 1
-                param_name = axis_title(
-                    string(param_syms[parameters[1].qid]),
-                    get(param_symbol_by_qid, parameters[1].qid, "")
+                param_symbol_text = get(
+                    param_symbol_by_qid, parameters[1].qid,
+                    string(param_syms[parameters[1].qid])
                 )
 
                 plt = plot(
@@ -305,6 +305,8 @@ function evaluate_solution(
                     guidefontsize = 8,
                     legend = :topright,
                     legendfontsize = 6,
+                    legend_title = parameters[1].label,
+                    legendtitlefontsize = 6,
                     framestyle = :box,
                     left_margin = 10Plots.mm,
                     bottom_margin = 5Plots.mm,
@@ -320,7 +322,7 @@ function evaluate_solution(
                         sol.compiled_function(args...)
                     end
                     push!(sweep_curve_values, these_values)
-                    plot!(plt, axis_ranges[1], these_values; label = string(param_name, " = ", v), lw = 2)
+                    plot!(plt, axis_ranges[1], these_values; label = string(param_symbol_text, "=", v), lw = 2)
                 end
 
                 x_min, x_max = extrema(axis_ranges[1])
