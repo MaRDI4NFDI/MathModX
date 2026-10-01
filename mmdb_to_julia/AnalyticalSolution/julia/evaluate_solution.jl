@@ -2,6 +2,7 @@ using Symbolics
 using ModelingToolkit
 using Plots
 gr()
+Plots.default(dpi = 300)  # export PNGs at a much higher resolution
 
 
 
