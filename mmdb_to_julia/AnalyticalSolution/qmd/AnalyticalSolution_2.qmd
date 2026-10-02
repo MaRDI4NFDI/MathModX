@@ -12,6 +12,10 @@ format:
             max-height: none !important;
             overflow: visible !important;
           }
+          img {
+            max-width: 100% !important;
+            height: auto !important;
+          }
         </style>
         <script>
           window.MathJax = { options: { processHtmlClass: 'mathjax-process' } };
@@ -26,11 +30,11 @@ engine: julia
 
 ```{julia}
 ENV["GKSwstype"] = "100"  # headless GR -- must be set before Plots/GR loads
+using HTTP
+using JSON3
 using Symbolics
 using ModelingToolkit
 using Plots
-using HTTP
-using JSON3
 ```
 
 ## Execute
@@ -53,6 +57,7 @@ using JSON3
 # execute("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
 # =====================================================================
 include("../julia/get_parameters.jl")
+include("../julia/get_constants.jl")
 include("../julia/get_inputs.jl")
 include("../julia/get_outputs.jl")
 include("../julia/get_solutions.jl")
@@ -63,9 +68,6 @@ include("../julia/evaluate_solution.jl")
 # Using the API of MathModDB
 # ==========================
 const api = "https://portal.mardi4nfdi.de/w/api.php"
-
-# Every QID execute() prints -- "(Q123)" or a quoted "Q123" argument -- is
-# turned into a clickable link to that item's MaRDI portal page.
 
 struct RawHTML
     content::String
@@ -101,9 +103,10 @@ function flush_captured_output()
         pipe = _CAPTURE_PIPE[]
         pipe === nothing && return
         flush(stdout)
-        eof(pipe)  # bytesavailable() alone never triggers a real read of
-                   # the pipe -- eof() does, and only blocks briefly here
-                   # since callers always print something first.
+        for _ in 1:3
+            bytesavailable(pipe) > 0 && break
+            sleep(0.02)
+        end
         bytesavailable(pipe) == 0 && return
         chunk = String(readavailable(pipe))
         isempty(chunk) && return
@@ -158,16 +161,56 @@ function _execute_impl(qid::String; interactive::Bool = true)
     # ====================
     println("Model parameters (Q6480341):")
     parameters = get_parameters(api, qid)
+    if isempty(parameters)
+        println("-> none found")
+    end
     for (i,par) in enumerate(parameters)
-        println("$i: ", par.label, " (", par.qid, "): ", par.value)
+        println("$i: ", par.label, " (", par.qid, "): ",
+                isempty(par.values) ? "<no value>" : join(par.values, ", "))
     end
     println()
+
+    if length(parameters) > 1
+        error(
+            "Model has ", length(parameters), " parameters (",
+            join([p.label for p in parameters], ", "),
+            "); at most one parameter is allowed per model. ",
+            "Additional parameters should be converted to constants on the portal."
+        )
+    end
+
+    # =================
+    # Get constants
+    # =================
+    println("Constants (Q6480317):")
+    constants = get_constants(api, qid)
+    if isempty(constants)
+        println("-> none found")
+    end
+    for (i,con) in enumerate(constants)
+        println("$i: ", con.label, " (", con.qid, "): ",
+                isempty(con.values) ? "<no value>" : join(con.values, ", "))
+    end
+    println()
+
+    for con in constants
+        if length(con.values) > 1
+            error(
+                "Constant \"", con.label, "\" (", con.qid, ") has ", length(con.values),
+                " numeric values (", join(con.values, ", "), "); constants must have exactly one value. ",
+                "Multiple values are only supported for the model's (single) parameter."
+            )
+        end
+    end
 
     # ===================
     # Get input variables
     # ===================
     println("Input variables (Q6480299):")
     inputs = get_inputs(api, qid)
+    if isempty(inputs)
+        println("-> none found")
+    end
     for (i,inp) in enumerate(inputs)
         println("$i: ", inp.label, " (", inp.qid, "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
     end
@@ -178,6 +221,9 @@ function _execute_impl(qid::String; interactive::Bool = true)
     # ====================
     println("Output variables (Q6480295):")
     outputs = get_outputs(api, qid)
+    if isempty(outputs)
+        println("-> none found")
+    end
     for (i,out) in enumerate(outputs)
         println("$i: ", out.label, " (", out.qid, ")" )
     end
@@ -231,6 +277,7 @@ function _execute_impl(qid::String; interactive::Bool = true)
         label,
         qid,
         parameters,
+        constants,
         inputs,
         outputs,
         solutions;
@@ -252,6 +299,7 @@ end
 
 ```{julia}
 gr()
+Plots.default(dpi = 150)
 
 
 
@@ -263,9 +311,10 @@ gr()
 function evaluate_solution(
     task_label::String,
     task_qid::String,
-    parameters::Vector{<:NamedTuple{(:label, :qid, :value)}},
-    inputs::Vector{<:NamedTuple{(:label, :qid, :min, :max, :n_values)}},
-    outputs::Vector{<:NamedTuple{(:label, :qid)}},
+    parameters::Vector{<:NamedTuple},
+    constants::Vector{<:NamedTuple},
+    inputs::Vector{<:NamedTuple},
+    outputs::Vector{<:NamedTuple},
     solutions::Vector{<:NamedTuple};
     interactive::Bool = true
 )
@@ -284,15 +333,39 @@ function evaluate_solution(
     # metadata below.
     # ------------------------------------------------------------
 
-	# Parameters
-    param_syms   = Dict{String,Num}()
-    param_values = Dict{String,Union{Float64,Nothing}}()
+	# Parameters. Each parameter can now carry more than one numeric
+	# value (param_value_lists), e.g. to sweep it across several values
+	# for comparison curves. param_values keeps the FIRST value as a
+	# plain scalar, used everywhere below exactly as before (role
+	# resolution, symbolic printing, the default/single-curve case);
+	# the multi-value sweep is handled separately, only in the 1D
+	# curve-plotting branch further down.
+    param_syms        = Dict{String,Num}()
+    param_value_lists = Dict{String,Vector{Float64}}()
+    param_values      = Dict{String,Union{Float64,Nothing}}()
 
     for par in parameters
         sym_name = safe_symbol(par.label)
         sym = only(@parameters $sym_name)
-        param_syms[par.qid]   = sym
-        param_values[par.qid] = par.value
+        param_syms[par.qid]        = sym
+        param_value_lists[par.qid] = par.values
+        param_values[par.qid]      = isempty(par.values) ? nothing : first(par.values)
+    end
+
+	# Constants (distinct from parameters: tagged @constants, not
+	# @parameters). @constants requires an assigned value at creation
+	# time, so a missing value gets a 0.0 placeholder symbolically --
+	# the real "no value" state is tracked separately in const_values,
+	# exactly like param_values does for parameters.
+    const_syms   = Dict{String,Num}()
+    const_values = Dict{String,Union{Float64,Nothing}}()
+
+    for con in constants
+        con_value = isempty(con.values) ? nothing : first(con.values)
+        sym_name = safe_symbol(con.label)
+        sym = only(@constants $sym_name = (con_value === nothing ? 0.0 : con_value))
+        const_syms[con.qid]   = sym
+        const_values[con.qid] = con_value
     end
 
 	# Input variables
@@ -316,29 +389,37 @@ function evaluate_solution(
         output_syms[out.qid] = sym
     end
 
-	# Print everything to the console
-    println()
-    println("=== Symbolic system ===")
-    println("Parameters (@parameters):")
-    for par in parameters
-        val = param_values[par.qid]
-        println(
-            "  ", param_syms[par.qid], " = ", val === nothing ? "<no value>" : val,
-            "  (", par.label, ", ", par.qid, ")"
-        )
-    end
-    println("Input variables (@variables):")
-    for inp in inputs
-        range = input_ranges[inp.qid]
-        range_str = range === nothing ?
-            "<no range>" : string("[", range[1], ", ", range[2], "], n=", range[3])
-        println("  ", input_syms[inp.qid], " in ", range_str, "  (", inp.label, ", ", inp.qid, ")")
-    end
-    println("Output variables (@variables):")
-    for out in outputs
-        println("  ", output_syms[out.qid], "  (", out.label, ", ", out.qid, ")")
-    end
-    println()
+	# Print everything to the console (informational -- commented out)
+    # println()
+    # println("=== Symbolic system ===")
+    # println("Parameters (@parameters):")
+    # for par in parameters
+    #     vals = param_value_lists[par.qid]
+    #     println(
+    #         "  ", param_syms[par.qid], " = ", isempty(vals) ? "<no value>" : join(vals, ", "),
+    #         "  (", par.label, ", ", par.qid, ")"
+    #     )
+    # end
+    # println("Constants (@constants):")
+    # for con in constants
+    #     val = const_values[con.qid]
+    #     println(
+    #         "  ", const_syms[con.qid], " = ", val === nothing ? "<no value>" : val,
+    #         "  (", con.label, ", ", con.qid, ")"
+    #     )
+    # end
+    # println("Input variables (@variables):")
+    # for inp in inputs
+    #     range = input_ranges[inp.qid]
+    #     range_str = range === nothing ?
+    #         "<no range>" : string("[", range[1], ", ", range[2], "], n=", range[3])
+    #     println("  ", input_syms[inp.qid], " in ", range_str, "  (", inp.label, ", ", inp.qid, ")")
+    # end
+    # println("Output variables (@variables):")
+    # for out in outputs
+    #     println("  ", output_syms[out.qid], "  (", out.label, ", ", out.qid, ")")
+    # end
+    # println()
 
     # ------------------------------------------------------------
     # Which inputs actually have a range to build a grid over, in
@@ -365,7 +446,7 @@ function evaluate_solution(
     # instead of "continue".
     # ------------------------------------------------------------
     plottable = [
-        resolve_roles(sol, param_values, varying_input_qids, output_syms)[1] !== nothing
+        resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)[1] !== nothing
         for sol in solutions
     ]
     last_plot_index = findlast(plottable)
@@ -378,10 +459,13 @@ function evaluate_solution(
     # chokes on a literal backslash).
     # ------------------------------------------------------------
     param_symbol_by_qid = Dict{String,String}()
+    const_symbol_by_qid = Dict{String,String}()
     for s in solutions, symbol_info in s.symbols
         qid = symbol_info.represents_qid
         if qid !== nothing && haskey(param_values, qid) && !haskey(param_symbol_by_qid, qid)
             param_symbol_by_qid[qid] = latex_to_julia(symbol_info.symbol; verbose = false)
+        elseif qid !== nothing && haskey(const_values, qid) && !haskey(const_symbol_by_qid, qid)
+            const_symbol_by_qid[qid] = latex_to_julia(symbol_info.symbol; verbose = false)
         end
     end
 
@@ -400,9 +484,9 @@ function evaluate_solution(
     mkpath(graphics_dir)
 
     for (i, sol) in enumerate(solutions)
-        println("Evaluating: ", sol.label, " (", sol.qid, ")")
+        # println("Evaluating: ", sol.label, " (", sol.qid, ")")  # informational
 
-        roles, reason = resolve_roles(sol, param_values, varying_input_qids, output_syms)
+        roles, reason = resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)
 
         if roles === nothing
             println("  Skipping: ", reason)
@@ -418,7 +502,7 @@ function evaluate_solution(
         else
             out_qid = sol.symbols[output_role_idx].represents_qid
             out_label = get(output_labels, out_qid, out_qid)
-            println("  Computes output: ", out_label, " (", out_qid, ")")
+            # println("  Computes output: ", out_label, " (", out_qid, ")")  # informational
         end
 
         axis_label = out_label === nothing ? sol.label : out_label
@@ -461,9 +545,9 @@ function evaluate_solution(
         if isempty(finite_values)
             println("  Evaluated on a grid of size ", size(values), "; all values are non-finite (NaN/Inf)")
         else
-            println("  Evaluated on a grid of size ", size(values),
-                    "; value range [", minimum(finite_values), ", ", maximum(finite_values), "]",
-                    n_nonfinite > 0 ? string(" (", n_nonfinite, " non-finite point(s) excluded, e.g. formula singularities)") : "")
+            # println("  Evaluated on a grid of size ", size(values),
+            #         "; value range [", minimum(finite_values), ", ", maximum(finite_values), "]",
+            #         n_nonfinite > 0 ? string(" (", n_nonfinite, " non-finite point(s) excluded, e.g. formula singularities)") : "")  # informational
         end
 
         # --------------------------------------------------------
@@ -477,38 +561,106 @@ function evaluate_solution(
         param_lines = [
             string(
                 axis_title(string(param_syms[par.qid]), get(param_symbol_by_qid, par.qid, "")),
-                " = ", par.value === nothing ? "<no value>" : par.value
+                " = ", isempty(par.values) ? "<no value>" : join(par.values, ", ")
             )
             for par in parameters
         ]
+        # The model has at most one parameter (enforced in Execute.jl), so
+        # this is either empty or a single "<name> : <symbol> = <value(s)>"
+        # line. Used for the legend only in the single-value case -- see
+        # the sweep handling in the 1D branch below for multiple values.
+        parameter_legend = isempty(param_lines) ? "" : first(param_lines)
+
+        const_lines = [
+            string(
+                axis_title(string(const_syms[con.qid]), get(const_symbol_by_qid, con.qid, "")),
+                " = ", const_values[con.qid] === nothing ? "<no value>" : const_values[con.qid]
+            )
+            for con in constants
+        ]
+        param_lines = vcat(param_lines, const_lines)
+
+        formula_text = haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
+            sol.converted_formula : ""
 
         if length(axis_ranges) == 1
-            plt = plot(
-                axis_ranges[1], values;
-                xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
-                ylabel = axis_title(axis_label, output_symbol),
-                title = sol.label,
-                label = haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
-                    sol.converted_formula : "",
-                legend = :topleft,
-                lw = 2,
-                left_margin = 10Plots.mm,
-                bottom_margin = 5Plots.mm
-            )
+            # If this solution's formula actually uses the (only) parameter,
+            # and that parameter has more than one value, plot one curve per
+            # value instead of a single curve -- each a different color
+            # (Plots' default palette cycling), labeled with its value.
+            param_role_idx = isempty(parameters) ? nothing : findfirst(r -> r[1] == :parameter, roles)
+            sweep_values = param_role_idx === nothing ?
+                Float64[] : get(param_value_lists, parameters[1].qid, Float64[])
 
-            # Parameters as small annotations stacked in the lower right corner.
-            if !isempty(param_lines)
+            if length(sweep_values) > 1
+                param_symbol_text = get(
+                    param_symbol_by_qid, parameters[1].qid,
+                    string(param_syms[parameters[1].qid])
+                )
+
+                plt = plot(
+                    xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
+                    ylabel = axis_title(axis_label, output_symbol),
+                    guidefontsize = 8,
+                    legend = :topright,
+                    legendfontsize = 6,
+                    legend_title = parameters[1].label,
+                    legendtitlefontsize = 6,
+                    framestyle = :box,
+                    left_margin = 10Plots.mm,
+                    bottom_margin = 5Plots.mm,
+                    top_margin = 8Plots.mm
+                )
+
+                sweep_curve_values = Vector{Vector{Float64}}()
+                for v in sweep_values
+                    these_roles = copy(roles)
+                    these_roles[param_role_idx] = (:parameter, v)
+                    these_values = map(grid) do coords
+                        args = [resolve_arg(role, coords) for role in these_roles]
+                        sol.compiled_function(args...)
+                    end
+                    push!(sweep_curve_values, these_values)
+                    plot!(plt, axis_ranges[1], these_values; label = string(param_symbol_text, "=", v), lw = 2)
+                end
+
+                x_min, x_max = extrema(axis_ranges[1])
+                y_min, y_max = extrema(vcat(sweep_curve_values...))
+            else
+                plt = plot(
+                    axis_ranges[1], values;
+                    xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
+                    ylabel = axis_title(axis_label, output_symbol),
+                    guidefontsize = 8,
+                    label = parameter_legend,
+                    legend = isempty(parameter_legend) ? false : :topright,
+                    legendfontsize = 6,
+                    framestyle = :box,
+                    lw = 2,
+                    left_margin = 10Plots.mm,
+                    bottom_margin = 5Plots.mm,
+                    top_margin = 8Plots.mm
+                )
+
                 x_min, x_max = extrema(axis_ranges[1])
                 y_min, y_max = extrema(values)
+            end
+
+            # Constants as small annotations stacked in the lower right corner
+            # (the parameter, if any, is already in the legend above -- either
+            # as parameter_legend or as the per-curve sweep labels).
+            if !isempty(const_lines)
                 annotate_parameters!(
-                    plt, param_lines,
+                    plt, const_lines,
                     x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
                 )
             end
 
-            plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
+            plt = with_title_rows(plt, sol.label, formula_text)
+
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
-            println("  Saved curve plot to: ", plot_filename)
+            # println("  Saved curve plot to: ", plot_filename)  # informational
 
             # flush this solution's printed text before its
             # figure is displayed, so the two stay together and in order.
@@ -528,27 +680,33 @@ function evaluate_solution(
                 axis_ranges[1], axis_ranges[2], values';
                 xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                 ylabel = axis_title(varying_input_labels[2], get(input_symbols_by_axis, 2, "")),
-                title = sol.label,
                 colorbar_title = axis_title(axis_label, output_symbol),
+                guidefontsize = 8,
+                colorbar_titlefontsize = 8,
                 color = :jet,
+                framestyle = :box,
                 right_margin = 12Plots.mm,
-                left_margin = 5Plots.mm
+                left_margin = 5Plots.mm,
+                top_margin = 8Plots.mm
             )
+
+            x_min, x_max = extrema(axis_ranges[1])
+            y_min, y_max = extrema(axis_ranges[2])
 
             # Parameters as small annotations stacked in the lower right
             # corner of the map, in data coordinates of the two axes.
             if !isempty(param_lines)
-                x_min, x_max = extrema(axis_ranges[1])
-                y_min, y_max = extrema(axis_ranges[2])
                 annotate_parameters!(
                     plt, param_lines,
                     x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
                 )
             end
 
-            plot_filename = joinpath(graphics_dir, string(safe_symbol(axis_label), "_", filename_qid, ".png"))
+            plt = with_title_rows(plt, sol.label, formula_text)
+
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
-            println("  Saved heat map to: ", plot_filename)
+            # println("  Saved heat map to: ", plot_filename)  # informational
 
             # flush this solution's printed text before its
             # figure is displayed, so the two stay together and in order.
@@ -574,7 +732,7 @@ function evaluate_solution(
             plot_file   = plot_filename
         ))
     end
-    println()
+    # println()  # informational
 
 #    return (
 #        param_syms    = param_syms,
@@ -603,6 +761,37 @@ function safe_symbol(label::String)
 end
 
 # ======================================================================
+# Add a second, smaller-font title row above a plot, as its own blank
+# subplot (no axes/data), so it can never overlap the plot's own data --
+# unlike an annotation placed at a data coordinate, or Plots' own
+# multi-line `title`, which can't mix font sizes.
+# ======================================================================
+
+function blank_text_row(text_str::String, fontsize::Int)
+    return plot(
+        xlims = (0, 1), ylims = (0, 1),
+        grid = false, showaxis = false, ticks = false, legend = false,
+        annotations = (0.5, 0.5, Plots.text(text_str, fontsize, :center)),
+        top_margin = 0Plots.mm, bottom_margin = 0Plots.mm
+    )
+end
+
+function with_title_rows(plt, label_text::String, formula_text::String)
+    isempty(formula_text) && return plot(
+        blank_text_row(label_text, 9), plt,
+        layout = Plots.grid(2, 1, heights = [0.08, 0.92]),
+        size = (900, 650)
+    )
+
+    return plot(
+        blank_text_row(label_text, 9), blank_text_row(formula_text, 6), plt,
+        layout = Plots.grid(3, 1, heights = [0.08, 0.06, 0.86]),
+        size = (900, 650)
+    )
+end
+
+
+# ======================================================================
 # Stack small annotation lines in a plot's lower right corner: x_pos is
 # the right edge, y_base the bottom, dy the vertical spacing (all in data
 # coordinates). The first line ends up topmost.
@@ -611,34 +800,36 @@ end
 function annotate_parameters!(plt, lines, x_pos, y_base, dy)
     n = length(lines)
     for (k, line) in enumerate(lines)
-        annotate!(plt, x_pos, y_base + (n - k + 1) * dy, text(line, 8, :right))
+        annotate!(plt, x_pos, y_base + (n - k + 1) * dy, text(line, 6, :right))
     end
 end
 
 # ======================================================================
 # Resolve one compiled-function argument's numeric value, given the role
-# assigned to it (:parameter carries the value itself, :input carries the
-# axis index into `coords`, :output is an unused placeholder).
+# assigned to it (:parameter and :constant both carry the value itself,
+# :input carries the axis index into `coords`, :output is an unused
+# placeholder).
 # ======================================================================
 
 function resolve_arg(role, coords)
     kind, payload = role
-    kind == :parameter && return payload
+    (kind == :parameter || kind == :constant) && return payload
     kind == :input && return coords[payload]
     return 0.0  # :output -- the LHS symbol itself, unused by the RHS
 end
 
 # ======================================================================
-# Resolve every symbol of one solution to a role (:parameter with its
-# value, :input with its axis index, :output as an unused placeholder),
-# using each symbol's "symbol represents" QID.
+# Resolve every symbol of one solution to a role (:parameter or
+# :constant with its value, :input with its axis index, :output as an
+# unused placeholder), using each symbol's "symbol represents" QID.
 #
 # Returns (roles, nothing) on success, or (nothing, reason::String) if
 # the solution can't be evaluated (missing compiled function, a symbol
-# that doesn't resolve to anything known, or a parameter with no value).
+# that doesn't resolve to anything known, or a parameter/constant with
+# no value).
 # ======================================================================
 
-function resolve_roles(sol, param_values, varying_input_qids, output_syms)
+function resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)
     if !haskey(sol, :compiled_function) || sol.compiled_function === nothing
         return nothing, "no compiled function available"
     end
@@ -651,6 +842,8 @@ function resolve_roles(sol, param_values, varying_input_qids, output_syms)
 
         if qid !== nothing && haskey(param_values, qid)
             roles[i] = (:parameter, param_values[qid])
+        elseif qid !== nothing && haskey(const_values, qid)
+            roles[i] = (:constant, const_values[qid])
         elseif qid !== nothing && qid in varying_input_qids
             axis = findfirst(==(qid), varying_input_qids)
             roles[i] = (:input, axis)
@@ -669,13 +862,79 @@ function resolve_roles(sol, param_values, varying_input_qids, output_syms)
         )
     end
 
-    missing_params = [s.symbol for (s, r) in zip(sol.symbols, roles)
-                       if r[1] == :parameter && r[2] === nothing]
-    if !isempty(missing_params)
-        return nothing, string("parameter(s) ", join(missing_params, ", "), " have no numeric value")
+    missing_values = [s.symbol for (s, r) in zip(sol.symbols, roles)
+                       if (r[1] == :parameter || r[1] == :constant) && r[2] === nothing]
+    if !isempty(missing_values)
+        return nothing, string("parameter(s)/constant(s) ", join(missing_values, ", "), " have no numeric value")
     end
 
     return roles, nothing
+end
+```
+
+## get_constants
+
+```{julia}
+include("../julia/wikibase_helpers.jl")
+
+function get_constants(
+    api::String,
+    qid::String;
+    lang::String = "en"
+)
+    entity = wb_get_entity_claims(api, qid)
+
+    result = statements_with_role(
+        api,
+        entity;
+        role_label = "constant",
+        lang = lang
+    )
+
+    result === nothing && return NamedTuple[]
+
+    object_qids = String[]
+    values_by_qid = Dict{String,Vector{Float64}}()
+
+    for statement in result.statements
+        object_qid = statement_object_qid(statement)
+        object_qid === nothing && continue
+
+        push!(object_qids, object_qid)
+
+        qualifiers = get(statement, :qualifiers, nothing)
+        qualifiers === nothing && continue
+
+        # Collect EVERY numeric-value qualifier found (not just the
+        # first), so a parameter can carry more than one value -- e.g.
+        # to sweep it across several values for comparison plots.
+        for (_, qualifier_values) in pairs(qualifiers)
+            for qualifier in qualifier_values
+                value = quantity_amount(qualifier)
+                value === nothing && continue
+
+                push!(get!(values_by_qid, object_qid, Float64[]), value)
+            end
+        end
+    end
+
+    object_qids = unique(object_qids)
+    isempty(object_qids) && return NamedTuple[]
+
+    labels = wb_get_labels(
+        api,
+        object_qids;
+        lang = lang
+    )
+
+    return [
+        (
+            label = get(labels, object_qid, object_qid),
+            qid = object_qid,
+            values = get(values_by_qid, object_qid, Float64[])
+        )
+        for object_qid in object_qids
+    ]
 end
 ```
 
@@ -869,7 +1128,7 @@ function get_parameters(
     result === nothing && return NamedTuple[]
 
     object_qids = String[]
-    value_by_qid = Dict{String,Float64}()
+    values_by_qid = Dict{String,Vector{Float64}}()
 
     for statement in result.statements
         object_qid = statement_object_qid(statement)
@@ -880,15 +1139,15 @@ function get_parameters(
         qualifiers = get(statement, :qualifiers, nothing)
         qualifiers === nothing && continue
 
+        # Collect EVERY numeric-value qualifier found (not just the
+        # first), so a parameter can carry more than one value -- e.g.
+        # to sweep it across several values for comparison plots.
         for (_, qualifier_values) in pairs(qualifiers)
-            haskey(value_by_qid, object_qid) && break
-
             for qualifier in qualifier_values
                 value = quantity_amount(qualifier)
                 value === nothing && continue
 
-                value_by_qid[object_qid] = value
-                break
+                push!(get!(values_by_qid, object_qid, Float64[]), value)
             end
         end
     end
@@ -906,7 +1165,7 @@ function get_parameters(
         (
             label = get(labels, object_qid, object_qid),
             qid = object_qid,
-            value = get(value_by_qid, object_qid, nothing)
+            values = get(values_by_qid, object_qid, Float64[])
         )
         for object_qid in object_qids
     ]
@@ -1008,13 +1267,66 @@ WHERE {
 ORDER BY ?computational_taskLabel
 """
 
+function curl_get_json_hard_timeout(url::String, seconds::Real)
+    out = IOBuffer()
+    err = IOBuffer()
+    curl_seconds = max(1, Int(round(seconds)))
+
+    cmd = `curl -sS --connect-timeout $curl_seconds --max-time $curl_seconds $url`
+
+    proc = try
+        run(pipeline(cmd, stdout = out, stderr = err); wait = false)
+    catch e
+        return (:error, nothing, "could not start curl: $(e)")
+    end
+
+    deadline = time() + seconds + 5
+    while process_running(proc) && time() < deadline
+        sleep(0.25)
+    end
+
+    if process_running(proc)
+        try
+            kill(proc)
+        catch
+        end
+        return (:timeout, nothing, nothing)
+    end
+
+    if proc.exitcode != 0
+        return (:error, nothing, String(take!(err)))
+    end
+
+    body_str = String(take!(out))
+
+    parsed = try
+        JSON3.read(body_str)
+    catch e
+        return (:error, nothing, "could not parse curl's response as JSON: $(e)")
+    end
+
+    return (:ok, parsed, nothing)
+end
+
 function get_computational_tasks_with_analytical_solutions(
     query_api::String = query_api,
-    query::String = computational_tasks_with_analytical_solutions_query
+    query::String = computational_tasks_with_analytical_solutions_query;
+    timeout_seconds::Real = 60
 )
     url = query_api * "?query=" * HTTP.escapeuri(query) * "&format=json"
 
-    body = http_get_json(url)
+    status, body, err = curl_get_json_hard_timeout(url, timeout_seconds)
+
+    if status == :timeout
+        @error string(
+            "SPARQL query to ", query_api, " timed out after ", timeout_seconds,
+            "s -- curl got no response in time."
+        )
+        return NamedTuple[]
+    elseif status == :error
+        @error "SPARQL query failed" reason = err
+        return NamedTuple[]
+    end
 
     results  = get(body, :results, nothing)
     bindings = results === nothing ? nothing : get(results, :bindings, nothing)
@@ -1228,11 +1540,11 @@ function latex_to_function(
 
     rhs = eval(rhs_expr)
 
-    println("Constructed symbolic expression: ", strip(lhs_str), " = ", rhs)
+    println("  Constructed symbolic expression: ", strip(lhs_str), " = ", rhs)
 
     julia_function = build_function(rhs, vars...; expression = Val{false})
 
-    println("Label of this equation: ", label, "\n")
+    # println("Label of this equation: ", label, "\n")
 
     return (julia_function, label, julia_equation)
 end
@@ -2025,11 +2337,48 @@ end
 ## Run all computational tasks
 
 ```{julia}
-# Defensive include: safe to re-run this chunk on its own (e.g. after a
-# kernel restart) even though execute() is already defined by "## Execute".
 include("../julia/Execute.jl")
 
-tasks = get_computational_tasks_with_analytical_solutions()
+function run_with_timeout(f, seconds::Real)
+    ch = Channel{Tuple}(1)
+    task = @async begin
+        try
+            put!(ch, (:ok, f(), nothing, nothing))
+        catch err
+            put!(ch, (:error, nothing, err, catch_backtrace()))
+        end
+    end
+    outcome = timedwait(() -> istaskdone(task), seconds)
+    outcome == :timed_out && return (:timeout, nothing, nothing, nothing)
+    return take!(ch)
+end
+
+const DISCOVERY_TIMEOUT_SECONDS = 60
+const TASK_TIMEOUT_SECONDS = 180
+
+disc_status, disc_tasks, disc_err, disc_bt = run_with_timeout(
+    () -> get_computational_tasks_with_analytical_solutions(),
+    DISCOVERY_TIMEOUT_SECONDS
+)
+
+tasks = NamedTuple[]
+
+if disc_status == :timeout
+    msg = string(
+        "get_computational_tasks_with_analytical_solutions() timed out after ",
+        DISCOVERY_TIMEOUT_SECONDS, "s -- no tasks to run."
+    )
+    @error msg
+    display(RawHTML(
+        "<pre class=\"mathjax-process\" style=\"white-space: pre-wrap; font-family: inherit;\">" *
+        linkify_qids(msg) *
+        "</pre>"
+    ))
+elseif disc_status == :error
+    @error "get_computational_tasks_with_analytical_solutions() failed" exception = (disc_err, disc_bt)
+else
+    tasks = disc_tasks
+end
 
 println("Found ", length(tasks), " computational task(s) with an analytical solution:")
 for t in tasks
@@ -2049,10 +2398,24 @@ for t in tasks
         "</pre>"
     ))
 
-    try
-        execute(t.qid; interactive = false); nothing
-    catch err
-        @error "execute(\"$(t.qid)\") failed" exception = (err, catch_backtrace())
+    status, _, err, bt = run_with_timeout(
+        () -> (execute(t.qid; interactive = false); nothing),
+        TASK_TIMEOUT_SECONDS
+    )
+
+    if status == :timeout
+        msg = string(
+            "execute(\"", t.qid, "\") timed out after ", TASK_TIMEOUT_SECONDS,
+            "s -- skipping this task and moving on."
+        )
+        @error msg
+        display(RawHTML(
+            "<pre class=\"mathjax-process\" style=\"white-space: pre-wrap; font-family: inherit;\">" *
+            linkify_qids(msg) *
+            "</pre>"
+        ))
+    elseif status == :error
+        @error "execute(\"$(t.qid)\") failed" exception = (err, bt)
     end
 end
 ```
