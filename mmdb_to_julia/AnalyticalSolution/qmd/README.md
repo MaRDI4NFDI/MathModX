@@ -8,7 +8,7 @@ Pkg.activate(String(repo_root))
 cd(joinpath(repo_root, "mmdb_to_julia"))
 include("jl_folder_to_qmd.jl")
 jl_folder_to_qmd(
-    "./AnalyticalSolution/julia/", "./AnalyticalSolution/qmd/AnalyticalSolution_2.qmd";
+    "./AnalyticalSolution/julia/", "./AnalyticalSolution/qmd/AnalyticalSolution.qmd";
     title = "Making MathModDB Executable",
     subtitle = "Analytical solutions from the MaRDI knowledge graph, in Julia/ModelingToolkit")
 ```
@@ -22,7 +22,7 @@ python update_analytical_solution_qmd.py
 From ....mmdb_to_julia/AnalyticalSolution/qmd in command line run: 
 
 ```bash
-quarto render AnalyticalSolution_2.qmd  
+quarto render AnalyticalSolution.qmd  
 ```
 
 # Extra

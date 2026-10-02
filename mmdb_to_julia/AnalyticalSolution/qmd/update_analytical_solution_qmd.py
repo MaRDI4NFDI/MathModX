@@ -82,6 +82,7 @@ import datetime
 from pathlib import Path
 
 DEFAULT_CANDIDATES = [
+    "AnalyticalSolution.qmd",
     "AnalyticalSolution_2.qmd",
     "Analytical_Solution_2.qmd",
 ]
@@ -317,8 +318,12 @@ end
 #     ../julia/evaluate_solution.jl (a separate file on disk this script
 #     never touches), which doesn't accept that kwarg at all --
 #     guaranteeing `MethodError(Core.kwcall, ...)` for every task it
-#     processes. 
-
+#     processes. This is confirmed against a real render: it's the exact
+#     error seen once the deadlock and GR-sizing fixes let rendering get
+#     this far.
+# The fix is simply to remove the old section outright -- every task
+# still gets run exactly once, by the newer, properly-guarded section at
+# the end of the document.
 RUN_ALL_HEADER_MARKER = "## Run_All"
 
 OLD_RUN_ALL_SECTION = r'''```
@@ -538,6 +543,12 @@ INTERACTIVE_PATCHES = [
     ),
     (
         'Setup chunk: set ENV["GKSwstype"] = "100" before `using Plots`',
+        # This anchor was wrong for a long time (assumed `using Symbolics` was
+        # the Setup chunk's first import) -- the real chunk actually starts
+        # with `using HTTP`, so this never once matched and silently fell
+        # through to "could not find the expected text" on every run. That's
+        # also the reason a GKS QtTerm window has been popping up during
+        # render: GR was never actually told to run headless.
         "## Setup\n\n```{julia}\nusing HTTP\n",
         "## Setup\n\n```{julia}\n"
         'ENV["GKSwstype"] = "100"  # headless GR -- must be set before Plots/GR loads\n'
@@ -1205,8 +1216,8 @@ def find_target_file(cli_arg):
             return p
 
     sys.exit(
-        "error: could not find AnalyticalSolution_2.qmd or "
-        "Analytical_Solution_2.qmd in the current directory.\n"
+        "error: could not find AnalyticalSolution.qmd, AnalyticalSolution_2.qmd, "
+        "or Analytical_Solution_2.qmd in the current directory.\n"
         "Pass the path explicitly: python3 update_analytical_solution_qmd.py path/to/file.qmd"
     )
 
