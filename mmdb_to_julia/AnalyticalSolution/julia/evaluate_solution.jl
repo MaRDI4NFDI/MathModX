@@ -397,8 +397,16 @@ function evaluate_solution(
             readline()
 
         elseif length(axis_ranges) == 2
+            # Square plotting area: aspect_ratio is (y-unit)/(x-unit) scale, so
+            # using the ratio of the two ranges makes the axes box square
+            # (identical to :equal when both ranges have the same length).
+            x_span = maximum(axis_ranges[1]) - minimum(axis_ranges[1])
+            y_span = maximum(axis_ranges[2]) - minimum(axis_ranges[2])
+            square_ratio = (x_span > 0 && y_span > 0) ? x_span / y_span : :equal
+
             plt = heatmap(
                 axis_ranges[1], axis_ranges[2], values';
+                aspect_ratio = square_ratio,
                 xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                 ylabel = axis_title(varying_input_labels[2], get(input_symbols_by_axis, 2, "")),
                 colorbar_title = axis_title(axis_label, output_symbol),
@@ -423,7 +431,7 @@ function evaluate_solution(
                 )
             end
 
-            plt = with_title_rows(plt, sol.label, formula_text)
+            plt = with_title_rows(plt, sol.label, formula_text; figsize = (700, 780))
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
@@ -496,15 +504,17 @@ function blank_text_row(text_str::String, fontsize::Int)
     )
 end
 
-function with_title_rows(plt, label_text::String, formula_text::String)
+function with_title_rows(plt, label_text::String, formula_text::String; figsize = nothing)
+    extra = figsize === nothing ? NamedTuple() : (size = figsize,)
+
     isempty(formula_text) && return plot(
-        blank_text_row(label_text, 9), plt,
-        layout = Plots.grid(2, 1, heights = [0.08, 0.92])
+        blank_text_row(label_text, 9), plt;
+        layout = Plots.grid(2, 1, heights = [0.08, 0.92]), extra...
     )
 
     return plot(
-        blank_text_row(label_text, 9), blank_text_row(formula_text, 6), plt,
-        layout = Plots.grid(3, 1, heights = [0.08, 0.06, 0.86])
+        blank_text_row(label_text, 9), blank_text_row(formula_text, 6), plt;
+        layout = Plots.grid(3, 1, heights = [0.08, 0.06, 0.86]), extra...
     )
 end
 
