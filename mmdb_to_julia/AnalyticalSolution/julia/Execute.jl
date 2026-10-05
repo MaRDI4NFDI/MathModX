@@ -18,6 +18,7 @@ include("get_parameters.jl")
 include("get_constants.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
+include("get_constraints.jl")
 include("get_solutions.jl")
 include("latex_to_function.jl")
 include("evaluate_solution.jl")
@@ -118,6 +119,30 @@ function execute(qid::String)
     end
     println()
 
+    # ===========================================
+    # Get constraints (inequalities restricting
+    # the computational domain) and compile them
+    # into true/false functions. Having none is
+    # the default, so nothing is printed then.
+    # ===========================================
+    constraints = NamedTuple[]
+    for con in get_constraints(api, qid)
+        if con.formula === nothing || isempty(con.symbols)
+            println("Warning: constraint ", con.label, " (", con.qid,
+                    ") has no defining formula or no symbols -- ignored")
+            continue
+        end
+        predicate = latex_to_predicate(con.formula, [s.symbol for s in con.symbols], con.label)
+        push!(constraints, merge(con, (compiled_function = predicate,)))
+    end
+    if !isempty(constraints)
+        println("Constraints:")
+        for (i, con) in enumerate(constraints)
+            println("$i: ", con.label, " (", con.qid, "): ", con.formula)
+        end
+        println()
+    end
+
     # ====================================
     # Get analytical solutions and convert 
 	# them to (compilable) Julia functions
@@ -169,6 +194,7 @@ function execute(qid::String)
         constants,
         inputs,
         outputs,
+        constraints,
         solutions
     )
 

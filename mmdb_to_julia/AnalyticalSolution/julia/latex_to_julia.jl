@@ -125,6 +125,17 @@ function latex_to_julia(tex::String; verbose::Bool=true)
     s = replace(s, "\\left(" => "(")
     s = replace(s, "\\right)" => ")")
 
+    # Relational operators (for inequalities such as constraints).
+    # The lookahead keeps e.g. "\le" from matching inside "\left" or
+    # "\leftarrow", and "\geq" before "\ge" is not an issue since both
+    # map to ">=".
+    s = replace(s, r"\\(?:geq|ge)(?![A-Za-z])" => ">=")
+    s = replace(s, r"\\(?:leq|le)(?![A-Za-z])" => "<=")
+    s = replace(s, r"\\gt(?![A-Za-z])" => ">")
+    s = replace(s, r"\\lt(?![A-Za-z])" => "<")
+    s = replace(s, "\u2265" => ">=")   # ≥
+    s = replace(s, "\u2264" => "<=")   # ≤
+
     # Add a multiplication sign * between two parenthesized groups
     s = replace(s, r"\)\s*\(" => ")*(")
 

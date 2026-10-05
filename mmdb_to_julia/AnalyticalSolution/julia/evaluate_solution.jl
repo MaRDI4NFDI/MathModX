@@ -18,6 +18,7 @@ function evaluate_solution(
     constants::Vector{<:NamedTuple},
     inputs::Vector{<:NamedTuple},
     outputs::Vector{<:NamedTuple},
+    constraints::Vector{<:NamedTuple},
     solutions::Vector{<:NamedTuple}
 )
 
@@ -143,6 +144,24 @@ function evaluate_solution(
     )
 
     # ------------------------------------------------------------
+    # Constraints (inequalities restricting the computational domain,
+    # e.g. x^2+y^2 > a^2 outside a hole): resolve each one's symbols
+    # to roles exactly like a solution's. Grid points where any
+    # constraint is violated are left out (set to NaN) below. Having no
+    # constraints is the default and needs no message; one that cannot
+    # be resolved does.
+    # ------------------------------------------------------------
+    resolved_constraints = Any[]
+    for con in constraints
+        con_roles, con_reason = resolve_roles(con, param_values, const_values, varying_input_qids, output_syms)
+        if con_roles === nothing
+            println("Warning: constraint ", con.label, " (", con.qid, ") ignored: ", con_reason)
+            continue
+        end
+        push!(resolved_constraints, (con.compiled_function, con_roles))
+    end
+
+    # ------------------------------------------------------------
     # Pre-pass: figure out which solution is the LAST one that will
     # actually produce a plot, so its prompt can say "finish"
     # instead of "continue".
@@ -229,11 +248,8 @@ function evaluate_solution(
 
         grid = Iterators.product(axis_ranges...)
 
-        # For now, for 2D cases: exclude the region x^2+y^2 <= 1 (e.g. the
-        # hole in the plate-with-a-hole task), treating the two grid axes
-        # as Cartesian x, y.
         values = map(grid) do coords
-            if length(coords) == 2 && coords[1]^2 + coords[2]^2 <= 1
+            if !constraints_hold(resolved_constraints, coords)
                 NaN
             else
                 args = [resolve_arg(role, coords) for role in roles]
@@ -319,8 +335,12 @@ function evaluate_solution(
                     these_roles = copy(roles)
                     these_roles[param_role_idx] = (:parameter, v)
                     these_values = map(grid) do coords
-                        args = [resolve_arg(role, coords) for role in these_roles]
-                        sol.compiled_function(args...)
+                        if !constraints_hold(resolved_constraints, coords; param_value = v)
+                            NaN
+                        else
+                            args = [resolve_arg(role, coords) for role in these_roles]
+                            sol.compiled_function(args...)
+                        end
                     end
                     push!(sweep_curve_values, these_values)
                     plot!(plt, axis_ranges[1], these_values; label = string(param_symbol_text, "=", v), lw = 2)
@@ -486,6 +506,27 @@ function with_title_rows(plt, label_text::String, formula_text::String)
         blank_text_row(label_text, 9), blank_text_row(formula_text, 6), plt,
         layout = Plots.grid(3, 1, heights = [0.08, 0.06, 0.86])
     )
+end
+
+
+# ======================================================================
+# True if the grid point `coords` satisfies every resolved constraint.
+# Each entry is (predicate, roles), roles as from resolve_roles. If
+# `param_value` is given it replaces the value of any :parameter role
+# (used when sweeping the parameter). Predicates are built with eval, so
+# they are called via invokelatest.
+# ======================================================================
+
+function constraints_hold(resolved_constraints, coords; param_value = nothing)
+    for (predicate, roles) in resolved_constraints
+        args = [
+            (param_value !== nothing && role[1] == :parameter) ?
+                param_value : resolve_arg(role, coords)
+            for role in roles
+        ]
+        Base.invokelatest(predicate, args...) === true || return false
+    end
+    return true
 end
 
 

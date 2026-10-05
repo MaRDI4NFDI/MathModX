@@ -107,9 +107,16 @@ function free_identifiers!(acc::Set{Symbol}, ex)
     if ex isa Symbol
         push!(acc, ex)
     elseif ex isa Expr
-        first_arg = ex.head == :call ? 2 : 1
-        for a in ex.args[first_arg:end]
-            free_identifiers!(acc, a)
+        if ex.head == :comparison
+            # args alternate operand, operator, operand, ... -- skip the operators
+            for a in ex.args[1:2:end]
+                free_identifiers!(acc, a)
+            end
+        else
+            first_arg = ex.head == :call ? 2 : 1
+            for a in ex.args[first_arg:end]
+                free_identifiers!(acc, a)
+            end
         end
     end
     return acc
@@ -186,4 +193,43 @@ function latex_to_function(
     # println("Label of this equation: ", label, "\n")
 
     return (julia_function, label, julia_equation)
+end
+
+
+# ------------------------------------------------------------------
+# Convert a LaTeX inequality (e.g. a constraint such as
+# "x^2+y^2 > a^2"), together with the list of symbol names occurring
+# in it, into a plain Julia function returning true/false.
+#
+# As with latex_to_function, latex_symbols gives the argument order:
+# predicate(a1, a2, ...) matches latex_symbols[1], [2], ... The
+# function is built with ordinary arguments (no symbolic variables are
+# involved), so it must be called via Base.invokelatest.
+# ------------------------------------------------------------------
+function latex_to_predicate(
+    latex_inequality::String,
+    latex_symbols::Vector{String},
+    label::String
+)
+    converted_symbols = [latex_to_julia(name; verbose = false) for name in latex_symbols]
+
+    julia_str = latex_to_julia(latex_inequality; verbose = false)
+    julia_str = insert_implicit_multiplication(julia_str, converted_symbols)
+    expr = Meta.parse(julia_str)
+
+    known = Set(Symbol.(converted_symbols))
+    union!(known, Symbol.(collect(KNOWN_MATH_CONSTANTS)))
+    unknown = setdiff(free_identifiers!(Set{Symbol}(), expr), known)
+
+    if !isempty(unknown)
+        error(
+            "Constraint \"", label, "\": the inequality uses symbol(s) ",
+            join(sort(string.(collect(unknown))), ", "),
+            " that are not listed under \"in defining formula\".\n",
+            "Inequality (converted): ", julia_str
+        )
+    end
+
+    arg_syms = Symbol.(converted_symbols)
+    return eval(Expr(:->, Expr(:tuple, arg_syms...), Expr(:block, expr)))
 end
