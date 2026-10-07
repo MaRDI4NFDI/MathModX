@@ -317,6 +317,7 @@ function evaluate_solution(
                 )
 
                 plt = plot(
+                    xlims = extrema(axis_ranges[1]),
                     xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                     ylabel = axis_title(axis_label, output_symbol),
                     guidefontsize = 8,
@@ -343,14 +344,37 @@ function evaluate_solution(
                         end
                     end
                     push!(sweep_curve_values, these_values)
-                    plot!(plt, axis_ranges[1], these_values; label = string(param_symbol_text, "=", v), lw = 2)
+                    keep_v = isfinite.(these_values)
+                    plot!(plt, collect(axis_ranges[1])[keep_v], collect(these_values)[keep_v];
+                          label = string(param_symbol_text, "=", v), lw = 2)
                 end
 
                 x_min, x_max = extrema(axis_ranges[1])
-                y_min, y_max = extrema(vcat(sweep_curve_values...))
+                # finite values only: constraint-masked points are NaN
+                finite_all = filter(isfinite, vcat(sweep_curve_values...))
+                if isempty(finite_all)
+                    println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                            "(all points violate a constraint, or the formula is non-finite); plot skipped.")
+                    continue
+                end
+                y_min, y_max = extrema(finite_all)
+                ylo, yhi = padded_limits(y_min, y_max)
+                plot!(plt, ylims = (ylo, yhi))
             else
+                if isempty(finite_values)
+                    println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                            "(all points violate a constraint, or the formula is non-finite); plot skipped.")
+                    continue
+                end
+                # Plot only the finite points (constraint-masked points are
+                # dropped, not passed as NaN) with explicit axis limits, so
+                # Plots never has to autoscale around NaN.
+                keep = isfinite.(values)
+                ylo, yhi = padded_limits(extrema(finite_values)...)
                 plt = plot(
-                    axis_ranges[1], values;
+                    collect(axis_ranges[1])[keep], collect(values)[keep];
+                    xlims = extrema(axis_ranges[1]),
+                    ylims = (ylo, yhi),
                     xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                     ylabel = axis_title(axis_label, output_symbol),
                     guidefontsize = 8,
@@ -365,7 +389,8 @@ function evaluate_solution(
                 )
 
                 x_min, x_max = extrema(axis_ranges[1])
-                y_min, y_max = extrema(values)
+                # finite values only: constraint-masked points are NaN
+                y_min, y_max = extrema(finite_values)
             end
 
             # Constants as small annotations stacked in the lower right corner
@@ -403,6 +428,12 @@ function evaluate_solution(
             x_span = maximum(axis_ranges[1]) - minimum(axis_ranges[1])
             y_span = maximum(axis_ranges[2]) - minimum(axis_ranges[2])
             square_ratio = (x_span > 0 && y_span > 0) ? x_span / y_span : :equal
+
+            if isempty(finite_values)
+                println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                        "(all points violate a constraint, or the formula is non-finite); plot skipped.")
+                continue
+            end
 
             plt = heatmap(
                 axis_ranges[1], axis_ranges[2], values';
@@ -545,6 +576,12 @@ end
 # the right edge, y_base the bottom, dy the vertical spacing (all in data
 # coordinates). The first line ends up topmost.
 # ======================================================================
+
+# y-limits with 5 % padding; a flat curve gets +-1 so the range is never empty.
+function padded_limits(lo, hi)
+    pad = hi > lo ? 0.05 * (hi - lo) : 1.0
+    return (lo - pad, hi + pad)
+end
 
 function annotate_parameters!(plt, lines, x_pos, y_base, dy)
     n = length(lines)

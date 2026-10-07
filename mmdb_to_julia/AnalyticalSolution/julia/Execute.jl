@@ -136,7 +136,7 @@ function execute(qid::String)
         push!(constraints, merge(con, (compiled_function = predicate,)))
     end
     if !isempty(constraints)
-        println("Constraints:")
+        println("Constraints (Q6534262):")
         for (i, con) in enumerate(constraints)
             println("$i: ", con.label, " (", con.qid, "): ", con.formula)
         end
