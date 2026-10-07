@@ -104,6 +104,33 @@ function convert_fractions(s::String)
     end
 end
 
+# Vertical bars -> abs(...). Directional forms (\left| ... \right|,
+# \lvert ... \rvert) are unambiguous and may be nested. Plain "|" bars
+# carry no direction, so they are paired in order of appearance (1st
+# opens, 2nd closes, ...), which handles |x| but not nested plain bars.
+function convert_abs_bars(s::String)
+    s = replace(s, r"\\left\s*\|" => "\u0001")
+    s = replace(s, r"\\right\s*\|" => "\u0002")
+    s = replace(s, r"\\lvert(?![A-Za-z])" => "\u0001")
+    s = replace(s, r"\\rvert(?![A-Za-z])" => "\u0002")
+
+    io = IOBuffer()
+    open_bar = false
+    for c in s
+        if c == '|'
+            print(io, open_bar ? ")" : "abs(")
+            open_bar = !open_bar
+        elseif c == '\u0001'
+            print(io, "abs(")
+        elseif c == '\u0002'
+            print(io, ")")
+        else
+            print(io, c)
+        end
+    end
+    return String(take!(io))
+end
+
 function latex_to_julia(tex::String; verbose::Bool=true)
     s = tex
 
@@ -124,6 +151,9 @@ function latex_to_julia(tex::String; verbose::Bool=true)
     # Left and right brackets
     s = replace(s, "\\left(" => "(")
     s = replace(s, "\\right)" => ")")
+
+    # Absolute value bars: |x|, \left| x \right|, \lvert x \rvert -> abs(x)
+    s = convert_abs_bars(s)
 
     # Relational operators (for inequalities such as constraints).
     # The lookahead keeps e.g. "\le" from matching inside "\left" or

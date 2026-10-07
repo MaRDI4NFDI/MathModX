@@ -332,6 +332,7 @@ function evaluate_solution(
                 )
 
                 sweep_curve_values = Vector{Vector{Float64}}()
+                curve_palette = Plots.palette(:default)
                 for v in sweep_values
                     these_roles = copy(roles)
                     these_roles[param_role_idx] = (:parameter, v)
@@ -344,9 +345,12 @@ function evaluate_solution(
                         end
                     end
                     push!(sweep_curve_values, these_values)
-                    keep_v = isfinite.(these_values)
-                    plot!(plt, collect(axis_ranges[1])[keep_v], collect(these_values)[keep_v];
-                          label = string(param_symbol_text, "=", v), lw = 2)
+                    curve_color = curve_palette[mod1(length(sweep_curve_values), length(curve_palette))]
+                    for (k, (xs, ys)) in enumerate(finite_segments(collect(axis_ranges[1]), these_values))
+                        plot!(plt, xs, ys;
+                              label = k == 1 ? string(param_symbol_text, "=", v) : "",
+                              color = curve_color, lw = 2)
+                    end
                 end
 
                 x_min, x_max = extrema(axis_ranges[1])
@@ -369,10 +373,12 @@ function evaluate_solution(
                 # Plot only the finite points (constraint-masked points are
                 # dropped, not passed as NaN) with explicit axis limits, so
                 # Plots never has to autoscale around NaN.
-                keep = isfinite.(values)
+                # Contiguous finite runs are drawn as separate pieces, so
+                # a masked stretch shows up as a gap, not a bridging line.
+                segments = finite_segments(collect(axis_ranges[1]), values)
                 ylo, yhi = padded_limits(extrema(finite_values)...)
                 plt = plot(
-                    collect(axis_ranges[1])[keep], collect(values)[keep];
+                    segments[1][1], segments[1][2];
                     xlims = extrema(axis_ranges[1]),
                     ylims = (ylo, yhi),
                     xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
@@ -387,6 +393,9 @@ function evaluate_solution(
                     bottom_margin = 5Plots.mm,
                     top_margin = 8Plots.mm
                 )
+                for (xs, ys) in segments[2:end]
+                    plot!(plt, xs, ys; label = "", color = Plots.palette(:default)[1], lw = 2)
+                end
 
                 x_min, x_max = extrema(axis_ranges[1])
                 # finite values only: constraint-masked points are NaN
@@ -578,6 +587,24 @@ end
 # ======================================================================
 
 # y-limits with 5 % padding; a flat curve gets +-1 so the range is never empty.
+# Split (x, y) into runs of consecutive finite y values: a vector of
+# (xs, ys) pairs. Plotting each run separately leaves a visible gap where
+# points were masked (by a constraint) or are non-finite, without ever
+# passing NaN to Plots.
+function finite_segments(x, y)
+    segments = Tuple{Vector{Float64},Vector{Float64}}[]
+    xs, ys = Float64[], Float64[]
+    for (xi, yi) in zip(x, y)
+        if isfinite(yi)
+            push!(xs, xi); push!(ys, yi)
+        elseif !isempty(xs)
+            push!(segments, (xs, ys)); xs, ys = Float64[], Float64[]
+        end
+    end
+    isempty(xs) || push!(segments, (xs, ys))
+    return segments
+end
+
 function padded_limits(lo, hi)
     pad = hi > lo ? 0.05 * (hi - lo) : 1.0
     return (lo - pad, hi + pad)

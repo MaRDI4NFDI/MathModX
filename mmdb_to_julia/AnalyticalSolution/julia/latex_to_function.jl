@@ -213,9 +213,10 @@ function latex_to_predicate(
 )
     converted_symbols = [latex_to_julia(name; verbose = false) for name in latex_symbols]
 
-    julia_str = latex_to_julia(latex_inequality; verbose = false)
+    julia_str = latex_to_julia(latex_inequality; verbose = true)
     julia_str = insert_implicit_multiplication(julia_str, converted_symbols)
     expr = Meta.parse(julia_str)
+    println("  Constructed symbolic expression: ", expr)
 
     known = Set(Symbol.(converted_symbols))
     union!(known, Symbol.(collect(KNOWN_MATH_CONSTANTS)))

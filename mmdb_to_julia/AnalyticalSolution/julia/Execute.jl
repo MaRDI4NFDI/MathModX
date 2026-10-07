@@ -126,20 +126,38 @@ function execute(qid::String)
     # the default, so nothing is printed then.
     # ===========================================
     constraints = NamedTuple[]
-    for con in get_constraints(api, qid)
+    constraint_list = get_constraints(api, qid)
+    if !isempty(constraint_list)
+        println("Constraints (Q6534262):")
+    end
+    for (i, con) in enumerate(constraint_list)
+        println("$i: ", con.label, " (", con.qid, ")")
+        if con.formula === nothing
+            println("  defining formula: <not found>")
+        else
+            println("  defining formula: ", con.formula)
+        end
+        if isempty(con.symbols)
+            println("  symbols: <none found>")
+        else
+            println("  symbols:")
+            for s in con.symbols
+                represents_str = s.represents_label === nothing ?
+                    "<not specified>" :
+                    string(s.represents_label, " (", s.represents_qid, ")")
+                println("    ", s.symbol, " -> ", represents_str)
+            end
+        end
+
         if con.formula === nothing || isempty(con.symbols)
-            println("Warning: constraint ", con.label, " (", con.qid,
-                    ") has no defining formula or no symbols -- ignored")
+            println("  (skipping compilation: formula or symbols missing)")
             continue
         end
+
         predicate = latex_to_predicate(con.formula, [s.symbol for s in con.symbols], con.label)
         push!(constraints, merge(con, (compiled_function = predicate,)))
     end
-    if !isempty(constraints)
-        println("Constraints (Q6534262):")
-        for (i, con) in enumerate(constraints)
-            println("$i: ", con.label, " (", con.qid, "): ", con.formula)
-        end
+    if !isempty(constraint_list)
         println()
     end
 
