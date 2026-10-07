@@ -29,46 +29,17 @@ engine: julia
 ## Setup
 
 ```{julia}
-ENV["GKSwstype"] = "100"  # headless GR -- must be set before Plots/GR loads
-using HTTP
-using JSON3
+ENV["GKSwstype"] = "100"
 using Symbolics
 using ModelingToolkit
 using Plots
+using HTTP
+using JSON3
 ```
 
-## Execute
+## html_output
 
 ```{julia}
-# =======================================================
-# Extract input variables, output variables, 
-# parameters and formulas for analytical solutions
-# from a computational task available at the MaRDI portal
-# 
-# Examples
-# =====================================================================
-# include("../julia/Execute.jl") # read this file and define the functions
-# execute("Q6775627") # Kirsch plate-with-hole
-# execute("Q6830767") # rotating cylinders
-# execute("Q6821156") # determine frequency of a pendulum (small angle)
-# execute("Q6821442") # determine length of a pendulum (small angle)
-# execute("Q6821441") # determine period of a pendulum (small angle)
-# execute("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
-# execute("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
-# =====================================================================
-include("../julia/get_parameters.jl")
-include("../julia/get_constants.jl")
-include("../julia/get_inputs.jl")
-include("../julia/get_outputs.jl")
-include("../julia/get_solutions.jl")
-include("../julia/latex_to_function.jl")
-include("../julia/evaluate_solution.jl")
-
-# ==========================
-# Using the API of MathModDB
-# ==========================
-const api = "https://portal.mardi4nfdi.de/w/api.php"
-
 struct RawHTML
     content::String
 end
@@ -96,8 +67,18 @@ function linkify_qids(text::String)
     return escaped
 end
 
+function html_pre(text::String)
+    return RawHTML(
+        "<pre class=\"mathjax-process\" style=\"white-space: pre-wrap; font-family: inherit;\">" *
+        linkify_qids(text) *
+        "</pre>"
+    )
+end
+
 const _CAPTURE_PIPE = Ref{Any}(nothing)
 
+# Shows whatever has been printed so far inside a capturing execute() call.
+# Does nothing when output is not being captured.
 function flush_captured_output()
     try
         pipe = _CAPTURE_PIPE[]
@@ -110,28 +91,19 @@ function flush_captured_output()
         bytesavailable(pipe) == 0 && return
         chunk = String(readavailable(pipe))
         isempty(chunk) && return
-        display(RawHTML(
-            "<pre class=\"mathjax-process\" style=\"white-space: pre-wrap; font-family: inherit;\">" *
-            linkify_qids(chunk) *
-            "</pre>"
-        ))
+        display(html_pre(chunk))
     catch
         # best-effort only -- never abort the task currently running
     end
 end
 
-
-# =============================================
-# Extract everything known about one of MaRDI's
-# computational task, identified by its QID
-# =============================================
-function execute(qid::String; interactive::Bool = true)
+# Runs f() with stdout captured and shown as HTML with clickable QIDs.
+function with_captured_output(f)
     old_stdout = stdout
     rd, wr = redirect_stdout()
     _CAPTURE_PIPE[] = rd
-    result = nothing
     try
-        result = _execute_impl(qid; interactive = interactive)
+        return f()
     finally
         flush(wr)
         redirect_stdout(old_stdout)
@@ -139,9 +111,173 @@ function execute(qid::String; interactive::Bool = true)
         flush_captured_output()
         _CAPTURE_PIPE[] = nothing
     end
-    return result
+end
+```
+
+## execute_wrapper
+
+```{julia}
+# The original execute() is renamed to _execute_impl() when the qmd is built.
+# This wrapper shows its printed output as HTML with clickable QIDs.
+function execute(qid::String; interactive::Bool = false)
+    return with_captured_output(() -> _execute_impl(qid; interactive = interactive))
+end
+```
+
+## get_computational_tasks
+
+```{julia}
+const query_api = "https://query.portal.mardi4nfdi.de/sparql"
+
+const computational_tasks_with_analytical_solutions_query = """
+SELECT DISTINCT ?computational_taskLabel ?computational_task ?analytical_solutionLabel ?analytical_solution
+WHERE {
+  ?computational_task wdt:P31 wd:Q6534247 ;
+        wdt:P1495 wd:Q6534265 .
+
+  ?computational_task p:P1560 ?stmt .
+  ?stmt ps:P1560 ?analytical_solution ;
+        ?qualProp wd:Q6775641 .
+
+  FILTER(REGEX(STR(?qualProp), "^https://portal\\\\.mardi4nfdi\\\\.de/prop/qualifier/P[0-9]+\$"))
+
+  OPTIONAL { ?computational_task rdfs:label ?computational_taskLabel . FILTER(LANG(?computational_taskLabel) = "en") }
+  OPTIONAL { ?analytical_solution rdfs:label ?analytical_solutionLabel . FILTER(LANG(?analytical_solutionLabel) = "en") }
+}
+ORDER BY ?computational_taskLabel
+"""
+
+# Fetches a URL with curl in a separate OS process, so a stalled DNS lookup
+# or dropped connection can always be killed after the deadline.
+function curl_get_json_hard_timeout(url::String, seconds::Real)
+    out = IOBuffer()
+    err = IOBuffer()
+    curl_seconds = max(1, Int(round(seconds)))
+
+    cmd = `curl -sS --connect-timeout $curl_seconds --max-time $curl_seconds $url`
+
+    proc = try
+        run(pipeline(cmd, stdout = out, stderr = err); wait = false)
+    catch e
+        return (:error, nothing, "could not start curl: $(e)")
+    end
+
+    deadline = time() + seconds + 5
+    while process_running(proc) && time() < deadline
+        sleep(0.25)
+    end
+
+    if process_running(proc)
+        try
+            kill(proc)
+        catch
+        end
+        return (:timeout, nothing, nothing)
+    end
+
+    if proc.exitcode != 0
+        return (:error, nothing, String(take!(err)))
+    end
+
+    body_str = String(take!(out))
+
+    parsed = try
+        JSON3.read(body_str)
+    catch e
+        return (:error, nothing, "could not parse curl's response as JSON: $(e)")
+    end
+
+    return (:ok, parsed, nothing)
 end
 
+function get_computational_tasks_with_analytical_solutions(
+    query_api::String = query_api,
+    query::String = computational_tasks_with_analytical_solutions_query;
+    timeout_seconds::Real = 60
+)
+    url = query_api * "?query=" * HTTP.escapeuri(query) * "&format=json"
+
+    status, body, err = curl_get_json_hard_timeout(url, timeout_seconds)
+
+    if status == :timeout
+        @error string(
+            "SPARQL query to ", query_api, " timed out after ", timeout_seconds,
+            "s -- curl got no response in time."
+        )
+        return NamedTuple[]
+    elseif status == :error
+        @error "SPARQL query failed" reason = err
+        return NamedTuple[]
+    end
+
+    results  = get(body, :results, nothing)
+    bindings = results === nothing ? nothing : get(results, :bindings, nothing)
+    bindings === nothing && return NamedTuple[]
+
+    tasks = NamedTuple[]
+    seen  = Set{String}()
+
+    for binding in bindings
+        task = get(binding, :computational_task, nothing)
+        task === nothing && continue
+
+        uri = get(task, :value, nothing)
+        uri === nothing && continue
+
+        m = match(r"Q[0-9]+$", uri)
+        m === nothing && continue
+        qid = String(m.match)
+
+        qid in seen && continue
+        push!(seen, qid)
+
+        label_field = get(binding, :computational_taskLabel, nothing)
+        label = label_field === nothing ? qid : String(get(label_field, :value, qid))
+
+        push!(tasks, (qid = qid, label = label))
+    end
+
+    return tasks
+end
+```
+
+## Execute
+
+```{julia}
+# =======================================================
+# Extract input variables, output variables, 
+# parameters and formulas for analytical solutions
+# from a computational task available at the MaRDI portal
+# 
+# Examples
+# =====================================================================
+# include("../julia/Execute.jl") # read this file and define the functions
+# execute("Q6775627") # Kirsch plate-with-hole
+# execute("Q6830767") # rotating cylinders
+# execute("Q6821156") # determine frequency of a pendulum (small angle)
+# execute("Q6821442") # determine length of a pendulum (small angle)
+# execute("Q6821441") # determine period of a pendulum (small angle)
+# execute("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
+# execute("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
+# =====================================================================
+include("../julia/get_parameters.jl")
+include("../julia/get_constants.jl")
+include("../julia/get_inputs.jl")
+include("../julia/get_outputs.jl")
+include("../julia/get_constraints.jl")
+include("../julia/get_solutions.jl")
+include("../julia/latex_to_function.jl")
+include("../julia/evaluate_solution.jl")
+
+# ==========================
+# Using the API of MathModDB
+# ==========================
+const api = "https://portal.mardi4nfdi.de/w/api.php"
+
+# =============================================
+# Extract everything known about one of MaRDI's
+# computational task, identified by its QID
+# =============================================
 function _execute_impl(qid::String; interactive::Bool = true)
     println()
     println("API of MathModDB knowledge graph:")
@@ -229,6 +365,48 @@ function _execute_impl(qid::String; interactive::Bool = true)
     end
     println()
 
+    # ===========================================
+    # Get constraints (inequalities restricting
+    # the computational domain) and compile them
+    # into true/false functions. Having none is
+    # the default, so nothing is printed then.
+    # ===========================================
+    constraints = NamedTuple[]
+    constraint_list = get_constraints(api, qid)
+    if !isempty(constraint_list)
+        println("Constraints (Q6534262):")
+    end
+    for (i, con) in enumerate(constraint_list)
+        println("$i: ", con.label, " (", con.qid, ")")
+        if con.formula === nothing
+            println("  defining formula: <not found>")
+        else
+            println("  defining formula: ", con.formula)
+        end
+        if isempty(con.symbols)
+            println("  symbols: <none found>")
+        else
+            println("  symbols:")
+            for s in con.symbols
+                represents_str = s.represents_label === nothing ?
+                    "<not specified>" :
+                    string(s.represents_label, " (", s.represents_qid, ")")
+                println("    \\(", s.symbol, "\\)", " -> ", represents_str)
+            end
+        end
+
+        if con.formula === nothing || isempty(con.symbols)
+            println("  (skipping compilation: formula or symbols missing)")
+            continue
+        end
+
+        predicate = latex_to_predicate(con.formula, [s.symbol for s in con.symbols], con.label)
+        push!(constraints, merge(con, (compiled_function = predicate,)))
+    end
+    if !isempty(constraint_list)
+        println()
+    end
+
     # ====================================
     # Get analytical solutions and convert 
 	# them to (compilable) Julia functions
@@ -280,6 +458,7 @@ function _execute_impl(qid::String; interactive::Bool = true)
         constants,
         inputs,
         outputs,
+        constraints,
         solutions;
         interactive = interactive
     )
@@ -299,7 +478,7 @@ end
 
 ```{julia}
 gr()
-Plots.default(dpi = 150)
+Plots.default(dpi = 150)  # export PNGs at a much higher resolution
 
 
 
@@ -315,6 +494,7 @@ function evaluate_solution(
     constants::Vector{<:NamedTuple},
     inputs::Vector{<:NamedTuple},
     outputs::Vector{<:NamedTuple},
+    constraints::Vector{<:NamedTuple},
     solutions::Vector{<:NamedTuple};
     interactive::Bool = true
 )
@@ -441,6 +621,24 @@ function evaluate_solution(
     )
 
     # ------------------------------------------------------------
+    # Constraints (inequalities restricting the computational domain,
+    # e.g. x^2+y^2 > a^2 outside a hole): resolve each one's symbols
+    # to roles exactly like a solution's. Grid points where any
+    # constraint is violated are left out (set to NaN) below. Having no
+    # constraints is the default and needs no message; one that cannot
+    # be resolved does.
+    # ------------------------------------------------------------
+    resolved_constraints = Any[]
+    for con in constraints
+        con_roles, con_reason = resolve_roles(con, param_values, const_values, varying_input_qids, output_syms)
+        if con_roles === nothing
+            println("Warning: constraint ", con.label, " (", con.qid, ") ignored: ", con_reason)
+            continue
+        end
+        push!(resolved_constraints, (con.compiled_function, con_roles))
+    end
+
+    # ------------------------------------------------------------
     # Pre-pass: figure out which solution is the LAST one that will
     # actually produce a plot, so its prompt can say "finish"
     # instead of "continue".
@@ -527,11 +725,8 @@ function evaluate_solution(
 
         grid = Iterators.product(axis_ranges...)
 
-        # For now, for 2D cases: exclude the region x^2+y^2 <= 1 (e.g. the
-        # hole in the plate-with-a-hole task), treating the two grid axes
-        # as Cartesian x, y.
         values = map(grid) do coords
-            if length(coords) == 2 && coords[1]^2 + coords[2]^2 <= 1
+            if !constraints_hold(resolved_constraints, coords)
                 NaN
             else
                 args = [resolve_arg(role, coords) for role in roles]
@@ -599,6 +794,7 @@ function evaluate_solution(
                 )
 
                 plt = plot(
+                    xlims = extrema(axis_ranges[1]),
                     xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                     ylabel = axis_title(axis_label, output_symbol),
                     guidefontsize = 8,
@@ -613,22 +809,55 @@ function evaluate_solution(
                 )
 
                 sweep_curve_values = Vector{Vector{Float64}}()
+                curve_palette = Plots.palette(:default)
                 for v in sweep_values
                     these_roles = copy(roles)
                     these_roles[param_role_idx] = (:parameter, v)
                     these_values = map(grid) do coords
-                        args = [resolve_arg(role, coords) for role in these_roles]
-                        sol.compiled_function(args...)
+                        if !constraints_hold(resolved_constraints, coords; param_value = v)
+                            NaN
+                        else
+                            args = [resolve_arg(role, coords) for role in these_roles]
+                            sol.compiled_function(args...)
+                        end
                     end
                     push!(sweep_curve_values, these_values)
-                    plot!(plt, axis_ranges[1], these_values; label = string(param_symbol_text, "=", v), lw = 2)
+                    curve_color = curve_palette[mod1(length(sweep_curve_values), length(curve_palette))]
+                    for (k, (xs, ys)) in enumerate(finite_segments(collect(axis_ranges[1]), these_values))
+                        plot!(plt, xs, ys;
+                              label = k == 1 ? string(param_symbol_text, "=", v) : "",
+                              color = curve_color, lw = 2)
+                    end
                 end
 
                 x_min, x_max = extrema(axis_ranges[1])
-                y_min, y_max = extrema(vcat(sweep_curve_values...))
+                # finite values only: constraint-masked points are NaN
+                finite_all = filter(isfinite, vcat(sweep_curve_values...))
+                if isempty(finite_all)
+                    println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                            "(all points violate a constraint, or the formula is non-finite); plot skipped.")
+                    continue
+                end
+                y_min, y_max = extrema(finite_all)
+                ylo, yhi = padded_limits(y_min, y_max)
+                plot!(plt, ylims = (ylo, yhi))
             else
+                if isempty(finite_values)
+                    println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                            "(all points violate a constraint, or the formula is non-finite); plot skipped.")
+                    continue
+                end
+                # Plot only the finite points (constraint-masked points are
+                # dropped, not passed as NaN) with explicit axis limits, so
+                # Plots never has to autoscale around NaN.
+                # Contiguous finite runs are drawn as separate pieces, so
+                # a masked stretch shows up as a gap, not a bridging line.
+                segments = finite_segments(collect(axis_ranges[1]), values)
+                ylo, yhi = padded_limits(extrema(finite_values)...)
                 plt = plot(
-                    axis_ranges[1], values;
+                    segments[1][1], segments[1][2];
+                    xlims = extrema(axis_ranges[1]),
+                    ylims = (ylo, yhi),
                     xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                     ylabel = axis_title(axis_label, output_symbol),
                     guidefontsize = 8,
@@ -641,9 +870,13 @@ function evaluate_solution(
                     bottom_margin = 5Plots.mm,
                     top_margin = 8Plots.mm
                 )
+                for (xs, ys) in segments[2:end]
+                    plot!(plt, xs, ys; label = "", color = Plots.palette(:default)[1], lw = 2)
+                end
 
                 x_min, x_max = extrema(axis_ranges[1])
-                y_min, y_max = extrema(values)
+                # finite values only: constraint-masked points are NaN
+                y_min, y_max = extrema(finite_values)
             end
 
             # Constants as small annotations stacked in the lower right corner
@@ -676,8 +909,22 @@ function evaluate_solution(
             end
 
         elseif length(axis_ranges) == 2
+            # Square plotting area: aspect_ratio is (y-unit)/(x-unit) scale, so
+            # using the ratio of the two ranges makes the axes box square
+            # (identical to :equal when both ranges have the same length).
+            x_span = maximum(axis_ranges[1]) - minimum(axis_ranges[1])
+            y_span = maximum(axis_ranges[2]) - minimum(axis_ranges[2])
+            square_ratio = (x_span > 0 && y_span > 0) ? x_span / y_span : :equal
+
+            if isempty(finite_values)
+                println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                        "(all points violate a constraint, or the formula is non-finite); plot skipped.")
+                continue
+            end
+
             plt = heatmap(
                 axis_ranges[1], axis_ranges[2], values';
+                aspect_ratio = square_ratio,
                 xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                 ylabel = axis_title(varying_input_labels[2], get(input_symbols_by_axis, 2, "")),
                 colorbar_title = axis_title(axis_label, output_symbol),
@@ -702,7 +949,7 @@ function evaluate_solution(
                 )
             end
 
-            plt = with_title_rows(plt, sol.label, formula_text)
+            plt = with_title_rows(plt, sol.label, formula_text; figsize = (700, 780))
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
@@ -776,18 +1023,39 @@ function blank_text_row(text_str::String, fontsize::Int)
     )
 end
 
-function with_title_rows(plt, label_text::String, formula_text::String)
+function with_title_rows(plt, label_text::String, formula_text::String; figsize = nothing)
+    extra = figsize === nothing ? NamedTuple() : (size = figsize,)
+
     isempty(formula_text) && return plot(
-        blank_text_row(label_text, 9), plt,
-        layout = Plots.grid(2, 1, heights = [0.08, 0.92]),
-        size = (900, 650)
+        blank_text_row(label_text, 9), plt;
+        layout = Plots.grid(2, 1, heights = [0.08, 0.92]), extra...
     )
 
     return plot(
-        blank_text_row(label_text, 9), blank_text_row(formula_text, 6), plt,
-        layout = Plots.grid(3, 1, heights = [0.08, 0.06, 0.86]),
-        size = (900, 650)
+        blank_text_row(label_text, 9), blank_text_row(formula_text, 6), plt;
+        layout = Plots.grid(3, 1, heights = [0.08, 0.06, 0.86]), extra...
     )
+end
+
+
+# ======================================================================
+# True if the grid point `coords` satisfies every resolved constraint.
+# Each entry is (predicate, roles), roles as from resolve_roles. If
+# `param_value` is given it replaces the value of any :parameter role
+# (used when sweeping the parameter). Predicates are built with eval, so
+# they are called via invokelatest.
+# ======================================================================
+
+function constraints_hold(resolved_constraints, coords; param_value = nothing)
+    for (predicate, roles) in resolved_constraints
+        args = [
+            (param_value !== nothing && role[1] == :parameter) ?
+                param_value : resolve_arg(role, coords)
+            for role in roles
+        ]
+        Base.invokelatest(predicate, args...) === true || return false
+    end
+    return true
 end
 
 
@@ -796,6 +1064,30 @@ end
 # the right edge, y_base the bottom, dy the vertical spacing (all in data
 # coordinates). The first line ends up topmost.
 # ======================================================================
+
+# y-limits with 5 % padding; a flat curve gets +-1 so the range is never empty.
+# Split (x, y) into runs of consecutive finite y values: a vector of
+# (xs, ys) pairs. Plotting each run separately leaves a visible gap where
+# points were masked (by a constraint) or are non-finite, without ever
+# passing NaN to Plots.
+function finite_segments(x, y)
+    segments = Tuple{Vector{Float64},Vector{Float64}}[]
+    xs, ys = Float64[], Float64[]
+    for (xi, yi) in zip(x, y)
+        if isfinite(yi)
+            push!(xs, xi); push!(ys, yi)
+        elseif !isempty(xs)
+            push!(segments, (xs, ys)); xs, ys = Float64[], Float64[]
+        end
+    end
+    isempty(xs) || push!(segments, (xs, ys))
+    return segments
+end
+
+function padded_limits(lo, hi)
+    pad = hi > lo ? 0.05 * (hi - lo) : 1.0
+    return (lo - pad, hi + pad)
+end
 
 function annotate_parameters!(plt, lines, x_pos, y_base, dy)
     n = length(lines)
@@ -933,6 +1225,76 @@ function get_constants(
             qid = object_qid,
             values = get(values_by_qid, object_qid, Float64[])
         )
+        for object_qid in object_qids
+    ]
+end
+```
+
+## get_constraints
+
+```{julia}
+include("../julia/wikibase_helpers.jl")
+
+function get_constraints(
+    api::String,
+    qid::String;
+    lang::String = "en"
+)
+    entity = wb_get_entity_claims(api, qid)
+
+    result = statements_with_role(
+        api,
+        entity;
+        role_label = "constraint",
+        lang = lang
+    )
+
+    result === nothing && return NamedTuple[]
+
+    object_qids = String[]
+
+    for statement in result.statements
+        object_qid = statement_object_qid(statement)
+        object_qid === nothing && continue
+
+        push!(object_qids, object_qid)
+    end
+
+    object_qids = unique(object_qids)
+    isempty(object_qids) && return NamedTuple[]
+
+    labels = wb_get_labels(
+        api,
+        object_qids;
+        lang = lang
+    )
+
+    return [
+        begin
+            constraint_entity = wb_get_entity_claims(api, object_qid)
+
+            formula = get_string_claim(
+                api,
+                constraint_entity;
+                property_label = "defining formula",
+                lang = lang
+            )
+
+            symbols = get_string_claims_with_qualifier_entity(
+                api,
+                constraint_entity;
+                property_label = "in defining formula",
+                qualifier_label = "symbol represents",
+                lang = lang
+            )
+
+            (
+                label = get(labels, object_qid, object_qid),
+                qid = object_qid,
+                formula = formula,
+                symbols = symbols
+            )
+        end
         for object_qid in object_qids
     ]
 end
@@ -1242,123 +1604,6 @@ function get_solutions(
 end
 ```
 
-## get_computational_tasks
-
-```{julia}
-include("../julia/wikibase_helpers.jl")
-
-const query_api = "https://query.portal.mardi4nfdi.de/sparql"
-
-const computational_tasks_with_analytical_solutions_query = """
-SELECT DISTINCT ?computational_taskLabel ?computational_task ?analytical_solutionLabel ?analytical_solution
-WHERE {
-  ?computational_task wdt:P31 wd:Q6534247 ;
-        wdt:P1495 wd:Q6534265 .
-
-  ?computational_task p:P1560 ?stmt .
-  ?stmt ps:P1560 ?analytical_solution ;
-        ?qualProp wd:Q6775641 .
-
-  FILTER(REGEX(STR(?qualProp), "^https://portal\\\\.mardi4nfdi\\\\.de/prop/qualifier/P[0-9]+\$"))
-
-  OPTIONAL { ?computational_task rdfs:label ?computational_taskLabel . FILTER(LANG(?computational_taskLabel) = "en") }
-  OPTIONAL { ?analytical_solution rdfs:label ?analytical_solutionLabel . FILTER(LANG(?analytical_solutionLabel) = "en") }
-}
-ORDER BY ?computational_taskLabel
-"""
-
-function curl_get_json_hard_timeout(url::String, seconds::Real)
-    out = IOBuffer()
-    err = IOBuffer()
-    curl_seconds = max(1, Int(round(seconds)))
-
-    cmd = `curl -sS --connect-timeout $curl_seconds --max-time $curl_seconds $url`
-
-    proc = try
-        run(pipeline(cmd, stdout = out, stderr = err); wait = false)
-    catch e
-        return (:error, nothing, "could not start curl: $(e)")
-    end
-
-    deadline = time() + seconds + 5
-    while process_running(proc) && time() < deadline
-        sleep(0.25)
-    end
-
-    if process_running(proc)
-        try
-            kill(proc)
-        catch
-        end
-        return (:timeout, nothing, nothing)
-    end
-
-    if proc.exitcode != 0
-        return (:error, nothing, String(take!(err)))
-    end
-
-    body_str = String(take!(out))
-
-    parsed = try
-        JSON3.read(body_str)
-    catch e
-        return (:error, nothing, "could not parse curl's response as JSON: $(e)")
-    end
-
-    return (:ok, parsed, nothing)
-end
-
-function get_computational_tasks_with_analytical_solutions(
-    query_api::String = query_api,
-    query::String = computational_tasks_with_analytical_solutions_query;
-    timeout_seconds::Real = 60
-)
-    url = query_api * "?query=" * HTTP.escapeuri(query) * "&format=json"
-
-    status, body, err = curl_get_json_hard_timeout(url, timeout_seconds)
-
-    if status == :timeout
-        @error string(
-            "SPARQL query to ", query_api, " timed out after ", timeout_seconds,
-            "s -- curl got no response in time."
-        )
-        return NamedTuple[]
-    elseif status == :error
-        @error "SPARQL query failed" reason = err
-        return NamedTuple[]
-    end
-
-    results  = get(body, :results, nothing)
-    bindings = results === nothing ? nothing : get(results, :bindings, nothing)
-    bindings === nothing && return NamedTuple[]
-
-    tasks = NamedTuple[]
-    seen  = Set{String}()
-
-    for binding in bindings
-        task = get(binding, :computational_task, nothing)
-        task === nothing && continue
-
-        uri = get(task, :value, nothing)
-        uri === nothing && continue
-
-        m = match(r"Q[0-9]+$", uri)
-        m === nothing && continue
-        qid = String(m.match)
-
-        qid in seen && continue
-        push!(seen, qid)
-
-        label_field = get(binding, :computational_taskLabel, nothing)
-        label = label_field === nothing ? qid : String(get(label_field, :value, qid))
-
-        push!(tasks, (qid = qid, label = label))
-    end
-
-    return tasks
-end
-```
-
 ## latex_to_function
 
 ```{julia}
@@ -1468,9 +1713,16 @@ function free_identifiers!(acc::Set{Symbol}, ex)
     if ex isa Symbol
         push!(acc, ex)
     elseif ex isa Expr
-        first_arg = ex.head == :call ? 2 : 1
-        for a in ex.args[first_arg:end]
-            free_identifiers!(acc, a)
+        if ex.head == :comparison
+            # args alternate operand, operator, operand, ... -- skip the operators
+            for a in ex.args[1:2:end]
+                free_identifiers!(acc, a)
+            end
+        else
+            first_arg = ex.head == :call ? 2 : 1
+            for a in ex.args[first_arg:end]
+                free_identifiers!(acc, a)
+            end
         end
     end
     return acc
@@ -1547,6 +1799,46 @@ function latex_to_function(
     # println("Label of this equation: ", label, "\n")
 
     return (julia_function, label, julia_equation)
+end
+
+
+# ------------------------------------------------------------------
+# Convert a LaTeX inequality (e.g. a constraint such as
+# "x^2+y^2 > a^2"), together with the list of symbol names occurring
+# in it, into a plain Julia function returning true/false.
+#
+# As with latex_to_function, latex_symbols gives the argument order:
+# predicate(a1, a2, ...) matches latex_symbols[1], [2], ... The
+# function is built with ordinary arguments (no symbolic variables are
+# involved), so it must be called via Base.invokelatest.
+# ------------------------------------------------------------------
+function latex_to_predicate(
+    latex_inequality::String,
+    latex_symbols::Vector{String},
+    label::String
+)
+    converted_symbols = [latex_to_julia(name; verbose = false) for name in latex_symbols]
+
+    julia_str = latex_to_julia(latex_inequality; verbose = true)
+    julia_str = insert_implicit_multiplication(julia_str, converted_symbols)
+    expr = Meta.parse(julia_str)
+    println("  Constructed symbolic expression: ", expr)
+
+    known = Set(Symbol.(converted_symbols))
+    union!(known, Symbol.(collect(KNOWN_MATH_CONSTANTS)))
+    unknown = setdiff(free_identifiers!(Set{Symbol}(), expr), known)
+
+    if !isempty(unknown)
+        error(
+            "Constraint \"", label, "\": the inequality uses symbol(s) ",
+            join(sort(string.(collect(unknown))), ", "),
+            " that are not listed under \"in defining formula\".\n",
+            "Inequality (converted): ", julia_str
+        )
+    end
+
+    arg_syms = Symbol.(converted_symbols)
+    return eval(Expr(:->, Expr(:tuple, arg_syms...), Expr(:block, expr)))
 end
 ```
 
@@ -1659,6 +1951,33 @@ function convert_fractions(s::String)
     end
 end
 
+# Vertical bars -> abs(...). Directional forms (\left| ... \right|,
+# \lvert ... \rvert) are unambiguous and may be nested. Plain "|" bars
+# carry no direction, so they are paired in order of appearance (1st
+# opens, 2nd closes, ...), which handles |x| but not nested plain bars.
+function convert_abs_bars(s::String)
+    s = replace(s, r"\\left\s*\|" => "\u0001")
+    s = replace(s, r"\\right\s*\|" => "\u0002")
+    s = replace(s, r"\\lvert(?![A-Za-z])" => "\u0001")
+    s = replace(s, r"\\rvert(?![A-Za-z])" => "\u0002")
+
+    io = IOBuffer()
+    open_bar = false
+    for c in s
+        if c == '|'
+            print(io, open_bar ? ")" : "abs(")
+            open_bar = !open_bar
+        elseif c == '\u0001'
+            print(io, "abs(")
+        elseif c == '\u0002'
+            print(io, ")")
+        else
+            print(io, c)
+        end
+    end
+    return String(take!(io))
+end
+
 function latex_to_julia(tex::String; verbose::Bool=true)
     s = tex
 
@@ -1679,6 +1998,20 @@ function latex_to_julia(tex::String; verbose::Bool=true)
     # Left and right brackets
     s = replace(s, "\\left(" => "(")
     s = replace(s, "\\right)" => ")")
+
+    # Absolute value bars: |x|, \left| x \right|, \lvert x \rvert -> abs(x)
+    s = convert_abs_bars(s)
+
+    # Relational operators (for inequalities such as constraints).
+    # The lookahead keeps e.g. "\le" from matching inside "\left" or
+    # "\leftarrow", and "\geq" before "\ge" is not an issue since both
+    # map to ">=".
+    s = replace(s, r"\\(?:geq|ge)(?![A-Za-z])" => ">=")
+    s = replace(s, r"\\(?:leq|le)(?![A-Za-z])" => "<=")
+    s = replace(s, r"\\gt(?![A-Za-z])" => ">")
+    s = replace(s, r"\\lt(?![A-Za-z])" => "<")
+    s = replace(s, "\u2265" => ">=")   # ≥
+    s = replace(s, "\u2264" => "<=")   # ≤
 
     # Add a multiplication sign * between two parenthesized groups
     s = replace(s, r"\)\s*\(" => ")*(")
@@ -2333,12 +2666,9 @@ function get_string_claims_with_qualifier_entity(
 end
 ```
 
-
-## Run all computational tasks
+## run_all_tasks
 
 ```{julia}
-include("../julia/Execute.jl")
-
 function run_with_timeout(f, seconds::Real)
     ch = Channel{Tuple}(1)
     task = @async begin
@@ -2353,69 +2683,64 @@ function run_with_timeout(f, seconds::Real)
     return take!(ch)
 end
 
-const DISCOVERY_TIMEOUT_SECONDS = 60
-const TASK_TIMEOUT_SECONDS = 180
-
-disc_status, disc_tasks, disc_err, disc_bt = run_with_timeout(
-    () -> get_computational_tasks_with_analytical_solutions(),
-    DISCOVERY_TIMEOUT_SECONDS
+function run_all_computational_tasks(;
+    discovery_timeout_seconds::Real = 60,
+    task_timeout_seconds::Real = 180,
 )
-
-tasks = NamedTuple[]
-
-if disc_status == :timeout
-    msg = string(
-        "get_computational_tasks_with_analytical_solutions() timed out after ",
-        DISCOVERY_TIMEOUT_SECONDS, "s -- no tasks to run."
-    )
-    @error msg
-    display(RawHTML(
-        "<pre class=\"mathjax-process\" style=\"white-space: pre-wrap; font-family: inherit;\">" *
-        linkify_qids(msg) *
-        "</pre>"
-    ))
-elseif disc_status == :error
-    @error "get_computational_tasks_with_analytical_solutions() failed" exception = (disc_err, disc_bt)
-else
-    tasks = disc_tasks
-end
-
-println("Found ", length(tasks), " computational task(s) with an analytical solution:")
-for t in tasks
-    println("- ", t.label, " (", t.qid, ")")
-end
-println()
-
-for t in tasks
-    banner = string(
-        "=" ^ 70, "\n",
-        "Running execute(\"", t.qid, "\")  -- ", t.label, "\n",
-        "=" ^ 70,
-    )
-    display(RawHTML(
-        "<pre style=\"white-space: pre-wrap; font-family: inherit;\">" *
-        linkify_qids(banner) *
-        "</pre>"
-    ))
-
-    status, _, err, bt = run_with_timeout(
-        () -> (execute(t.qid; interactive = false); nothing),
-        TASK_TIMEOUT_SECONDS
+    disc_status, disc_tasks, disc_err, disc_bt = run_with_timeout(
+        () -> get_computational_tasks_with_analytical_solutions(),
+        discovery_timeout_seconds
     )
 
-    if status == :timeout
+    tasks = NamedTuple[]
+
+    if disc_status == :timeout
         msg = string(
-            "execute(\"", t.qid, "\") timed out after ", TASK_TIMEOUT_SECONDS,
-            "s -- skipping this task and moving on."
+            "get_computational_tasks_with_analytical_solutions() timed out after ",
+            discovery_timeout_seconds, "s -- no tasks to run."
         )
         @error msg
-        display(RawHTML(
-            "<pre class=\"mathjax-process\" style=\"white-space: pre-wrap; font-family: inherit;\">" *
-            linkify_qids(msg) *
-            "</pre>"
-        ))
-    elseif status == :error
-        @error "execute(\"$(t.qid)\") failed" exception = (err, bt)
+        display(html_pre(msg))
+    elseif disc_status == :error
+        @error "get_computational_tasks_with_analytical_solutions() failed" exception = (disc_err, disc_bt)
+    else
+        tasks = disc_tasks
     end
+
+    println("Found ", length(tasks), " computational task(s) with an analytical solution:")
+    for t in tasks
+        println("- ", t.label, " (", t.qid, ")")
+    end
+    println()
+
+    for t in tasks
+        banner = string(
+            "=" ^ 70, "\n",
+            "Running execute(\"", t.qid, "\")  -- ", t.label, "\n",
+            "=" ^ 70,
+        )
+        display(html_pre(banner))
+
+        status, _, err, bt = run_with_timeout(
+            () -> (execute(t.qid; interactive = false); nothing),
+            task_timeout_seconds
+        )
+
+        if status == :timeout
+            msg = string(
+                "execute(\"", t.qid, "\") timed out after ", task_timeout_seconds,
+                "s -- skipping this task and moving on."
+            )
+            @error msg
+            display(html_pre(msg))
+        elseif status == :error
+            @error "execute(\"$(t.qid)\") failed" exception = (err, bt)
+        end
+    end
+
+    return nothing
 end
+
+run_all_computational_tasks()
 ```
+
