@@ -13,3 +13,6 @@ renv/python/
 
 *.tex
 *.pdf
+
+# CondaPkg environment (machine-generated)
+.CondaPkg/
