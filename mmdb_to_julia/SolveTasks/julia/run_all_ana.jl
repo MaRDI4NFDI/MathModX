@@ -16,6 +16,8 @@ include("solve_ana.jl")
 const SPARQL_ENDPOINT = "http://query.portal.mardi4nfdi.de/sparql"
 
 const SPARQL_QUERY = """
+
+# Thanks to Aurela Shehu (WIAS)
 SELECT DISTINCT ?computational_taskLabel ?computational_task ?analytical_solutionLabel ?analytical_solution
 WHERE {
   ?computational_task wdt:P31 wd:Q6534247 ;
