@@ -1,9 +1,9 @@
 # =======================================================
 # Find every computational task in MathModDB that has an
-# analytical solution (via the MaRDI SPARQL query service),
-# then run execute(...) for each one in turn.
+# analytical (=exact) solution (via the MaRDI SPARQL query 
+# service), then run solve_exact(...) for each one in turn.
 #
-# Note: execute() itself pauses with "Press [ENTER] to
+# Note: solve_exact() itself pauses with "Press [ENTER] to
 # continue/finish" between plots, so running this still
 # requires pressing Enter through each task's plots in turn.
 # =======================================================
@@ -11,7 +11,7 @@
 using HTTP
 using JSON3
 
-include("Execute.jl")
+include("solve_exact.jl")
 
 const SPARQL_ENDPOINT = "http://query.portal.mardi4nfdi.de/sparql"
 
@@ -71,7 +71,7 @@ function find_tasks_with_analytical_solutions(; endpoint::String = SPARQL_ENDPOI
 end
 
 # ------------------------------------------------------------
-# Run execute(...) for every task found, continuing past
+# Run solve_exact(...) for every task found, continuing past
 # individual failures.
 # ------------------------------------------------------------
 function run_all_analytical_solutions()
@@ -93,7 +93,7 @@ function run_all_analytical_solutions()
         println("Task $i/", length(tasks), ": ", t.label, " (", t.qid, ")")
         println(repeat("=", 60))
         try
-            execute(t.qid)
+            solve_exact(t.qid)
         catch err
             println("ERROR while running ", t.qid, ": ", err)
         end

@@ -283,7 +283,7 @@ function evaluate_solution(
             )
             for par in parameters
         ]
-        # The model has at most one parameter (enforced in Execute.jl), so
+        # The model has at most one parameter (enforced in solve_exact.jl), so
         # this is either empty or a single "<name> : <symbol> = <value(s)>"
         # line. Used for the legend only in the single-value case -- see
         # the sweep handling in the 1D branch below for multiple values.

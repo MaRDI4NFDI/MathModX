@@ -1,18 +1,18 @@
 # =======================================================
-# Extract input variables, output variables, 
-# parameters and formulas for analytical solutions
+# Extract input variables, output variables, parameters,
+# constant and formulas for analytical (=exact) solutions
 # from a computational task available at the MaRDI portal
 # 
 # Examples
 # =====================================================================
-# include("Execute.jl") # read this file and define the functions
-# execute("Q6775627") # Kirsch plate-with-hole
-# execute("Q6830767") # rotating cylinders
-# execute("Q6821156") # determine frequency of a pendulum (small angle)
-# execute("Q6821442") # determine length of a pendulum (small angle)
-# execute("Q6821441") # determine period of a pendulum (small angle)
-# execute("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
-# execute("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
+# include("solve_exact.jl") # read this file and define the functions
+# solve_exact("Q6775627") # Kirsch plate-with-hole
+# solve_exact("Q6830767") # rotating cylinders
+# solve_exact("Q6821156") # determine frequency of a pendulum (small angle)
+# solve_exact("Q6821442") # determine length of a pendulum (small angle)
+# solve_exact("Q6821441") # determine period of a pendulum (small angle)
+# solve_exact("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
+# solve_exact("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
 # =====================================================================
 include("get_parameters.jl")
 include("get_constants.jl")
@@ -21,18 +21,14 @@ include("get_outputs.jl")
 include("get_constraints.jl")
 include("get_solutions.jl")
 include("latex_to_function.jl")
-include("evaluate_solution.jl")
+include("eval_exact.jl")
 
 # ==========================
 # Using the API of MathModDB
 # ==========================
 const api = "https://portal.mardi4nfdi.de/w/api.php"
 
-# =============================================
-# Extract everything known about one of MaRDI's
-# computational task, identified by its QID
-# =============================================
-function execute(qid::String)
+function solve_exact(qid::String)
     println()
     println("API of MathModDB knowledge graph:")
     println("-> ", api)
