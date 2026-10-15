@@ -1,0 +1,2557 @@
+---
+title: "Making MathModDB Executable"
+subtitle: "Analytical solutions from the MaRDI knowledge graph, in Julia/ModelingToolkit"
+format:
+  html:
+    embed-resources: true
+    page-layout: full
+    include-in-header:
+      text: |
+        <style>
+          .cell-output, .cell-output-display, .output_area, .jp-OutputArea-output {
+            max-height: none !important;
+            overflow: visible !important;
+          }
+        </style>
+engine: julia
+---
+
+## Setup
+
+```{julia}
+using HTTP
+using JSON3
+using Symbolics
+using ModelingToolkit
+using Plots
+```
+
+## Execute
+
+```{julia}
+# =======================================================
+# Extract input variables, output variables, 
+# parameters and formulas for analytical solutions
+# from a computational task available at the MaRDI portal
+# 
+# Examples
+# =====================================================================
+# include("../julia/Execute.jl") # read this file and define the functions
+# execute("Q6775627") # Kirsch plate-with-hole
+# execute("Q6830767") # rotating cylinders
+# execute("Q6821156") # determine frequency of a pendulum (small angle)
+# execute("Q6821442") # determine length of a pendulum (small angle)
+# execute("Q6821441") # determine period of a pendulum (small angle)
+# execute("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
+# execute("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
+# =====================================================================
+include("../julia/get_parameters.jl")
+include("../julia/get_constants.jl")
+include("../julia/get_inputs.jl")
+include("../julia/get_outputs.jl")
+include("../julia/get_constraints.jl")
+include("../julia/get_solutions.jl")
+include("../julia/latex_to_function.jl")
+include("../julia/evaluate_solution.jl")
+
+# ==========================
+# Using the API of MathModDB
+# ==========================
+const api = "https://portal.mardi4nfdi.de/w/api.php"
+
+# =============================================
+# Extract everything known about one of MaRDI's
+# computational task, identified by its QID
+# =============================================
+function execute(qid::String)
+    println()
+    println("API of MathModDB knowledge graph:")
+    println("-> ", api)
+    println()
+
+    # ===============================
+    # Identify the computational task
+    # ===============================
+    label = get(wb_get_labels(api, [qid]), qid, qid)
+    println("Computational task (Q6534247): ")
+    println("-> ", label, " (", qid, ")")
+    println()
+
+    # ====================
+    # Get model parameters
+    # ====================
+    println("Model parameters (Q6480341):")
+    parameters = get_parameters(api, qid)
+    if isempty(parameters)
+        println("-> none found")
+    end
+    for (i,par) in enumerate(parameters)
+        println("$i: ", par.label, " (", par.qid, "): ",
+                isempty(par.values) ? "<no value>" : join(par.values, ", "))
+    end
+    println()
+
+    if length(parameters) > 1
+        error(
+            "Model has ", length(parameters), " parameters (",
+            join([p.label for p in parameters], ", "),
+            "); at most one parameter is allowed per model. ",
+            "Additional parameters should be converted to constants on the portal."
+        )
+    end
+
+    # =================
+    # Get constants
+    # =================
+    println("Constants (Q6480317):")
+    constants = get_constants(api, qid)
+    if isempty(constants)
+        println("-> none found")
+    end
+    for (i,con) in enumerate(constants)
+        println("$i: ", con.label, " (", con.qid, "): ",
+                isempty(con.values) ? "<no value>" : join(con.values, ", "))
+    end
+    println()
+
+    for con in constants
+        if length(con.values) > 1
+            error(
+                "Constant \"", con.label, "\" (", con.qid, ") has ", length(con.values),
+                " numeric values (", join(con.values, ", "), "); constants must have exactly one value. ",
+                "Multiple values are only supported for the model's (single) parameter."
+            )
+        end
+    end
+
+    # ===================
+    # Get input variables
+    # ===================
+    println("Input variables (Q6480299):")
+    inputs = get_inputs(api, qid)
+    if isempty(inputs)
+        println("-> none found")
+    end
+    for (i,inp) in enumerate(inputs)
+        println("$i: ", inp.label, " (", inp.qid, "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
+    end
+    println()
+
+    # ====================
+    # Get output variables
+    # ====================
+    println("Output variables (Q6480295):")
+    outputs = get_outputs(api, qid)
+    if isempty(outputs)
+        println("-> none found")
+    end
+    for (i,out) in enumerate(outputs)
+        println("$i: ", out.label, " (", out.qid, ")" )
+    end
+    println()
+
+    # ===========================================
+    # Get constraints (inequalities restricting
+    # the computational domain) and compile them
+    # into true/false functions. Having none is
+    # the default, so nothing is printed then.
+    # ===========================================
+    constraints = NamedTuple[]
+    constraint_list = get_constraints(api, qid)
+    if !isempty(constraint_list)
+        println("Constraints (Q6534262):")
+    end
+    for (i, con) in enumerate(constraint_list)
+        println("$i: ", con.label, " (", con.qid, ")")
+        if con.formula === nothing
+            println("  defining formula: <not found>")
+        else
+            println("  defining formula: ", con.formula)
+        end
+        if isempty(con.symbols)
+            println("  symbols: <none found>")
+        else
+            println("  symbols:")
+            for s in con.symbols
+                represents_str = s.represents_label === nothing ?
+                    "<not specified>" :
+                    string(s.represents_label, " (", s.represents_qid, ")")
+                println("    ", s.symbol, " -> ", represents_str)
+            end
+        end
+
+        if con.formula === nothing || isempty(con.symbols)
+            println("  (skipping compilation: formula or symbols missing)")
+            continue
+        end
+
+        predicate = latex_to_predicate(con.formula, [s.symbol for s in con.symbols], con.label)
+        push!(constraints, merge(con, (compiled_function = predicate,)))
+    end
+    if !isempty(constraint_list)
+        println()
+    end
+
+    # ====================================
+    # Get analytical solutions and convert 
+	# them to (compilable) Julia functions
+    # =====================================
+    println("Analytical solutions (Q6775641):")
+    solutions = get_solutions(api, qid)
+    compiled_solutions = NamedTuple[]
+    for (i,sol) in enumerate(solutions)
+        println("$i: ", sol.label, " (", sol.qid, ")")
+        if sol.formula === nothing
+            println("  defining formula: <not found>")
+        else
+            println("  defining formula: ", sol.formula)
+        end
+        if isempty(sol.symbols)
+            println("  symbols: <none found>")
+        else
+            println("  symbols:")
+            for s in sol.symbols
+                represents_str = s.represents_label === nothing ?
+                    "<not specified>" :
+                    string(s.represents_label, " (", s.represents_qid, ")")
+                println("    ", s.symbol, " -> ", represents_str)
+            end
+        end
+
+        if sol.formula === nothing || isempty(sol.symbols)
+            println("  (skipping compilation: formula or symbols missing)")
+            push!(compiled_solutions, sol)
+            continue
+        end
+
+        symbol_names = [s.symbol for s in sol.symbols]
+        compiled_function, _, converted_formula = latex_to_function(sol.formula, symbol_names, sol.label)
+        push!(compiled_solutions, merge(sol, (compiled_function = compiled_function, converted_formula = converted_formula)))
+    end
+    solutions = compiled_solutions
+    println()
+
+    # ==========================================
+    # Build the @parameters/@variables-tagged
+    # system and evaluate each compiled solution
+    # over the input grid
+    # ==========================================
+    evaluate_solution(
+        label,
+        qid,
+        parameters,
+        constants,
+        inputs,
+        outputs,
+        constraints,
+        solutions
+    )
+
+#    return (
+#        label = label,
+#        qid = qid,
+#        parameters = parameters,
+#        inputs = inputs,
+#        outputs = outputs,
+#        solutions = solutions
+#    );
+end
+```
+
+## Run_All
+
+```{julia}
+# =======================================================
+# Find every computational task in MathModDB that has an
+# analytical solution (via the MaRDI SPARQL query service),
+# then run execute(...) for each one in turn.
+#
+# Note: execute() itself pauses with "Press [ENTER] to
+# continue/finish" between plots, so running this still
+# requires pressing Enter through each task's plots in turn.
+# =======================================================
+
+
+include("../julia/Execute.jl")
+
+const SPARQL_ENDPOINT = "http://query.portal.mardi4nfdi.de/sparql"
+
+const SPARQL_QUERY = """
+SELECT DISTINCT ?computational_taskLabel ?computational_task ?analytical_solutionLabel ?analytical_solution
+WHERE {
+  ?computational_task wdt:P31 wd:Q6534247 ;
+        wdt:P1495 wd:Q6534265 .
+
+  ?computational_task p:P1560 ?stmt .
+  ?stmt ps:P1560 ?analytical_solution ;
+        ?qualProp wd:Q6775641 .
+
+  FILTER(REGEX(STR(?qualProp), "^https://portal\\\\.mardi4nfdi\\\\.de/prop/qualifier/P[0-9]+\$"))
+
+  OPTIONAL { ?computational_task rdfs:label ?computational_taskLabel . FILTER(LANG(?computational_taskLabel) = "en") }
+  OPTIONAL { ?analytical_solution rdfs:label ?analytical_solutionLabel . FILTER(LANG(?analytical_solutionLabel) = "en") }
+}
+ORDER BY ?computational_taskLabel
+"""
+
+# ------------------------------------------------------------
+# Run the SPARQL query and return a Vector of
+# (qid, label) for every distinct computational task found,
+# in the order they first appear.
+# ------------------------------------------------------------
+function find_tasks_with_analytical_solutions(; endpoint::String = SPARQL_ENDPOINT)
+    url = endpoint * "?query=" * HTTP.escapeuri(SPARQL_QUERY)
+
+    response = HTTP.get(
+        url;
+        headers = ["Accept" => "application/sparql-results+json"]
+    )
+    body = JSON3.read(String(response.body))
+
+    bindings = body[:results][:bindings]
+
+    tasks = NamedTuple{(:qid, :label),Tuple{String,String}}[]
+    seen = Set{String}()
+
+    for b in bindings
+        uri = String(b[:computational_task][:value])
+        m = match(r"Q[0-9]+$", uri)
+        m === nothing && continue
+        qid = m.match
+
+        qid in seen && continue
+        push!(seen, qid)
+
+        label = haskey(b, :computational_taskLabel) ?
+            String(b[:computational_taskLabel][:value]) : qid
+
+        push!(tasks, (qid = qid, label = label))
+    end
+
+    return tasks
+end
+
+# ------------------------------------------------------------
+# Run execute(...) for every task found, continuing past
+# individual failures.
+# ------------------------------------------------------------
+function run_all_analytical_solutions()
+    tasks = find_tasks_with_analytical_solutions()
+
+    if isempty(tasks)
+        println("No computational tasks with an analytical solution were found.")
+        return
+    end
+
+    println("Found ", length(tasks), " computational task(s) with an analytical solution:")
+    for t in tasks
+        println("  ", t.qid, ": ", t.label)
+    end
+    println()
+
+    for (i, t) in enumerate(tasks)
+        println(repeat("=", 60))
+        println("Task $i/", length(tasks), ": ", t.label, " (", t.qid, ")")
+        println(repeat("=", 60))
+        try
+            execute(t.qid)
+        catch err
+            println("ERROR while running ", t.qid, ": ", err)
+        end
+        println()
+    end
+end
+
+run_all_analytical_solutions()
+nothing
+```
+
+## evaluate_solution
+
+```{julia}
+gr()
+Plots.default(dpi = 300)  # export PNGs at a much higher resolution
+
+
+
+# ===============================
+# Evaluate an analytical solution
+# in ONE or in TWO dimensions
+# ===============================
+
+function evaluate_solution(
+    task_label::String,
+    task_qid::String,
+    parameters::Vector{<:NamedTuple},
+    constants::Vector{<:NamedTuple},
+    inputs::Vector{<:NamedTuple},
+    outputs::Vector{<:NamedTuple},
+    constraints::Vector{<:NamedTuple},
+    solutions::Vector{<:NamedTuple}
+)
+
+    if length(inputs) > 2
+        println("Evaluation only possible for functions in 1d or in 2d")
+        return
+    end
+
+    # ------------------------------------------------------------
+    # Build the MTK-tagged symbolic system: parameters get
+    # @parameters (carrying their numeric value), inputs and
+    # outputs get @variables (inputs also carry their [min,max]
+    # range and point count). Everything is indexed by QID so it
+    # can be matched against each solution's "symbol represents"
+    # metadata below.
+    # ------------------------------------------------------------
+
+	# Parameters. Each parameter can now carry more than one numeric
+	# value (param_value_lists), e.g. to sweep it across several values
+	# for comparison curves. param_values keeps the FIRST value as a
+	# plain scalar, used everywhere below exactly as before (role
+	# resolution, symbolic printing, the default/single-curve case);
+	# the multi-value sweep is handled separately, only in the 1D
+	# curve-plotting branch further down.
+    param_syms        = Dict{String,Num}()
+    param_value_lists = Dict{String,Vector{Float64}}()
+    param_values      = Dict{String,Union{Float64,Nothing}}()
+
+    for par in parameters
+        sym_name = safe_symbol(par.label)
+        sym = only(@parameters $sym_name)
+        param_syms[par.qid]        = sym
+        param_value_lists[par.qid] = par.values
+        param_values[par.qid]      = isempty(par.values) ? nothing : first(par.values)
+    end
+
+	# Constants (distinct from parameters: tagged @constants, not
+	# @parameters). @constants requires an assigned value at creation
+	# time, so a missing value gets a 0.0 placeholder symbolically --
+	# the real "no value" state is tracked separately in const_values,
+	# exactly like param_values does for parameters.
+    const_syms   = Dict{String,Num}()
+    const_values = Dict{String,Union{Float64,Nothing}}()
+
+    for con in constants
+        con_value = isempty(con.values) ? nothing : first(con.values)
+        sym_name = safe_symbol(con.label)
+        sym = only(@constants $sym_name = (con_value === nothing ? 0.0 : con_value))
+        const_syms[con.qid]   = sym
+        const_values[con.qid] = con_value
+    end
+
+	# Input variables
+    input_syms   = Dict{String,Num}()
+    input_ranges = Dict{String,Union{Tuple{Float64,Float64,Int},Nothing}}()
+
+    for inp in inputs
+        sym_name = safe_symbol(inp.label)
+        sym = only(@variables $sym_name)
+        input_syms[inp.qid] = sym
+        input_ranges[inp.qid] = inp.min === nothing ?
+            nothing : (inp.min, inp.max, inp.n_values)
+    end
+
+	# Output variables
+    output_syms = Dict{String,Num}()
+
+    for out in outputs
+        sym_name = safe_symbol(out.label)
+        sym = only(@variables $sym_name)
+        output_syms[out.qid] = sym
+    end
+
+	# Print everything to the console (informational -- commented out)
+    # println()
+    # println("=== Symbolic system ===")
+    # println("Parameters (@parameters):")
+    # for par in parameters
+    #     vals = param_value_lists[par.qid]
+    #     println(
+    #         "  ", param_syms[par.qid], " = ", isempty(vals) ? "<no value>" : join(vals, ", "),
+    #         "  (", par.label, ", ", par.qid, ")"
+    #     )
+    # end
+    # println("Constants (@constants):")
+    # for con in constants
+    #     val = const_values[con.qid]
+    #     println(
+    #         "  ", const_syms[con.qid], " = ", val === nothing ? "<no value>" : val,
+    #         "  (", con.label, ", ", con.qid, ")"
+    #     )
+    # end
+    # println("Input variables (@variables):")
+    # for inp in inputs
+    #     range = input_ranges[inp.qid]
+    #     range_str = range === nothing ?
+    #         "<no range>" : string("[", range[1], ", ", range[2], "], n=", range[3])
+    #     println("  ", input_syms[inp.qid], " in ", range_str, "  (", inp.label, ", ", inp.qid, ")")
+    # end
+    # println("Output variables (@variables):")
+    # for out in outputs
+    #     println("  ", output_syms[out.qid], "  (", out.label, ", ", out.qid, ")")
+    # end
+    # println()
+
+    # ------------------------------------------------------------
+    # Which inputs actually have a range to build a grid over, in
+    # a fixed order (this order defines "axis 1", "axis 2", ...).
+    # ------------------------------------------------------------
+    varying_inputs = [inp for inp in inputs if input_ranges[inp.qid] !== nothing]
+    varying_input_qids   = [inp.qid   for inp in varying_inputs]
+    varying_input_labels = [inp.label for inp in varying_inputs]
+
+    output_labels = Dict(out.qid => out.label for out in outputs)
+
+    if length(varying_input_qids) != length(inputs)
+        println("Warning: some input variables have no specified range -- cannot build a grid for them.")
+    end
+
+    axis_ranges = Tuple(
+        range(input_ranges[qid][1], input_ranges[qid][2], input_ranges[qid][3])
+        for qid in varying_input_qids
+    )
+
+    # ------------------------------------------------------------
+    # Constraints (inequalities restricting the computational domain,
+    # e.g. x^2+y^2 > a^2 outside a hole): resolve each one's symbols
+    # to roles exactly like a solution's. Grid points where any
+    # constraint is violated are left out (set to NaN) below. Having no
+    # constraints is the default and needs no message; one that cannot
+    # be resolved does.
+    # ------------------------------------------------------------
+    resolved_constraints = Any[]
+    for con in constraints
+        con_roles, con_reason = resolve_roles(con, param_values, const_values, varying_input_qids, output_syms)
+        if con_roles === nothing
+            println("Warning: constraint ", con.label, " (", con.qid, ") ignored: ", con_reason)
+            continue
+        end
+        push!(resolved_constraints, (con.compiled_function, con_roles))
+    end
+
+    # ------------------------------------------------------------
+    # Pre-pass: figure out which solution is the LAST one that will
+    # actually produce a plot, so its prompt can say "finish"
+    # instead of "continue".
+    # ------------------------------------------------------------
+    plottable = [
+        resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)[1] !== nothing
+        for sol in solutions
+    ]
+    last_plot_index = findlast(plottable)
+
+    # ------------------------------------------------------------
+    # Symbol used for each parameter (by QID), gathered from all
+    # solutions' symbol lists, so plot annotations can show e.g.
+    # "gravitational_acceleration : g = 9.81". Symbols go through
+    # latex_to_julia so e.g. "\ell" becomes "ℓ" (GR's text renderer
+    # chokes on a literal backslash).
+    # ------------------------------------------------------------
+    param_symbol_by_qid = Dict{String,String}()
+    const_symbol_by_qid = Dict{String,String}()
+    for s in solutions, symbol_info in s.symbols
+        qid = symbol_info.represents_qid
+        if qid !== nothing && haskey(param_values, qid) && !haskey(param_symbol_by_qid, qid)
+            param_symbol_by_qid[qid] = latex_to_julia(symbol_info.symbol; verbose = false)
+        elseif qid !== nothing && haskey(const_values, qid) && !haskey(const_symbol_by_qid, qid)
+            const_symbol_by_qid[qid] = latex_to_julia(symbol_info.symbol; verbose = false)
+        end
+    end
+
+    # ------------------------------------------------------------
+    # For each solution with a compiled function, resolve every one
+    # of its symbols to a role (parameter value, input axis, or
+    # unused output placeholder) using the "symbol represents" QID
+    # gathered by get_solutions.jl, evaluate the compiled function
+    # over the full input grid, and plot the result:
+    #   1D (one varying input)  -> curve plot
+    #   2D (two varying inputs) -> heat map
+    # ------------------------------------------------------------
+    results = NamedTuple[]
+
+    graphics_dir = joinpath("graphics", string(safe_symbol(task_label), "_", task_qid))
+    mkpath(graphics_dir)
+
+    for (i, sol) in enumerate(solutions)
+        # println("Evaluating: ", sol.label, " (", sol.qid, ")")  # informational
+
+        roles, reason = resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)
+
+        if roles === nothing
+            println("  Skipping: ", reason)
+            continue
+        end
+
+        prompt = i == last_plot_index ? "Press [ENTER] to finish" : "Press [ENTER] to continue"
+
+        output_role_idx = findfirst(r -> r[1] == :output, roles)
+        if output_role_idx === nothing
+            out_qid, out_label = nothing, nothing
+            println("  Computes output: <could not determine>")
+        else
+            out_qid = sol.symbols[output_role_idx].represents_qid
+            out_label = get(output_labels, out_qid, out_qid)
+            # println("  Computes output: ", out_label, " (", out_qid, ")")  # informational
+        end
+
+        axis_label = out_label === nothing ? sol.label : out_label
+        filename_qid = out_qid === nothing ? sol.qid : out_qid
+
+        # Which LaTeX symbol (in THIS solution's formula) plays each role,
+        # so axis labels can show "<label> : <symbol>". Symbols are run
+        # through latex_to_julia (same as when the compiled function's
+        # variables were created) so e.g. "\ell" becomes "ℓ" -- GR's text
+        # renderer chokes on a literal backslash otherwise.
+        output_symbol = output_role_idx === nothing ?
+            "" : latex_to_julia(sol.symbols[output_role_idx].symbol; verbose = false)
+
+        input_symbols_by_axis = Dict{Int,String}()
+        for (idx, r) in enumerate(roles)
+            if r[1] == :input
+                input_symbols_by_axis[r[2]] = latex_to_julia(sol.symbols[idx].symbol; verbose = false)
+            end
+        end
+
+        axis_title(text, sym) = isempty(sym) ? text : string(text, " : ", sym)
+
+        grid = Iterators.product(axis_ranges...)
+
+        values = map(grid) do coords
+            if !constraints_hold(resolved_constraints, coords)
+                NaN
+            else
+                args = [resolve_arg(role, coords) for role in roles]
+                sol.compiled_function(args...)
+            end
+        end
+
+        finite_values = filter(isfinite, values)
+        n_nonfinite = length(values) - length(finite_values)
+
+        if isempty(finite_values)
+            println("  Evaluated on a grid of size ", size(values), "; all values are non-finite (NaN/Inf)")
+        else
+            # println("  Evaluated on a grid of size ", size(values),
+            #         "; value range [", minimum(finite_values), ", ", maximum(finite_values), "]",
+            #         n_nonfinite > 0 ? string(" (", n_nonfinite, " non-finite point(s) excluded, e.g. formula singularities)") : "")  # informational
+        end
+
+        # --------------------------------------------------------
+        # Plot: curve for 1D, heat map for 2D
+        # --------------------------------------------------------
+        plot_filename = nothing
+
+        # All parameters of the task (not just the ones this particular
+        # solution's formula happens to use), as "<name> : <symbol> = <value>"
+        # lines for small corner annotations in both plot types.
+        param_lines = [
+            string(
+                axis_title(string(param_syms[par.qid]), get(param_symbol_by_qid, par.qid, "")),
+                " = ", isempty(par.values) ? "<no value>" : join(par.values, ", ")
+            )
+            for par in parameters
+        ]
+        # The model has at most one parameter (enforced in Execute.jl), so
+        # this is either empty or a single "<name> : <symbol> = <value(s)>"
+        # line. Used for the legend only in the single-value case -- see
+        # the sweep handling in the 1D branch below for multiple values.
+        parameter_legend = isempty(param_lines) ? "" : first(param_lines)
+
+        const_lines = [
+            string(
+                axis_title(string(const_syms[con.qid]), get(const_symbol_by_qid, con.qid, "")),
+                " = ", const_values[con.qid] === nothing ? "<no value>" : const_values[con.qid]
+            )
+            for con in constants
+        ]
+        param_lines = vcat(param_lines, const_lines)
+
+        formula_text = haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
+            sol.converted_formula : ""
+
+        if length(axis_ranges) == 1
+            # If this solution's formula actually uses the (only) parameter,
+            # and that parameter has more than one value, plot one curve per
+            # value instead of a single curve -- each a different color
+            # (Plots' default palette cycling), labeled with its value.
+            param_role_idx = isempty(parameters) ? nothing : findfirst(r -> r[1] == :parameter, roles)
+            sweep_values = param_role_idx === nothing ?
+                Float64[] : get(param_value_lists, parameters[1].qid, Float64[])
+
+            if length(sweep_values) > 1
+                param_symbol_text = get(
+                    param_symbol_by_qid, parameters[1].qid,
+                    string(param_syms[parameters[1].qid])
+                )
+
+                plt = plot(
+                    xlims = extrema(axis_ranges[1]),
+                    xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
+                    ylabel = axis_title(axis_label, output_symbol),
+                    guidefontsize = 8,
+                    legend = :topright,
+                    legendfontsize = 6,
+                    legend_title = parameters[1].label,
+                    legendtitlefontsize = 6,
+                    framestyle = :box,
+                    left_margin = 10Plots.mm,
+                    bottom_margin = 5Plots.mm,
+                    top_margin = 8Plots.mm
+                )
+
+                sweep_curve_values = Vector{Vector{Float64}}()
+                curve_palette = Plots.palette(:default)
+                for v in sweep_values
+                    these_roles = copy(roles)
+                    these_roles[param_role_idx] = (:parameter, v)
+                    these_values = map(grid) do coords
+                        if !constraints_hold(resolved_constraints, coords; param_value = v)
+                            NaN
+                        else
+                            args = [resolve_arg(role, coords) for role in these_roles]
+                            sol.compiled_function(args...)
+                        end
+                    end
+                    push!(sweep_curve_values, these_values)
+                    curve_color = curve_palette[mod1(length(sweep_curve_values), length(curve_palette))]
+                    for (k, (xs, ys)) in enumerate(finite_segments(collect(axis_ranges[1]), these_values))
+                        plot!(plt, xs, ys;
+                              label = k == 1 ? string(param_symbol_text, "=", v) : "",
+                              color = curve_color, lw = 2)
+                    end
+                end
+
+                x_min, x_max = extrema(axis_ranges[1])
+                # finite values only: constraint-masked points are NaN
+                finite_all = filter(isfinite, vcat(sweep_curve_values...))
+                if isempty(finite_all)
+                    println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                            "(all points violate a constraint, or the formula is non-finite); plot skipped.")
+                    continue
+                end
+                y_min, y_max = extrema(finite_all)
+                ylo, yhi = padded_limits(y_min, y_max)
+                plot!(plt, ylims = (ylo, yhi))
+            else
+                if isempty(finite_values)
+                    println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                            "(all points violate a constraint, or the formula is non-finite); plot skipped.")
+                    continue
+                end
+                # Plot only the finite points (constraint-masked points are
+                # dropped, not passed as NaN) with explicit axis limits, so
+                # Plots never has to autoscale around NaN.
+                # Contiguous finite runs are drawn as separate pieces, so
+                # a masked stretch shows up as a gap, not a bridging line.
+                segments = finite_segments(collect(axis_ranges[1]), values)
+                ylo, yhi = padded_limits(extrema(finite_values)...)
+                plt = plot(
+                    segments[1][1], segments[1][2];
+                    xlims = extrema(axis_ranges[1]),
+                    ylims = (ylo, yhi),
+                    xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
+                    ylabel = axis_title(axis_label, output_symbol),
+                    guidefontsize = 8,
+                    label = parameter_legend,
+                    legend = isempty(parameter_legend) ? false : :topright,
+                    legendfontsize = 6,
+                    framestyle = :box,
+                    lw = 2,
+                    left_margin = 10Plots.mm,
+                    bottom_margin = 5Plots.mm,
+                    top_margin = 8Plots.mm
+                )
+                for (xs, ys) in segments[2:end]
+                    plot!(plt, xs, ys; label = "", color = Plots.palette(:default)[1], lw = 2)
+                end
+
+                x_min, x_max = extrema(axis_ranges[1])
+                # finite values only: constraint-masked points are NaN
+                y_min, y_max = extrema(finite_values)
+            end
+
+            # Constants as small annotations stacked in the lower right corner
+            # (the parameter, if any, is already in the legend above -- either
+            # as parameter_legend or as the per-curve sweep labels).
+            if !isempty(const_lines)
+                annotate_parameters!(
+                    plt, const_lines,
+                    x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
+                )
+            end
+
+            plt = with_title_rows(plt, sol.label, formula_text)
+
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
+            savefig(plt, plot_filename)
+            # println("  Saved curve plot to: ", plot_filename)  # informational
+
+            # flush this solution's printed text before its
+            # figure is displayed, so the two stay together and in order.
+            try
+                flush_captured_output()
+            catch
+            end
+
+            display(plt)
+            gui()
+            println(prompt)
+            readline()
+
+        elseif length(axis_ranges) == 2
+            # Square plotting area: aspect_ratio is (y-unit)/(x-unit) scale, so
+            # using the ratio of the two ranges makes the axes box square
+            # (identical to :equal when both ranges have the same length).
+            x_span = maximum(axis_ranges[1]) - minimum(axis_ranges[1])
+            y_span = maximum(axis_ranges[2]) - minimum(axis_ranges[2])
+            square_ratio = (x_span > 0 && y_span > 0) ? x_span / y_span : :equal
+
+            if isempty(finite_values)
+                println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                        "(all points violate a constraint, or the formula is non-finite); plot skipped.")
+                continue
+            end
+
+            plt = heatmap(
+                axis_ranges[1], axis_ranges[2], values';
+                aspect_ratio = square_ratio,
+                xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
+                ylabel = axis_title(varying_input_labels[2], get(input_symbols_by_axis, 2, "")),
+                colorbar_title = axis_title(axis_label, output_symbol),
+                guidefontsize = 8,
+                colorbar_titlefontsize = 8,
+                color = :jet,
+                framestyle = :box,
+                right_margin = 12Plots.mm,
+                left_margin = 5Plots.mm,
+                top_margin = 8Plots.mm
+            )
+
+            x_min, x_max = extrema(axis_ranges[1])
+            y_min, y_max = extrema(axis_ranges[2])
+
+            # Parameters as small annotations stacked in the lower right
+            # corner of the map, in data coordinates of the two axes.
+            if !isempty(param_lines)
+                annotate_parameters!(
+                    plt, param_lines,
+                    x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
+                )
+            end
+
+            plt = with_title_rows(plt, sol.label, formula_text; figsize = (700, 780))
+
+            plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
+            savefig(plt, plot_filename)
+            # println("  Saved heat map to: ", plot_filename)  # informational
+
+            # flush this solution's printed text before its
+            # figure is displayed, so the two stay together and in order.
+            try
+                flush_captured_output()
+            catch
+            end
+
+            display(plt)
+            gui()
+            println(prompt)
+            readline()
+        end
+
+        push!(results, (
+            label       = sol.label,
+            qid         = sol.qid,
+            output_qid  = out_qid,
+            output_label = out_label,
+            axes        = axis_ranges,
+            values      = values,
+            plot_file   = plot_filename
+        ))
+    end
+    # println()  # informational
+
+#    return (
+#        param_syms    = param_syms,
+#        param_values  = param_values,
+#        input_syms    = input_syms,
+#        input_ranges  = input_ranges,
+#        output_syms   = output_syms,
+#        results       = results
+#    )
+end
+
+# ======================================================================
+# Turn a human-readable label into a clean identifier for display.
+# (Symbolics.@parameters/@variables with $-interpolation don't actually
+# require valid Julia syntax in the name since they bypass the parser --
+# but a readable name makes the printed system, and filenames, useful.)
+# ======================================================================
+
+function safe_symbol(label::String)
+    cleaned = replace(strip(label), r"[^A-Za-z0-9_]+" => "_")
+    cleaned = replace(cleaned, r"_+" => "_")
+    cleaned = strip(cleaned, '_')
+    isempty(cleaned) && (cleaned = "x")
+    occursin(r"^[0-9]", cleaned) && (cleaned = "_" * cleaned)
+    return Symbol(cleaned)
+end
+
+# ======================================================================
+# Add a second, smaller-font title row above a plot, as its own blank
+# subplot (no axes/data), so it can never overlap the plot's own data --
+# unlike an annotation placed at a data coordinate, or Plots' own
+# multi-line `title`, which can't mix font sizes.
+# ======================================================================
+
+function blank_text_row(text_str::String, fontsize::Int)
+    return plot(
+        xlims = (0, 1), ylims = (0, 1),
+        grid = false, showaxis = false, ticks = false, legend = false,
+        annotations = (0.5, 0.5, Plots.text(text_str, fontsize, :center)),
+        top_margin = 0Plots.mm, bottom_margin = 0Plots.mm
+    )
+end
+
+function with_title_rows(plt, label_text::String, formula_text::String; figsize = nothing)
+    extra = figsize === nothing ? NamedTuple() : (size = figsize,)
+
+    isempty(formula_text) && return plot(
+        blank_text_row(label_text, 9), plt;
+        layout = Plots.grid(2, 1, heights = [0.08, 0.92]), extra...
+    )
+
+    return plot(
+        blank_text_row(label_text, 9), blank_text_row(formula_text, 6), plt;
+        layout = Plots.grid(3, 1, heights = [0.08, 0.06, 0.86]), extra...
+    )
+end
+
+
+# ======================================================================
+# True if the grid point `coords` satisfies every resolved constraint.
+# Each entry is (predicate, roles), roles as from resolve_roles. If
+# `param_value` is given it replaces the value of any :parameter role
+# (used when sweeping the parameter). Predicates are built with eval, so
+# they are called via invokelatest.
+# ======================================================================
+
+function constraints_hold(resolved_constraints, coords; param_value = nothing)
+    for (predicate, roles) in resolved_constraints
+        args = [
+            (param_value !== nothing && role[1] == :parameter) ?
+                param_value : resolve_arg(role, coords)
+            for role in roles
+        ]
+        Base.invokelatest(predicate, args...) === true || return false
+    end
+    return true
+end
+
+
+# ======================================================================
+# Stack small annotation lines in a plot's lower right corner: x_pos is
+# the right edge, y_base the bottom, dy the vertical spacing (all in data
+# coordinates). The first line ends up topmost.
+# ======================================================================
+
+# y-limits with 5 % padding; a flat curve gets +-1 so the range is never empty.
+# Split (x, y) into runs of consecutive finite y values: a vector of
+# (xs, ys) pairs. Plotting each run separately leaves a visible gap where
+# points were masked (by a constraint) or are non-finite, without ever
+# passing NaN to Plots.
+function finite_segments(x, y)
+    segments = Tuple{Vector{Float64},Vector{Float64}}[]
+    xs, ys = Float64[], Float64[]
+    for (xi, yi) in zip(x, y)
+        if isfinite(yi)
+            push!(xs, xi); push!(ys, yi)
+        elseif !isempty(xs)
+            push!(segments, (xs, ys)); xs, ys = Float64[], Float64[]
+        end
+    end
+    isempty(xs) || push!(segments, (xs, ys))
+    return segments
+end
+
+function padded_limits(lo, hi)
+    pad = hi > lo ? 0.05 * (hi - lo) : 1.0
+    return (lo - pad, hi + pad)
+end
+
+function annotate_parameters!(plt, lines, x_pos, y_base, dy)
+    n = length(lines)
+    for (k, line) in enumerate(lines)
+        annotate!(plt, x_pos, y_base + (n - k + 1) * dy, text(line, 6, :right))
+    end
+end
+
+# ======================================================================
+# Resolve one compiled-function argument's numeric value, given the role
+# assigned to it (:parameter and :constant both carry the value itself,
+# :input carries the axis index into `coords`, :output is an unused
+# placeholder).
+# ======================================================================
+
+function resolve_arg(role, coords)
+    kind, payload = role
+    (kind == :parameter || kind == :constant) && return payload
+    kind == :input && return coords[payload]
+    return 0.0  # :output -- the LHS symbol itself, unused by the RHS
+end
+
+# ======================================================================
+# Resolve every symbol of one solution to a role (:parameter or
+# :constant with its value, :input with its axis index, :output as an
+# unused placeholder), using each symbol's "symbol represents" QID.
+#
+# Returns (roles, nothing) on success, or (nothing, reason::String) if
+# the solution can't be evaluated (missing compiled function, a symbol
+# that doesn't resolve to anything known, or a parameter/constant with
+# no value).
+# ======================================================================
+
+function resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)
+    if !haskey(sol, :compiled_function) || sol.compiled_function === nothing
+        return nothing, "no compiled function available"
+    end
+
+    roles = Vector{Tuple{Symbol,Any}}(undef, length(sol.symbols))
+    unresolved = String[]
+
+    for (i, s) in enumerate(sol.symbols)
+        qid = s.represents_qid
+
+        if qid !== nothing && haskey(param_values, qid)
+            roles[i] = (:parameter, param_values[qid])
+        elseif qid !== nothing && haskey(const_values, qid)
+            roles[i] = (:constant, const_values[qid])
+        elseif qid !== nothing && qid in varying_input_qids
+            axis = findfirst(==(qid), varying_input_qids)
+            roles[i] = (:input, axis)
+        elseif qid !== nothing && haskey(output_syms, qid)
+            roles[i] = (:output, nothing)
+        else
+            roles[i] = (:unknown, nothing)
+            push!(unresolved, s.symbol)
+        end
+    end
+
+    if !isempty(unresolved)
+        return nothing, string(
+            "could not resolve symbol(s) ", join(unresolved, ", "),
+            " to a known parameter, input, or output"
+        )
+    end
+
+    missing_values = [s.symbol for (s, r) in zip(sol.symbols, roles)
+                       if (r[1] == :parameter || r[1] == :constant) && r[2] === nothing]
+    if !isempty(missing_values)
+        return nothing, string("parameter(s)/constant(s) ", join(missing_values, ", "), " have no numeric value")
+    end
+
+    return roles, nothing
+end
+```
+
+## get_constants
+
+```{julia}
+include("../julia/wikibase_helpers.jl")
+
+function get_constants(
+    api::String,
+    qid::String;
+    lang::String = "en"
+)
+    entity = wb_get_entity_claims(api, qid)
+
+    result = statements_with_role(
+        api,
+        entity;
+        role_label = "constant",
+        lang = lang
+    )
+
+    result === nothing && return NamedTuple[]
+
+    object_qids = String[]
+    values_by_qid = Dict{String,Vector{Float64}}()
+
+    for statement in result.statements
+        object_qid = statement_object_qid(statement)
+        object_qid === nothing && continue
+
+        push!(object_qids, object_qid)
+
+        qualifiers = get(statement, :qualifiers, nothing)
+        qualifiers === nothing && continue
+
+        # Collect EVERY numeric-value qualifier found (not just the
+        # first), so a parameter can carry more than one value -- e.g.
+        # to sweep it across several values for comparison plots.
+        for (_, qualifier_values) in pairs(qualifiers)
+            for qualifier in qualifier_values
+                value = quantity_amount(qualifier)
+                value === nothing && continue
+
+                push!(get!(values_by_qid, object_qid, Float64[]), value)
+            end
+        end
+    end
+
+    object_qids = unique(object_qids)
+    isempty(object_qids) && return NamedTuple[]
+
+    labels = wb_get_labels(
+        api,
+        object_qids;
+        lang = lang
+    )
+
+    return [
+        (
+            label = get(labels, object_qid, object_qid),
+            qid = object_qid,
+            values = get(values_by_qid, object_qid, Float64[])
+        )
+        for object_qid in object_qids
+    ]
+end
+```
+
+## get_constraints
+
+```{julia}
+include("../julia/wikibase_helpers.jl")
+
+function get_constraints(
+    api::String,
+    qid::String;
+    lang::String = "en"
+)
+    entity = wb_get_entity_claims(api, qid)
+
+    result = statements_with_role(
+        api,
+        entity;
+        role_label = "constraint",
+        lang = lang
+    )
+
+    result === nothing && return NamedTuple[]
+
+    object_qids = String[]
+
+    for statement in result.statements
+        object_qid = statement_object_qid(statement)
+        object_qid === nothing && continue
+
+        push!(object_qids, object_qid)
+    end
+
+    object_qids = unique(object_qids)
+    isempty(object_qids) && return NamedTuple[]
+
+    labels = wb_get_labels(
+        api,
+        object_qids;
+        lang = lang
+    )
+
+    return [
+        begin
+            constraint_entity = wb_get_entity_claims(api, object_qid)
+
+            formula = get_string_claim(
+                api,
+                constraint_entity;
+                property_label = "defining formula",
+                lang = lang
+            )
+
+            symbols = get_string_claims_with_qualifier_entity(
+                api,
+                constraint_entity;
+                property_label = "in defining formula",
+                qualifier_label = "symbol represents",
+                lang = lang
+            )
+
+            (
+                label = get(labels, object_qid, object_qid),
+                qid = object_qid,
+                formula = formula,
+                symbols = symbols
+            )
+        end
+        for object_qid in object_qids
+    ]
+end
+```
+
+## get_inputs
+
+```{julia}
+include("../julia/wikibase_helpers.jl")
+
+function get_inputs(
+    api::String,
+    qid::String;
+    lang::String = "en"
+)
+    entity = wb_get_entity_claims(api, qid)
+
+    result = statements_with_role(
+        api,
+        entity;
+        role_label = "input",
+        lang = lang
+    )
+
+    result === nothing && return NamedTuple[]
+
+    qualifier_labels = result.qualifier_labels
+    role_pids = result.role_pids
+
+    # Find the property labeled "number of values"
+    nvalues_pid = nothing
+
+    for (pid, label) in qualifier_labels
+        if lowercase(strip(label)) == "number of values"
+            nvalues_pid = pid
+            break
+        end
+    end
+
+    object_qids = String[]
+    lower_bounds = Dict{String,Vector{Float64}}()
+    upper_bounds = Dict{String,Vector{Float64}}()
+    n_values_by_qid = Dict{String,Int}()
+
+    for statement in result.statements
+        object_qid = statement_object_qid(statement)
+        object_qid === nothing && continue
+
+        push!(object_qids, object_qid)
+
+        qualifiers = get(statement, :qualifiers, nothing)
+        qualifiers === nothing && continue
+
+        if nvalues_pid !== nothing
+            nvalue_qualifiers = get(
+                qualifiers,
+                Symbol(nvalues_pid),
+                nothing
+            )
+
+            if nvalue_qualifiers !== nothing
+                for qualifier in nvalue_qualifiers
+                    amount = quantity_amount(qualifier)
+                    amount === nothing && continue
+
+                    n_values_by_qid[object_qid] = round(Int, amount)
+                    break
+                end
+            end
+        end
+
+        # Collect all quantity-valued qualifiers except role and n_values
+        for (pid_symbol, qualifier_values) in pairs(qualifiers)
+            pid = String(pid_symbol)
+
+            pid in role_pids && continue
+            nvalues_pid !== nothing && pid == nvalues_pid && continue
+
+            for qualifier in qualifier_values
+                bounds = quantity_bounds(qualifier)
+                bounds === nothing && continue
+
+                lower, upper = bounds
+
+                push!(
+                    get!(lower_bounds, object_qid, Float64[]),
+                    lower
+                )
+
+                push!(
+                    get!(upper_bounds, object_qid, Float64[]),
+                    upper
+                )
+            end
+        end
+    end
+
+    object_qids = unique(object_qids)
+    isempty(object_qids) && return NamedTuple[]
+
+    labels = wb_get_labels(
+        api,
+        object_qids;
+        lang = lang
+    )
+
+    return [
+        begin
+            has_bounds = haskey(lower_bounds, object_qid) &&
+                         !isempty(lower_bounds[object_qid])
+
+            (
+                label = get(labels, object_qid, object_qid),
+                qid = object_qid,
+                min = has_bounds ? minimum(lower_bounds[object_qid]) : nothing,
+                max = has_bounds ? maximum(upper_bounds[object_qid]) : nothing,
+                n_values = has_bounds ? get(n_values_by_qid, object_qid, 63) : nothing
+            )
+        end
+        for object_qid in object_qids
+    ]
+end
+```
+
+## get_outputs
+
+```{julia}
+include("../julia/wikibase_helpers.jl")
+
+function get_outputs(
+    api::String,
+    qid::String;
+    lang::String = "en"
+)
+    entity = wb_get_entity_claims(api, qid)
+
+    result = statements_with_role(
+        api,
+        entity;
+        role_label = "output",
+        lang = lang
+    )
+
+    result === nothing && return NamedTuple[]
+
+    object_qids = String[]
+
+    for statement in result.statements
+        object_qid = statement_object_qid(statement)
+        object_qid === nothing && continue
+
+        push!(object_qids, object_qid)
+    end
+
+    object_qids = unique(object_qids)
+    isempty(object_qids) && return NamedTuple[]
+
+    labels = wb_get_labels(
+        api,
+        object_qids;
+        lang = lang
+    )
+
+    return [
+        (
+            label = get(labels, object_qid, object_qid),
+            qid = object_qid
+        )
+        for object_qid in object_qids
+    ]
+end
+```
+
+## get_parameters
+
+```{julia}
+include("../julia/wikibase_helpers.jl")
+
+function get_parameters(
+    api::String,
+    qid::String;
+    lang::String = "en"
+)
+    entity = wb_get_entity_claims(api, qid)
+
+    result = statements_with_role(
+        api,
+        entity;
+        role_label = "parameter",
+        lang = lang
+    )
+
+    result === nothing && return NamedTuple[]
+
+    object_qids = String[]
+    values_by_qid = Dict{String,Vector{Float64}}()
+
+    for statement in result.statements
+        object_qid = statement_object_qid(statement)
+        object_qid === nothing && continue
+
+        push!(object_qids, object_qid)
+
+        qualifiers = get(statement, :qualifiers, nothing)
+        qualifiers === nothing && continue
+
+        # Collect EVERY numeric-value qualifier found (not just the
+        # first), so a parameter can carry more than one value -- e.g.
+        # to sweep it across several values for comparison plots.
+        for (_, qualifier_values) in pairs(qualifiers)
+            for qualifier in qualifier_values
+                value = quantity_amount(qualifier)
+                value === nothing && continue
+
+                push!(get!(values_by_qid, object_qid, Float64[]), value)
+            end
+        end
+    end
+
+    object_qids = unique(object_qids)
+    isempty(object_qids) && return NamedTuple[]
+
+    labels = wb_get_labels(
+        api,
+        object_qids;
+        lang = lang
+    )
+
+    return [
+        (
+            label = get(labels, object_qid, object_qid),
+            qid = object_qid,
+            values = get(values_by_qid, object_qid, Float64[])
+        )
+        for object_qid in object_qids
+    ]
+end
+```
+
+## get_solutions
+
+```{julia}
+include("../julia/wikibase_helpers.jl")
+
+function get_solutions(
+    api::String,
+    qid::String;
+    lang::String = "en"
+)
+    entity = wb_get_entity_claims(api, qid)
+
+    result = statements_with_role(
+        api,
+        entity;
+        role_label = "analytical solution",
+        lang = lang
+    )
+
+    result === nothing && return NamedTuple[]
+
+    object_qids = String[]
+
+    for statement in result.statements
+        object_qid = statement_object_qid(statement)
+        object_qid === nothing && continue
+
+        push!(object_qids, object_qid)
+    end
+
+    object_qids = unique(object_qids)
+    isempty(object_qids) && return NamedTuple[]
+
+    labels = wb_get_labels(
+        api,
+        object_qids;
+        lang = lang
+    )
+
+    return [
+        begin
+            solution_entity = wb_get_entity_claims(api, object_qid)
+
+            formula = get_string_claim(
+                api,
+                solution_entity;
+                property_label = "defining formula",
+                lang = lang
+            )
+
+            symbols = get_string_claims_with_qualifier_entity(
+                api,
+                solution_entity;
+                property_label = "in defining formula",
+                qualifier_label = "symbol represents",
+                lang = lang
+            )
+
+            (
+                label = get(labels, object_qid, object_qid),
+                qid = object_qid,
+                formula = formula,
+                symbols = symbols
+            )
+        end
+        for object_qid in object_qids
+    ]
+end
+```
+
+## latex_to_function
+
+```{julia}
+include("../julia/latex_to_julia.jl")
+
+# ------------------------------------------------------------------
+# Math function names that must NOT be split apart when they appear
+# as a bare identifier run (e.g. "cos" must stay "cos", never be
+# decomposed into single-letter symbols even if c/o/s happened to
+# individually be valid symbol names).
+# ------------------------------------------------------------------
+const KNOWN_MATH_FUNCTIONS = Set([
+    "cos", "sin", "tan", "exp", "log", "sqrt", "abs",
+    "atan", "asin", "acos", "sinh", "cosh", "tanh"
+])
+
+# Mathematical constants that are always available (bound in Base), never
+# part of a task's own symbol list, and so must be recognized separately
+# during decomposition -- e.g. "\pi\sqrt{...}" converts to "πsqrt(...)",
+# glued together with no separator.
+const KNOWN_MATH_CONSTANTS = Set(["π"])
+
+# ------------------------------------------------------------------
+# Try to decompose an identifier run into a sequence of known symbol
+# names via greedy longest-match, e.g. "AR" with symbols ["A","R"]
+# -> ["A", "R"]. Returns `nothing` if the run can't be fully
+# decomposed (i.e. it's presumably already a single valid symbol on
+# its own, or something we don't recognize -- left untouched either
+# way).
+# ------------------------------------------------------------------
+function try_decompose(run::String, names_sorted::Vector{String})
+    chars = collect(run)
+    n = length(chars)
+    tokens = String[]
+    i = 1
+    while i <= n
+        matched = false
+        for name in names_sorted
+            nl = length(name)
+            if i + nl - 1 <= n && String(chars[i:i+nl-1]) == name
+                push!(tokens, name)
+                i += nl
+                matched = true
+                break
+            end
+        end
+        matched || return nothing
+    end
+    return tokens
+end
+
+# ------------------------------------------------------------------
+# LaTeX (and hence latex_to_julia's output) allows implicit
+# multiplication by simply writing symbols next to each other, e.g.
+# "AR" meaning A*R -- but Julia's parser reads "AR" as ONE identifier
+# unless told otherwise. This scans for identifier runs that aren't
+# a known symbol or math function, and -- only if the WHOLE run can
+# be decomposed into a sequence of known symbol names -- inserts
+# explicit "*" between them.
+# ------------------------------------------------------------------
+function insert_implicit_multiplication(expr_str::String, symbol_names::Vector{String})
+    symset = Set(symbol_names)
+    decompose_pool = sort(
+        collect(union(symset, KNOWN_MATH_FUNCTIONS, KNOWN_MATH_CONSTANTS)),
+        by = length, rev = true
+    )
+
+    chars = collect(expr_str)
+    len = length(chars)
+    io = IOBuffer()
+
+    identifier_start(c) = isletter(c) || c == '_'
+    identifier_char(c)  = isletter(c) || isdigit(c) || c == '_'
+
+    pos = 1
+    while pos <= len
+        c = chars[pos]
+        if identifier_start(c)
+            start = pos
+            pos += 1
+            while pos <= len && identifier_char(chars[pos])
+                pos += 1
+            end
+            run = String(chars[start:pos-1])
+
+            if run in symset || run in KNOWN_MATH_FUNCTIONS
+                print(io, run)
+            else
+                decomposed = try_decompose(run, decompose_pool)
+                print(io, decomposed === nothing ? run : join(decomposed, "*"))
+            end
+        else
+            print(io, c)
+            pos += 1
+        end
+    end
+
+    return String(take!(io))
+end
+
+# ------------------------------------------------------------------
+# Collect the bare identifiers (variables / constants) used in a parsed
+# expression. Function names in call position (sqrt, cos, +, ...) are
+# skipped.
+# ------------------------------------------------------------------
+function free_identifiers!(acc::Set{Symbol}, ex)
+    if ex isa Symbol
+        push!(acc, ex)
+    elseif ex isa Expr
+        if ex.head == :comparison
+            # args alternate operand, operator, operand, ... -- skip the operators
+            for a in ex.args[1:2:end]
+                free_identifiers!(acc, a)
+            end
+        else
+            first_arg = ex.head == :call ? 2 : 1
+            for a in ex.args[first_arg:end]
+                free_identifiers!(acc, a)
+            end
+        end
+    end
+    return acc
+end
+
+# ------------------------------------------------------------------
+# Convert a LaTeX formula, together with the list of symbol names
+# occurring in it, into a compilable Julia function.
+#
+# latex_symbols gives the argument order of the returned function --
+# i.e. julia_function(a1, a2, ...) matches latex_symbols[1], [2], ...
+# (this list may include the LHS/output symbol itself, e.g. "u" in
+# "u(R) = A*R + B/R" -- it will simply be an unused argument).
+#
+# Only the right-hand side is parsed/evaluated symbolically. The
+# left-hand side (e.g. "u(R)" or "\sigma_{rr}") is kept purely as text
+# for display -- it is never eval'd, since LaTeX subscript notation
+# and function notation both produce syntax that doesn't parse back
+# into a plain Julia identifier.
+# ------------------------------------------------------------------
+function latex_to_function(
+    latex_equation::String,
+    latex_symbols::Vector{String},
+    label::String
+)
+    # Every symbol used in the formula must exist as a global
+    # symbolic variable, because eval() below resolves bare
+    # identifiers against this module's global scope. The raw LaTeX
+    # symbol name (e.g. "\ell") must go through the SAME conversion
+    # as the formula itself (-> "ℓ"), since that's the identifier
+    # the converted right-hand side will actually reference.
+    converted_symbols = [latex_to_julia(name; verbose = false) for name in latex_symbols]
+    vars = Num[]
+
+    for name in converted_symbols
+        sym = Symbol(name)
+
+        if !isdefined(@__MODULE__, sym)
+            @eval $sym = Symbolics.variable($(QuoteNode(sym)))
+        end
+
+        push!(vars, @eval $sym)
+    end
+
+    julia_equation = latex_to_julia(latex_equation)
+    julia_equation = insert_implicit_multiplication(julia_equation, converted_symbols)
+    lhs_str, rhs_str = split(julia_equation, "=")
+
+    rhs_expr = Meta.parse(strip(rhs_str))
+
+    # Every identifier in the formula must be either one of this solution's
+    # listed symbols or a known constant; otherwise eval() below would fail
+    # with an unhelpful "UndefVarError". This typically means the formula
+    # uses a symbol that is missing under "in defining formula" on the portal.
+    known = Set(Symbol.(converted_symbols))
+    union!(known, Symbol.(collect(KNOWN_MATH_CONSTANTS)))
+    unknown = setdiff(free_identifiers!(Set{Symbol}(), rhs_expr), known)
+
+    if !isempty(unknown)
+        error(
+            "Solution \"", label, "\": the formula uses symbol(s) ",
+            join(sort(string.(collect(unknown))), ", "),
+            " that are not listed under \"in defining formula\".\n",
+            "Formula (converted): ", julia_equation
+        )
+    end
+
+    rhs = eval(rhs_expr)
+
+    println("  Constructed symbolic expression: ", strip(lhs_str), " = ", rhs)
+
+    julia_function = build_function(rhs, vars...; expression = Val{false})
+
+    # println("Label of this equation: ", label, "\n")
+
+    return (julia_function, label, julia_equation)
+end
+
+
+# ------------------------------------------------------------------
+# Convert a LaTeX inequality (e.g. a constraint such as
+# "x^2+y^2 > a^2"), together with the list of symbol names occurring
+# in it, into a plain Julia function returning true/false.
+#
+# As with latex_to_function, latex_symbols gives the argument order:
+# predicate(a1, a2, ...) matches latex_symbols[1], [2], ... The
+# function is built with ordinary arguments (no symbolic variables are
+# involved), so it must be called via Base.invokelatest.
+# ------------------------------------------------------------------
+function latex_to_predicate(
+    latex_inequality::String,
+    latex_symbols::Vector{String},
+    label::String
+)
+    converted_symbols = [latex_to_julia(name; verbose = false) for name in latex_symbols]
+
+    julia_str = latex_to_julia(latex_inequality; verbose = true)
+    julia_str = insert_implicit_multiplication(julia_str, converted_symbols)
+    expr = Meta.parse(julia_str)
+    println("  Constructed symbolic expression: ", expr)
+
+    known = Set(Symbol.(converted_symbols))
+    union!(known, Symbol.(collect(KNOWN_MATH_CONSTANTS)))
+    unknown = setdiff(free_identifiers!(Set{Symbol}(), expr), known)
+
+    if !isempty(unknown)
+        error(
+            "Constraint \"", label, "\": the inequality uses symbol(s) ",
+            join(sort(string.(collect(unknown))), ", "),
+            " that are not listed under \"in defining formula\".\n",
+            "Inequality (converted): ", julia_str
+        )
+    end
+
+    arg_syms = Symbol.(converted_symbols)
+    return eval(Expr(:->, Expr(:tuple, arg_syms...), Expr(:block, expr)))
+end
+```
+
+## latex_to_julia
+
+```{julia}
+# ------------------------------------------------------------------
+# A minimal LaTeX -> Julia-syntax translator for simple
+# constructs (fractions, superscripts/subscripts, trig, sqrt).
+# This is intentionally narrow -- general LaTeX parsing is a much
+# bigger project
+# ------------------------------------------------------------------
+
+# LaTeX command name => the Julia identifier character it becomes.
+# (Returned by a function rather than stored in a `const`, so that
+# re-including this file in a running session never triggers a
+# constant-redefinition warning.)
+function latex_letters()
+    return [
+        "alpha" => "\u03b1",   # α
+        "beta" => "\u03b2",   # β
+        "gamma" => "\u03b3",   # γ
+        "delta" => "\u03b4",   # δ
+        "epsilon" => "\u03b5",   # ε
+        "varepsilon" => "\u03f5",   # ϵ
+        "zeta" => "\u03b6",   # ζ
+        "eta" => "\u03b7",   # η
+        "theta" => "\u03b8",   # θ
+        "vartheta" => "\u03d1",   # ϑ
+        "iota" => "\u03b9",   # ι
+        "kappa" => "\u03ba",   # κ
+        "lambda" => "\u03bb",   # λ
+        "mu" => "\u03bc",   # μ
+        "nu" => "\u03bd",   # ν
+        "xi" => "\u03be",   # ξ
+        "pi" => "\u03c0",   # π
+        "rho" => "\u03c1",   # ρ
+        "varrho" => "\u03f1",   # ϱ
+        "sigma" => "\u03c3",   # σ
+        "varsigma" => "\u03c2",   # ς
+        "tau" => "\u03c4",   # τ
+        "upsilon" => "\u03c5",   # υ
+        "phi" => "\u03c6",   # φ
+        "varphi" => "\u03d5",   # ϕ
+        "chi" => "\u03c7",   # χ
+        "psi" => "\u03c8",   # ψ
+        "omega" => "\u03c9",   # ω
+        "Gamma" => "\u0393",   # Γ
+        "Delta" => "\u0394",   # Δ
+        "Theta" => "\u0398",   # Θ
+        "Lambda" => "\u039b",   # Λ
+        "Xi" => "\u039e",   # Ξ
+        "Pi" => "\u03a0",   # Π
+        "Sigma" => "\u03a3",   # Σ
+        "Upsilon" => "\u03a5",   # Υ
+        "Phi" => "\u03a6",   # Φ
+        "Psi" => "\u03a8",   # Ψ
+        "Omega" => "\u03a9",   # Ω
+        "ell" => "\u2113",   # ℓ
+    ]
+end
+
+# Index of the "}" matching the "{" at index i of s, or nothing.
+function matching_brace(s::String, i::Int)
+    depth = 0
+    for j in i:lastindex(s)
+        isvalid(s, j) || continue
+        c = s[j]
+        if c == '{'
+            depth += 1
+        elseif c == '}'
+            depth -= 1
+            depth == 0 && return j
+        end
+    end
+    return nothing
+end
+
+# Read a "{...}" group starting at or after index `pos` (skipping
+# spaces). Returns (content, index_after_group), or nothing if there
+# is no balanced group there.
+function read_group(s::String, pos::Int)
+    p = pos
+    while p <= lastindex(s) && isspace(s[p])
+        p = nextind(s, p)
+    end
+    (p <= lastindex(s) && s[p] == '{') || return nothing
+    close = matching_brace(s, p)
+    close === nothing && return nothing
+    return (s[nextind(s, p):prevind(s, close)], nextind(s, close))
+end
+
+# \frac{num}{den} -> (num)/(den), with arbitrary nesting inside the
+# braces. The LAST \frac in the string never contains another \frac in
+# its arguments, so converting from the back handles nesting without
+# recursion. A malformed fraction is left as it is.
+function convert_fractions(s::String)
+    while true
+        r = findlast("\\frac", s)
+        r === nothing && return s
+        num = read_group(s, nextind(s, last(r)))
+        num === nothing && return s
+        den = read_group(s, num[2])
+        den === nothing && return s
+        s = string(
+            s[1:prevind(s, first(r))],
+            "(", num[1], ")/(", den[1], ")",
+            s[den[2]:end]
+        )
+    end
+end
+
+# Vertical bars -> abs(...). Directional forms (\left| ... \right|,
+# \lvert ... \rvert) are unambiguous and may be nested. Plain "|" bars
+# carry no direction, so they are paired in order of appearance (1st
+# opens, 2nd closes, ...), which handles |x| but not nested plain bars.
+function convert_abs_bars(s::String)
+    s = replace(s, r"\\left\s*\|" => "\u0001")
+    s = replace(s, r"\\right\s*\|" => "\u0002")
+    s = replace(s, r"\\lvert(?![A-Za-z])" => "\u0001")
+    s = replace(s, r"\\rvert(?![A-Za-z])" => "\u0002")
+
+    io = IOBuffer()
+    open_bar = false
+    for c in s
+        if c == '|'
+            print(io, open_bar ? ")" : "abs(")
+            open_bar = !open_bar
+        elseif c == '\u0001'
+            print(io, "abs(")
+        elseif c == '\u0002'
+            print(io, ")")
+        else
+            print(io, c)
+        end
+    end
+    return String(take!(io))
+end
+
+function latex_to_julia(tex::String; verbose::Bool=true)
+    s = tex
+
+    # Fractions
+    s = replace(s, r"\\[dt]frac" => "\\frac")
+    s = convert_fractions(s)
+
+    # Greek letters and \ell. This must come BEFORE any rule that strips
+    # the backslash of a following command (e.g. "\pi\sqrt" must not
+    # turn into "\pisqrt" first).
+    for (name, letter) in latex_letters()
+        s = replace(s, Regex("\\\\" * name * "(?![A-Za-z])") => letter)
+    end
+
+    # Square root (its braces become parentheses below)
+    s = replace(s, r"\\sqrt" => "sqrt")
+
+    # Left and right brackets
+    s = replace(s, "\\left(" => "(")
+    s = replace(s, "\\right)" => ")")
+
+    # Absolute value bars: |x|, \left| x \right|, \lvert x \rvert -> abs(x)
+    s = convert_abs_bars(s)
+
+    # Relational operators (for inequalities such as constraints).
+    # The lookahead keeps e.g. "\le" from matching inside "\left" or
+    # "\leftarrow", and "\geq" before "\ge" is not an issue since both
+    # map to ">=".
+    s = replace(s, r"\\(?:geq|ge)(?![A-Za-z])" => ">=")
+    s = replace(s, r"\\(?:leq|le)(?![A-Za-z])" => "<=")
+    s = replace(s, r"\\gt(?![A-Za-z])" => ">")
+    s = replace(s, r"\\lt(?![A-Za-z])" => "<")
+    s = replace(s, "\u2265" => ">=")   # ≥
+    s = replace(s, "\u2264" => "<=")   # ≤
+
+    # Add a multiplication sign * between two parenthesized groups
+    s = replace(s, r"\)\s*\(" => ")*(")
+
+    # Trigonometric and logarithm functions
+    s = replace(s, "\\cos" => "cos")
+    s = replace(s, "\\sin" => "sin")
+    s = replace(s, "\\arctan" => "atan")
+    s = replace(s, "\\log" => "log")
+
+    # Remove remaining backslash-commands' braces, stray spaces
+    s = replace(s, "{" => "(")
+    s = replace(s, "}" => ")")
+    s = replace(s, r"\s+" => "")
+
+    # Exponent digits directly followed by a letter, e.g. "k^2W": in
+    # LaTeX that means k^2 * W, but Julia reads "2W" as a coefficient
+    # and would parse k^(2W). Insert the missing "*".
+    s = replace(s, r"\^(\d+)(?=\p{L})" => s"^\1*")
+
+    verbose && println("  Converted from LaTeX to Julia: ", s)
+
+    return s
+end
+```
+
+## wikibase_helpers
+
+```{julia}
+# ============================================================================
+# HTTP GET with retry/backoff for transient failures (e.g. 503, 429,
+# connection resets). Honours a Retry-After header (seconds) when present,
+# otherwise falls back to exponential backoff.
+# ============================================================================
+
+function http_get_json(
+    url::String;
+    max_retries::Int = 5,
+    base_delay::Float64 = 2.0
+)
+    attempt = 0
+
+    while true
+        attempt += 1
+
+        try
+            response = HTTP.get(
+                url;
+                status_exception = true,
+                retry = false
+            )
+            return JSON3.read(String(response.body))
+
+        catch err
+            retriable = false
+            wait_seconds = base_delay * 2.0^(attempt - 1)
+
+            if err isa HTTP.Exceptions.StatusError
+                status = err.status
+
+                if status == 503 || status == 429 || status >= 500
+                    retriable = true
+
+                    headers = err.response.headers
+                    idx = findfirst(
+                        h -> lowercase(h[1]) == "retry-after",
+                        headers
+                    )
+
+                    if idx !== nothing
+                        parsed = tryparse(Float64, headers[idx][2])
+                        parsed === nothing || (wait_seconds = parsed)
+                    end
+                end
+
+            elseif err isa HTTP.Exceptions.ConnectError ||
+                   err isa HTTP.Exceptions.TimeoutError ||
+                   err isa Base.IOError
+
+                retriable = true
+            end
+
+            if !retriable || attempt > max_retries
+                rethrow(err)
+            end
+
+            @warn "Request failed, retrying" url attempt wait_seconds exception = err
+            sleep(wait_seconds)
+        end
+    end
+end
+
+
+# ============================================================================
+# Raise a clear error if the API responded with an error object, e.g.
+# {"error": {"code": "...", "info": "..."}} instead of {"entities": {...}}.
+# ============================================================================
+
+function check_api_error(body, url::String)
+    err = get(body, :error, nothing)
+    err === nothing && return nothing
+
+    code = get(err, :code, "unknown")
+    info = get(err, :info, "")
+
+    error("MathModDB API returned an error (code=$(code)): $(info)\nRequest URL: $(url)")
+end
+
+
+# ============================================================================
+# Fetch one entity's claims
+# ============================================================================
+
+function wb_get_entity_claims(api::String, qid::String)
+    url = api *
+          "?action=wbgetentities" *
+          "&ids=$(qid)" *
+          "&props=claims" *
+          "&format=json"
+
+    body = http_get_json(url)
+    check_api_error(body, url)
+
+    entities = get(body, :entities, nothing)
+
+    if entities === nothing
+        error("Unexpected response for QID \"$(qid)\": no \"entities\" field. " *
+              "Raw response: $(body)\nRequest URL: $(url)")
+    end
+
+    entity = get(entities, Symbol(qid), nothing)
+
+    if entity === nothing
+        error("QID \"$(qid)\" not found in the API response. " *
+              "Check that it is a valid, existing QID on the portal.\nRequest URL: $(url)")
+    end
+
+    if haskey(entity, :missing)
+        error("QID \"$(qid)\" does not exist on the portal (API returned \"missing\").\n" *
+              "Request URL: $(url)")
+    end
+
+    return entity
+end
+
+
+# ============================================================================
+# Fetch labels for entities or properties
+# ============================================================================
+
+function wb_get_labels(
+    api::String,
+    ids::Vector{String};
+    lang::String = "en"
+)
+    labels = Dict{String,String}()
+
+    isempty(ids) && return labels
+
+    for chunk in Iterators.partition(ids, 50)
+        id_list = collect(chunk)
+        id_string = join(id_list, "|")
+
+        url = api *
+              "?action=wbgetentities" *
+              "&ids=$(id_string)" *
+              "&props=labels" *
+              "&languages=$(lang)" *
+              "&format=json"
+
+        body = http_get_json(url)
+        check_api_error(body, url)
+
+        entities = get(body, :entities, nothing)
+
+        if entities === nothing
+            error("Unexpected response while fetching labels for $(id_string): " *
+                  "no \"entities\" field. Raw response: $(body)\nRequest URL: $(url)")
+        end
+
+        for id in id_list
+            entity = get(entities, Symbol(id), nothing)
+            entity === nothing && continue
+
+            if haskey(entity, :missing)
+                labels[id] = id
+                continue
+            end
+
+            entity_labels = get(entity, :labels, nothing)
+
+            if entity_labels !== nothing &&
+               haskey(entity_labels, Symbol(lang))
+
+                labels[id] = String(
+                    entity_labels[Symbol(lang)][:value]
+                )
+            else
+                labels[id] = id
+            end
+        end
+    end
+
+    return labels
+end
+
+
+# ============================================================================
+# Extract an entity QID from a Wikibase snak
+# ============================================================================
+
+function entity_qid(snak)
+    get(snak, :snaktype, nothing) == "value" || return nothing
+
+    datavalue = get(snak, :datavalue, nothing)
+    datavalue === nothing && return nothing
+
+    get(datavalue, :type, nothing) == "wikibase-entityid" ||
+        return nothing
+
+    value = get(datavalue, :value, nothing)
+    value === nothing && return nothing
+
+    id = get(value, :id, nothing)
+    id === nothing && return nothing
+
+    return String(id)
+end
+
+
+# ============================================================================
+# Extract a quantity amount
+# ============================================================================
+
+function quantity_amount(snak)
+    get(snak, :snaktype, nothing) == "value" || return nothing
+
+    datavalue = get(snak, :datavalue, nothing)
+    datavalue === nothing && return nothing
+
+    get(datavalue, :type, nothing) == "quantity" ||
+        return nothing
+
+    value = get(datavalue, :value, nothing)
+    value === nothing && return nothing
+
+    amount = get(value, :amount, nothing)
+    amount === nothing && return nothing
+
+    try
+        return parse(Float64, String(amount))
+    catch
+        return nothing
+    end
+end
+
+
+# ============================================================================
+# Extract quantity lower and upper bounds
+# ============================================================================
+
+function quantity_bounds(snak)
+    amount = quantity_amount(snak)
+    amount === nothing && return nothing
+
+    value = snak[:datavalue][:value]
+
+    lower = haskey(value, :lowerBound) ?
+        parse(Float64, String(value[:lowerBound])) :
+        amount
+
+    upper = haskey(value, :upperBound) ?
+        parse(Float64, String(value[:upperBound])) :
+        amount
+
+    return (lower, upper)
+end
+
+
+# ============================================================================
+# Find statements with:
+#
+#     object has role -> role_label
+#
+# Returns:
+#
+#     statements, qualifier_labels, role_pid
+# ============================================================================
+
+function statements_with_role(
+    api::String,
+    entity;
+    role_label::String,
+    lang::String = "en"
+)
+    claims = get(entity, :claims, nothing)
+    claims === nothing && return nothing
+
+    # Collect qualifier property IDs
+    qualifier_pids = Set{String}()
+
+    for (_, statements) in pairs(claims)
+        for statement in statements
+            qualifiers = get(statement, :qualifiers, nothing)
+            qualifiers === nothing && continue
+
+            for pid in keys(qualifiers)
+                push!(qualifier_pids, String(pid))
+            end
+        end
+    end
+
+    isempty(qualifier_pids) && return nothing
+
+    # Resolve qualifier property labels
+    qualifier_labels = wb_get_labels(
+        api,
+        collect(qualifier_pids);
+        lang = lang
+    )
+
+    # There can be more than one qualifier property whose label resolves to
+    # "object has role" (e.g. duplicate/legacy property definitions on the
+    # portal), so collect ALL of them rather than just the first match.
+    role_pids = Set{String}()
+
+    for (pid, label) in qualifier_labels
+        if lowercase(strip(label)) == "object has role"
+            push!(role_pids, pid)
+        end
+    end
+
+    isempty(role_pids) && return nothing
+
+    role_pid_symbols = Symbol.(collect(role_pids))
+
+    # Collect possible role QIDs, across all candidate role properties
+    candidate_role_qids = Set{String}()
+
+    for (_, statements) in pairs(claims)
+        for statement in statements
+            qualifiers = get(statement, :qualifiers, nothing)
+            qualifiers === nothing && continue
+
+            for role_pid_symbol in role_pid_symbols
+                role_qualifiers = get(
+                    qualifiers,
+                    role_pid_symbol,
+                    nothing
+                )
+
+                role_qualifiers === nothing && continue
+
+                for qualifier in role_qualifiers
+                    role_qid = entity_qid(qualifier)
+                    role_qid === nothing || push!(
+                        candidate_role_qids,
+                        role_qid
+                    )
+                end
+            end
+        end
+    end
+
+    isempty(candidate_role_qids) && return nothing
+
+    candidate_labels = wb_get_labels(
+        api,
+        collect(candidate_role_qids);
+        lang = lang
+    )
+
+    # There can likewise be more than one QID whose label matches
+    # role_label (e.g. duplicate entries for "input"), so collect ALL of
+    # them rather than stopping at the first.
+    target_role_qids = Set{String}()
+
+    for (candidate_qid, label) in candidate_labels
+        if lowercase(strip(label)) == lowercase(strip(role_label))
+            push!(target_role_qids, candidate_qid)
+        end
+    end
+
+    isempty(target_role_qids) && return nothing
+
+    # Filter matching statements
+    matching_statements = Any[]
+
+    for (_, statements) in pairs(claims)
+        for statement in statements
+            qualifiers = get(statement, :qualifiers, nothing)
+            qualifiers === nothing && continue
+
+            matches = any(
+                begin
+                    role_qualifiers = get(qualifiers, role_pid_symbol, nothing)
+                    role_qualifiers === nothing ? false :
+                        any(entity_qid(q) in target_role_qids for q in role_qualifiers)
+                end
+                for role_pid_symbol in role_pid_symbols
+            )
+
+            matches || continue
+            push!(matching_statements, statement)
+        end
+    end
+
+    return (
+        statements = matching_statements,
+        qualifier_labels = qualifier_labels,
+        role_pids = role_pids
+    )
+end
+
+
+# ============================================================================
+# Return the main object QID of a statement
+# ============================================================================
+
+function statement_object_qid(statement)
+    mainsnak = get(statement, :mainsnak, nothing)
+    mainsnak === nothing && return nothing
+
+    return entity_qid(mainsnak)
+end
+
+
+# ============================================================================
+# Extract a plain string (or "math"/LaTeX) value from a snak
+# ============================================================================
+
+function string_value(snak)
+    get(snak, :snaktype, nothing) == "value" || return nothing
+
+    datavalue = get(snak, :datavalue, nothing)
+    datavalue === nothing && return nothing
+
+    get(datavalue, :type, nothing) == "string" || return nothing
+
+    value = get(datavalue, :value, nothing)
+    value === nothing && return nothing
+
+    return String(value)
+end
+
+
+# ============================================================================
+# Find a top-level property PID on an entity by its (exact, case-insensitive)
+# label -- e.g. property_label = "defining formula"
+# ============================================================================
+
+function find_property_pid(
+    api::String,
+    entity;
+    property_label::String,
+    lang::String = "en"
+)
+    claims = get(entity, :claims, nothing)
+    claims === nothing && return nothing
+
+    property_pids = String.(keys(claims))
+    isempty(property_pids) && return nothing
+
+    property_labels = wb_get_labels(api, property_pids; lang = lang)
+
+    for (pid, label) in property_labels
+        if lowercase(strip(label)) == lowercase(strip(property_label))
+            return pid
+        end
+    end
+
+    return nothing
+end
+
+
+# ============================================================================
+# Get the first string/LaTeX value of a given property on an entity
+# (resolved by property label, not a hardcoded PID)
+# ============================================================================
+
+function get_string_claim(
+    api::String,
+    entity;
+    property_label::String,
+    lang::String = "en"
+)
+    pid = find_property_pid(
+        api,
+        entity;
+        property_label = property_label,
+        lang = lang
+    )
+    pid === nothing && return nothing
+
+    claims = entity.claims
+    statements = get(claims, Symbol(pid), nothing)
+    statements === nothing && return nothing
+
+    for statement in statements
+        mainsnak = get(statement, :mainsnak, nothing)
+        mainsnak === nothing && continue
+
+        value = string_value(mainsnak)
+        value === nothing || return value
+    end
+
+    return nothing
+end
+
+
+# ============================================================================
+# Get ALL string/LaTeX values of a given property on an entity
+# (resolved by property label, not a hardcoded PID) -- e.g. every statement
+# under "in defining formula" (one per symbol)
+# ============================================================================
+
+function get_string_claims(
+    api::String,
+    entity;
+    property_label::String,
+    lang::String = "en"
+)
+    pid = find_property_pid(
+        api,
+        entity;
+        property_label = property_label,
+        lang = lang
+    )
+    pid === nothing && return String[]
+
+    claims = entity.claims
+    statements = get(claims, Symbol(pid), nothing)
+    statements === nothing && return String[]
+
+    values = String[]
+
+    for statement in statements
+        mainsnak = get(statement, :mainsnak, nothing)
+        mainsnak === nothing && continue
+
+        value = string_value(mainsnak)
+        value === nothing || push!(values, value)
+    end
+
+    return values
+end
+
+
+# ============================================================================
+# Extract the entity QID of a qualifier (resolved by label) on one statement
+# -- e.g. qualifier_label = "symbol represents"
+# ============================================================================
+
+function statement_qualifier_entity(
+    api::String,
+    statement;
+    qualifier_label::String,
+    lang::String = "en"
+)
+    qualifiers = get(statement, :qualifiers, nothing)
+    qualifiers === nothing && return nothing
+
+    qualifier_pids = String.(keys(qualifiers))
+    isempty(qualifier_pids) && return nothing
+
+    qualifier_labels = wb_get_labels(api, qualifier_pids; lang = lang)
+
+    target_pid = nothing
+
+    for (pid, label) in qualifier_labels
+        if lowercase(strip(label)) == lowercase(strip(qualifier_label))
+            target_pid = pid
+            break
+        end
+    end
+
+    target_pid === nothing && return nothing
+
+    for snak in get(qualifiers, Symbol(target_pid), [])
+        qid = entity_qid(snak)
+        qid === nothing || return qid
+    end
+
+    return nothing
+end
+
+
+# ============================================================================
+# Get ALL string/LaTeX values of a given property on an entity, together
+# with, for each one, the entity QID + label referenced by a qualifier
+# (resolved by label) on that same statement.
+#
+# e.g. every LaTeX symbol under "in defining formula", together with what
+# it "symbol represents" (QID + label).
+#
+# Returns a Vector of (symbol, represents_qid, represents_label) -- the
+# latter two are `nothing` if that statement has no such qualifier.
+# ============================================================================
+
+function get_string_claims_with_qualifier_entity(
+    api::String,
+    entity;
+    property_label::String,
+    qualifier_label::String,
+    lang::String = "en"
+)
+    pid = find_property_pid(
+        api,
+        entity;
+        property_label = property_label,
+        lang = lang
+    )
+    pid === nothing && return NamedTuple[]
+
+    claims = entity.claims
+    statements = get(claims, Symbol(pid), nothing)
+    statements === nothing && return NamedTuple[]
+
+    raw = Tuple{String,Union{String,Nothing}}[]
+
+    for statement in statements
+        mainsnak = get(statement, :mainsnak, nothing)
+        mainsnak === nothing && continue
+
+        value = string_value(mainsnak)
+        value === nothing && continue
+
+        represents_qid = statement_qualifier_entity(
+            api,
+            statement;
+            qualifier_label = qualifier_label,
+            lang = lang
+        )
+
+        push!(raw, (value, represents_qid))
+    end
+
+    isempty(raw) && return NamedTuple[]
+
+    represents_qids = unique([q for (_, q) in raw if q !== nothing])
+    represents_labels = wb_get_labels(api, represents_qids; lang = lang)
+
+    return [
+        (
+            symbol = sym,
+            represents_qid = rqid,
+            represents_label = rqid === nothing ?
+                nothing : get(represents_labels, rqid, rqid)
+        )
+        for (sym, rqid) in raw
+    ]
+end
+```
+
