@@ -11,7 +11,7 @@
 using HTTP
 using JSON3
 
-include("solve_exact.jl")
+include("solve_ana.jl")
 
 const SPARQL_ENDPOINT = "http://query.portal.mardi4nfdi.de/sparql"
 

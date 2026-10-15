@@ -5,7 +5,7 @@
 # 
 # Examples
 # =====================================================================
-# include("solve_exact.jl") # read this file and define the functions
+# include("solve_ana.jl") # read this file and define the functions
 # solve_exact("Q6775627") # Kirsch plate-with-hole
 # solve_exact("Q6830767") # rotating cylinders
 # solve_exact("Q6821156") # determine frequency of a pendulum (small angle)
