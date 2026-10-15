@@ -21,7 +21,7 @@ include("get_outputs.jl")
 include("get_constraints.jl")
 include("get_solutions.jl")
 include("latex_to_function.jl")
-include("eval_exact.jl")
+include("eval_ana.jl")
 
 # ==========================
 # Using the API of MathModDB
