@@ -73,11 +73,11 @@ function run_all_ivp_tasks()
     tasks = find_ivp_tasks()
 
     if isempty(tasks)
-        println("No computational tasks for an initial value problem were found.")
+        println("No computational tasks corresponding to an initial value problem were found.")
         return
     end
 
-    println("Found ", length(tasks), " computational task(s) for an initial value problem:")
+    println("Found ", length(tasks), " computational task(s) corresponding to an initial value problem:")
     for t in tasks
         println("  ", t.qid, ": ", t.label)
     end
