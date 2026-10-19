@@ -9,16 +9,13 @@
 # Examples
 # =====================================================================
 # include("solve_ivp.jl") # read this file and define the functions
-# solve_exact("Qxyz") # bla bla
+# solve_ivp("Qxyz") # bla bla
 # =====================================================================
 include("get_parameters.jl")
 include("get_constants.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
-include("get_constraints.jl")
-include("get_solutions.jl")
 include("latex_to_function.jl")
-include("eval_ana.jl")
 
 # ==========================
 # Using the API of MathModDB
@@ -112,109 +109,11 @@ function solve_ivp(qid::String)
     end
     println()
 
-    # ===========================================
-    # Get constraints (inequalities restricting
-    # the computational domain) and compile them
-    # into true/false functions. Having none is
-    # the default, so nothing is printed then.
-    # ===========================================
-    constraints = NamedTuple[]
-    constraint_list = get_constraints(api, qid)
-    if !isempty(constraint_list)
-        println("Constraints (Q6534262):")
-    end
-    for (i, con) in enumerate(constraint_list)
-        println("$i: ", con.label, " (", con.qid, ")")
-        if con.formula === nothing
-            println("  defining formula: <not found>")
-        else
-            println("  defining formula: ", con.formula)
-        end
-        if isempty(con.symbols)
-            println("  symbols: <none found>")
-        else
-            println("  symbols:")
-            for s in con.symbols
-                represents_str = s.represents_label === nothing ?
-                    "<not specified>" :
-                    string(s.represents_label, " (", s.represents_qid, ")")
-                println("    ", s.symbol, " -> ", represents_str)
-            end
-        end
-
-        if con.formula === nothing || isempty(con.symbols)
-            println("  (skipping compilation: formula or symbols missing)")
-            continue
-        end
-
-        predicate = latex_to_predicate(con.formula, [s.symbol for s in con.symbols], con.label)
-        push!(constraints, merge(con, (compiled_function = predicate,)))
-    end
-    if !isempty(constraint_list)
-        println()
-    end
-
-    # ====================================
-    # Get analytical solutions and convert 
-	# them to (compilable) Julia functions
-    # =====================================
-    println("Analytical solutions (Q6775641):")
-    solutions = get_solutions(api, qid)
-    compiled_solutions = NamedTuple[]
-    for (i,sol) in enumerate(solutions)
-        println("$i: ", sol.label, " (", sol.qid, ")")
-        if sol.formula === nothing
-            println("  defining formula: <not found>")
-        else
-            println("  defining formula: ", sol.formula)
-        end
-        if isempty(sol.symbols)
-            println("  symbols: <none found>")
-        else
-            println("  symbols:")
-            for s in sol.symbols
-                represents_str = s.represents_label === nothing ?
-                    "<not specified>" :
-                    string(s.represents_label, " (", s.represents_qid, ")")
-                println("    ", s.symbol, " -> ", represents_str)
-            end
-        end
-
-        if sol.formula === nothing || isempty(sol.symbols)
-            println("  (skipping compilation: formula or symbols missing)")
-            push!(compiled_solutions, sol)
-            continue
-        end
-
-        symbol_names = [s.symbol for s in sol.symbols]
-        compiled_function, _, converted_formula = latex_to_function(sol.formula, symbol_names, sol.label)
-        push!(compiled_solutions, merge(sol, (compiled_function = compiled_function, converted_formula = converted_formula)))
-    end
-    solutions = compiled_solutions
-    println()
-
-    # ==========================================
-    # Build the @parameters/@variables-tagged
-    # system and evaluate each compiled solution
-    # over the input grid
-    # ==========================================
-    evaluate_solution(
-        label,
-        qid,
-        parameters,
-        constants,
-        inputs,
-        outputs,
-        constraints,
-        solutions
-    )
-
 #    return (
 #        label = label,
 #        qid = qid,
 #        parameters = parameters,
 #        inputs = inputs,
-#        outputs = outputs,
-#        solutions = solutions
+#        outputs = outputs
 #    );
 end
