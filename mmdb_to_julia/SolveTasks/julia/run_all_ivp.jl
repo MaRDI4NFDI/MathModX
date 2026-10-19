@@ -18,21 +18,14 @@ const SPARQL_ENDPOINT = "http://query.portal.mardi4nfdi.de/sparql"
 const SPARQL_QUERY = """
 
 # Thanks to Aurela Shehu (WIAS)
-SELECT DISTINCT ?computational_taskLabel ?computational_task ?analytical_solutionLabel ?analytical_solution
+SELECT DISTINCT ?ComputationalTaskLabel ?ComputationalTask
 WHERE {
-  ?computational_task wdt:P31 wd:Q6534247 ;
-        wdt:P1495 wd:Q6534265 .
+  ?ComputationalTask wdt:P1495 wd:Q6534265 ;
+        wdt:P1869 wd:Q6825527 .
 
-  ?computational_task p:P1560 ?stmt .
-  ?stmt ps:P1560 ?analytical_solution ;
-        ?qualProp wd:Q6775641 .
-
-  FILTER(REGEX(STR(?qualProp), "^https://portal\\\\.mardi4nfdi\\\\.de/prop/qualifier/P[0-9]+\$"))
-
-  OPTIONAL { ?computational_task rdfs:label ?computational_taskLabel . FILTER(LANG(?computational_taskLabel) = "en") }
-  OPTIONAL { ?analytical_solution rdfs:label ?analytical_solutionLabel . FILTER(LANG(?analytical_solutionLabel) = "en") }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],en". }
 }
-ORDER BY ?computational_taskLabel
+ORDER BY ?ComputationalTaskLabel
 """
 
 # ------------------------------------------------------------
@@ -55,7 +48,7 @@ function find_ivp_tasks(; endpoint::String = SPARQL_ENDPOINT)
     seen = Set{String}()
 
     for b in bindings
-        uri = String(b[:computational_task][:value])
+        uri = String(b[:ComputationalTask][:value])
         m = match(r"Q[0-9]+$", uri)
         m === nothing && continue
         qid = m.match
@@ -63,8 +56,8 @@ function find_ivp_tasks(; endpoint::String = SPARQL_ENDPOINT)
         qid in seen && continue
         push!(seen, qid)
 
-        label = haskey(b, :computational_taskLabel) ?
-            String(b[:computational_taskLabel][:value]) : qid
+        label = haskey(b, :ComputationalTaskLabel) ?
+            String(b[:ComputationalTaskLabel][:value]) : qid
 
         push!(tasks, (qid = qid, label = label))
     end
@@ -80,11 +73,11 @@ function run_all_ivp_tasks()
     tasks = find_ivp_tasks()
 
     if isempty(tasks)
-        println("No computational tasks with an analytical solution were found.")
+        println("No computational tasks for an initial value problem were found.")
         return
     end
 
-    println("Found ", length(tasks), " computational task(s) with an analytical solution:")
+    println("Found ", length(tasks), " computational task(s) for an initial value problem:")
     for t in tasks
         println("  ", t.qid, ": ", t.label)
     end
@@ -95,7 +88,7 @@ function run_all_ivp_tasks()
         println("Task $i/", length(tasks), ": ", t.label, " (", t.qid, ")")
         println(repeat("=", 60))
         try
-            solve_exact(t.qid)
+            solve_ivp(t.qid)
         catch err
             println("ERROR while running ", t.qid, ": ", err)
         end
