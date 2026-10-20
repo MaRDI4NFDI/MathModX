@@ -9,12 +9,13 @@
 # Examples
 # =====================================================================
 # include("solve_ivp.jl") # read this file and define the functions
-# solve_ivp("Qxyz") # bla bla
+# solve_ivp("Q7395018")  # time evolution of the SIR model of epidemics
 # =====================================================================
 include("get_parameters.jl")
 include("get_constants.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
+include("get_ivp_ode.jl")
 include("latex_to_function.jl")
 
 # ==========================
@@ -109,11 +110,26 @@ function solve_ivp(qid::String)
     end
     println()
 
+    # ==================================
+    # Get initial values of the ODE(s)
+    # ==================================
+    println("Initial values of the ODE(s) (Q6775742):")
+    initial_values = get_ivp_ode(api, qid)
+    if isempty(initial_values)
+        println("-> none found")
+    end
+    for (i,ini) in enumerate(initial_values)
+        println("$i: ", ini.label, " (", ini.qid, "): ",
+                isempty(ini.values) ? "<no value>" : join(ini.values, ", "))
+    end
+    println()
+
 #    return (
 #        label = label,
 #        qid = qid,
 #        parameters = parameters,
 #        inputs = inputs,
-#        outputs = outputs
+#        outputs = outputs,
+#        initial_values = initial_values
 #    );
 end
