@@ -201,11 +201,11 @@ function evaluate_ivp(
     end
 
     eqs = build_equations()
-    println("ODE system (", length(eqs), " equation(s)):")
-    for eq in eqs
-        println("  ", eq)
-    end
-    println()
+    # println("ODE system (", length(eqs), " equation(s)):")
+    # for eq in eqs
+    #     println("  ", eq)
+    # end
+    # println()
 
     # ---------------- solve (one run per parameter value) ---------------
     param_values = isempty(parameters) ? Union{Float64,Nothing}[nothing] : parameters[1].values
@@ -307,9 +307,10 @@ function evaluate_ivp(
     println("Press [ENTER] to finish")
     readline()
 
-    return (
-        states    = state_labels,
-        runs      = runs,
-        plot_file = plot_filename
-    )
+#    return (
+#        states    = state_labels,
+#        runs      = runs,
+#        plot_file = plot_filename
+#    )
+    return nothing
 end
