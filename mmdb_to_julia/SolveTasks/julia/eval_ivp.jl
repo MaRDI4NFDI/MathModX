@@ -1,0 +1,315 @@
+using Symbolics
+using ModelingToolkit
+using OrdinaryDiffEq
+using Plots
+
+# helpers shared with the analytical-solution branch
+# (safe_symbol, with_title_rows, ...)
+include("eval_ana.jl")
+
+# ======================================================================
+# Solve an initial value problem (a set of coupled first-order ODEs)
+# numerically with ModelingToolkit + OrdinaryDiffEq and plot the result.
+#
+#   * the independent variable (time) is the single input with a range;
+#     its [min, max] and number of values give tspan and the output times
+#   * each right-hand side is a LaTeX equation like  \frac{dS}{dt} = -\beta S I
+#     (compiled by latex_to_function); the symbol on the left-hand side
+#     (here S) is the state variable of that ODE
+#   * symbols of the right-hand sides are resolved through their
+#     "symbol represents" QIDs: time, state variable, parameter, constant
+#   * the initial value of each state is the item whose label is
+#     "Initial <state label>" (e.g. "Initial number of susceptible
+#     individuals" for "number of susceptible individuals")
+#   * a parameter with several values gives one solution per value
+# ======================================================================
+
+# --- helpers ----------------------------------------------------------
+
+strip_tex(x::AbstractString) = replace(String(x), r"[\s{}]" => "")
+
+# Find the state symbol of an ODE from the LaTeX left-hand side:
+# \frac{dX}{dt} = ..., \frac{d}{dt}X = ..., \dot{X} = ..., X' = ...
+# Returns the matching entry of `symbols`, or nothing.
+function ode_state_symbol(formula::AbstractString, symbols)
+    occursin("=", formula) || return nothing
+    lhs = strip(first(split(formula, "="; limit = 2)))
+    lhs = replace(lhs, r"\\mathrm\{([^}]*)\}" => s"\1")
+    lhs = replace(lhs, r"\\[dt]frac" => "\\frac")
+
+    name = nothing
+    for pattern in (r"^\\frac\{\s*d\s*(.+)\}\{\s*d\s*[^{}]+\}$",
+                    r"^\\frac\{\s*d\s*\}\{\s*d\s*[^{}]+\}\s*(.+)$",
+                    r"^\\dot\{(.+)\}$",
+                    r"^(.+)'$")
+        m = match(pattern, lhs)
+        if m !== nothing
+            name = strip_tex(m.captures[1])
+            break
+        end
+    end
+    name === nothing && return nothing
+
+    for s in symbols
+        strip_tex(s.symbol) == name && return s
+    end
+    return nothing
+end
+
+normalize_label(x) = lowercase(strip(replace(String(x), r"\s+" => " ")))
+
+# "Initial number of susceptible individuals" -> "number of susceptible individuals"
+function strip_initial(label)
+    return replace(normalize_label(label), r"^initial( value of| value)?( the)? " => "")
+end
+
+state_key(s) = s.represents_qid === nothing ? string("sym:", s.symbol) : s.represents_qid
+
+# --- main function ----------------------------------------------------
+
+function evaluate_ivp(
+    task_label::String,
+    task_qid::String,
+    parameters::Vector{<:NamedTuple},
+    constants::Vector{<:NamedTuple},
+    inputs::Vector{<:NamedTuple},
+    outputs::Vector{<:NamedTuple},
+    initial_values::Vector{<:NamedTuple},
+    rhs_list::Vector{<:NamedTuple}
+)
+    if isempty(rhs_list)
+        println("No right-hand sides of ODEs found; nothing to solve.")
+        return
+    end
+    for rhs in rhs_list
+        if !haskey(rhs, :compiled_function) || rhs.compiled_function === nothing
+            println("Right-hand side ", rhs.label, " (", rhs.qid, ") could not be compiled; nothing to solve.")
+            return
+        end
+    end
+
+    # ---------------- time interval from the input variable -------------
+    varying = [inp for inp in inputs if inp.min !== nothing]
+    if length(varying) != 1
+        println("An IVP needs exactly one input variable with a range (time); found ", length(varying), ".")
+        return
+    end
+    time_inp = only(varying)
+    t0, t1 = Float64(time_inp.min), Float64(time_inp.max)
+    n_out = (time_inp.n_values === nothing || time_inp.n_values < 2) ? 200 : Int(time_inp.n_values)
+    save_times = collect(range(t0, t1, length = n_out))
+
+    # ---------------- state variables (one per ODE) ---------------------
+    output_labels = Dict(out.qid => out.label for out in outputs)
+
+    state_keys   = String[]
+    state_labels = String[]
+    for rhs in rhs_list
+        s = ode_state_symbol(rhs.formula, rhs.symbols)
+        if s === nothing
+            error("Right-hand side \"", rhs.label, "\" (", rhs.qid, "): cannot find the differentiated ",
+                  "variable on the left-hand side of: ", rhs.formula)
+        end
+        key = state_key(s)
+        key in state_keys && error("Two ODEs for the same variable (", s.symbol, ").")
+        push!(state_keys, key)
+        push!(state_labels, get(output_labels, key,
+              s.represents_label === nothing ? s.symbol : s.represents_label))
+    end
+
+    # ---------------- initial values ------------------------------------
+    initial_by_key = Dict{String,Float64}()
+    for (key, lab) in zip(state_keys, state_labels)
+        idx = findfirst(ini -> strip_initial(ini.label) == normalize_label(lab), initial_values)
+        if idx === nothing
+            error("No initial value found for \"", lab, "\" (expected an item labelled \"Initial ", lab,
+                  "\"); available: ", join([ini.label for ini in initial_values], "; "))
+        end
+        ini = initial_values[idx]
+        isempty(ini.values) && error("Initial value \"", ini.label, "\" (", ini.qid, ") has no numeric value.")
+        initial_by_key[key] = first(ini.values)
+    end
+
+    # ---------------- resolve the symbols of every RHS ------------------
+    param_qids = Set(par.qid for par in parameters)
+    const_value = Dict{String,Float64}()
+    for con in constants
+        isempty(con.values) && error("Constant \"", con.label, "\" (", con.qid, ") has no numeric value.")
+        const_value[con.qid] = first(con.values)
+    end
+    for par in parameters
+        isempty(par.values) && error("Parameter \"", par.label, "\" (", par.qid, ") has no numeric value.")
+    end
+
+    roles = Vector{Vector{Tuple{Symbol,String}}}()
+    for rhs in rhs_list
+        r = Tuple{Symbol,String}[]
+        for s in rhs.symbols
+            qid = s.represents_qid
+            if qid !== nothing && qid == time_inp.qid
+                push!(r, (:time, qid))
+            elseif state_key(s) in state_keys
+                push!(r, (:state, state_key(s)))
+            elseif qid !== nothing && qid in param_qids
+                push!(r, (:parameter, qid))
+            elseif qid !== nothing && haskey(const_value, qid)
+                push!(r, (:constant, qid))
+            else
+                error("Right-hand side \"", rhs.label, "\": cannot resolve symbol ", s.symbol,
+                      " to time, a state variable, a parameter or a constant.")
+            end
+        end
+        push!(roles, r)
+    end
+
+    # ---------------- symbolic MTK objects ------------------------------
+    @independent_variables t
+    D = Differential(t)
+
+    state_syms = Dict{String,Any}()
+    for (key, lab) in zip(state_keys, state_labels)
+        name = safe_symbol(lab)
+        state_syms[key] = only(@variables $name(t))
+    end
+
+    param_sym = nothing
+    if !isempty(parameters)
+        pname = safe_symbol(parameters[1].label)
+        param_sym = only(@parameters $pname)
+    end
+
+    function build_equations()
+        eqs = Equation[]
+        for (k, rhs) in enumerate(rhs_list)
+            args = Any[]
+            for r in roles[k]
+                kind, id = r
+                if kind == :time
+                    push!(args, t)
+                elseif kind == :state
+                    push!(args, state_syms[id])
+                elseif kind == :parameter
+                    push!(args, param_sym)
+                else
+                    push!(args, const_value[id])
+                end
+            end
+            rhs_expr = Base.invokelatest(rhs.compiled_function, args...)
+            push!(eqs, D(state_syms[state_keys[k]]) ~ rhs_expr)
+        end
+        return eqs
+    end
+
+    eqs = build_equations()
+    println("ODE system (", length(eqs), " equation(s)):")
+    for eq in eqs
+        println("  ", eq)
+    end
+    println()
+
+    # ---------------- solve (one run per parameter value) ---------------
+    param_values = isempty(parameters) ? Union{Float64,Nothing}[nothing] : parameters[1].values
+    new_mtk = isdefined(ModelingToolkit, :mtkcompile)   # MTK >= 10 ?
+
+    runs = NamedTuple[]
+    for (j, pv) in enumerate(param_values)
+        sys_name = Symbol("ivp_", j)
+        sys = new_mtk ?
+            ModelingToolkit.System(eqs, t; name = sys_name) :
+            ModelingToolkit.ODESystem(eqs, t; name = sys_name)
+        sys = new_mtk ? ModelingToolkit.mtkcompile(sys) : ModelingToolkit.structural_simplify(sys)
+
+        u0 = [state_syms[k] => initial_by_key[k] for k in state_keys]
+        pm = pv === nothing ? Pair[] : [param_sym => pv]
+
+        prob = new_mtk ?
+            ODEProblem(sys, vcat(u0, pm), (t0, t1)) :
+            ODEProblem(sys, u0, (t0, t1), pm)
+
+        sol = solve(prob, Tsit5(); saveat = save_times)
+        if !SciMLBase.successful_retcode(sol)
+            println("Warning: solver returned ", sol.retcode, pv === nothing ? "" : string(" for parameter value ", pv))
+        end
+
+        push!(runs, (
+            parameter_value = pv,
+            t = collect(sol.t),
+            y = [collect(sol[state_syms[k]]) for k in state_keys]
+        ))
+    end
+
+    # ---------------- plotting ------------------------------------------
+    # LaTeX symbols as shown in the plot (backslash-free, see eval_ana.jl)
+    tex(s) = latex_to_julia(s; verbose = false)
+    sym_text = Dict{String,String}()
+    for (k, rhs) in enumerate(rhs_list), (s, r) in zip(rhs.symbols, roles[k])
+        haskey(sym_text, r[2]) || (sym_text[r[2]] = tex(s.symbol))
+    end
+
+    time_axis = string(time_inp.label,
+        haskey(sym_text, time_inp.qid) ? string(" : ", sym_text[time_inp.qid]) : "")
+
+    caption_parts = String[]
+    for con in constants
+        push!(caption_parts, string(get(sym_text, con.qid, con.label), " = ", const_value[con.qid]))
+    end
+    if length(param_values) == 1 && !isempty(parameters)
+        push!(caption_parts, string(get(sym_text, parameters[1].qid, parameters[1].label), " = ", first(param_values)))
+    end
+    for (k, key) in enumerate(state_keys)
+        push!(caption_parts, string(get(sym_text, key, state_labels[k]), "(0) = ", initial_by_key[key]))
+    end
+    caption = join(caption_parts, ",   ")
+
+    if length(runs) == 1
+        run = only(runs)
+        plt = plot(
+            xlabel = time_axis, xlims = (t0, t1),
+            guidefontsize = 8, legend = :right, legendfontsize = 6,
+            framestyle = :box, left_margin = 10Plots.mm,
+            bottom_margin = 5Plots.mm, top_margin = 8Plots.mm
+        )
+        for (k, lab) in enumerate(state_labels)
+            plot!(plt, run.t, run.y[k]; label = lab, lw = 2)
+        end
+        plt = with_title_rows(plt, task_label, caption)
+    else
+        par_text = get(sym_text, parameters[1].qid, parameters[1].label)
+        panels = []
+        for (k, lab) in enumerate(state_labels)
+            sp = plot(
+                xlabel = k == length(state_labels) ? time_axis : "",
+                ylabel = lab, xlims = (t0, t1),
+                guidefontsize = 7, legend = k == 1 ? :topright : false,
+                legendfontsize = 6, framestyle = :box
+            )
+            for run in runs
+                plot!(sp, run.t, run.y[k]; lw = 2, label = string(par_text, "=", run.parameter_value))
+            end
+            push!(panels, sp)
+        end
+        plt = plot(panels...; layout = (length(panels), 1), size = (700, 260 * length(panels)))
+        plt = with_title_rows(plt, task_label, caption; figsize = (700, 260 * length(panels) + 120))
+    end
+
+    graphics_dir = joinpath("graphics", string(safe_symbol(task_label), "_", task_qid))
+    mkpath(graphics_dir)
+    plot_filename = joinpath(graphics_dir, string(safe_symbol(task_label), "_", task_qid, ".png"))
+    savefig(plt, plot_filename)
+
+    try
+        flush_captured_output()
+    catch
+    end
+
+    display(plt)
+    gui()
+    println("Press [ENTER] to finish")
+    readline()
+
+    return (
+        states    = state_labels,
+        runs      = runs,
+        plot_file = plot_filename
+    )
+end

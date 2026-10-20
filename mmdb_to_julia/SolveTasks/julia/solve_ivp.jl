@@ -18,6 +18,7 @@ include("get_outputs.jl")
 include("get_ivp_ode.jl")
 include("get_rhs_ode.jl")
 include("latex_to_function.jl")
+include("eval_ivp.jl")
 
 # ==========================
 # Using the API of MathModDB
@@ -133,6 +134,7 @@ function solve_ivp(qid::String)
     if isempty(rhs_list)
         println("-> none found")
     end
+    compiled_rhs = NamedTuple[]
     for (i, rhs) in enumerate(rhs_list)
         println("$i: ", rhs.label, " (", rhs.qid, ")")
         if rhs.formula === nothing
@@ -151,8 +153,34 @@ function solve_ivp(qid::String)
                 println("    ", s.symbol, " -> ", represents_str)
             end
         end
+
+        if rhs.formula === nothing || isempty(rhs.symbols)
+            println("  (skipping compilation: formula or symbols missing)")
+            push!(compiled_rhs, rhs)
+            continue
+        end
+
+        compiled_function, _, converted_formula =
+            latex_to_function(rhs.formula, [s.symbol for s in rhs.symbols], rhs.label)
+        push!(compiled_rhs, merge(rhs, (compiled_function = compiled_function,
+                                        converted_formula = converted_formula)))
     end
+    rhs_list = compiled_rhs
     println()
+
+    # ============================================
+    # Solve the ODE system numerically and plot it
+    # ============================================
+    evaluate_ivp(
+        label,
+        qid,
+        parameters,
+        constants,
+        inputs,
+        outputs,
+        initial_values,
+        rhs_list
+    )
 
 #    return (
 #        label = label,
