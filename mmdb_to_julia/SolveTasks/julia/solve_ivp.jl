@@ -16,6 +16,7 @@ include("get_constants.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
 include("get_ivp_ode.jl")
+include("get_rhs_ode.jl")
 include("latex_to_function.jl")
 
 # ==========================
@@ -124,12 +125,42 @@ function solve_ivp(qid::String)
     end
     println()
 
+    # ====================================
+    # Get right-hand sides of the ODE(s)
+    # ====================================
+    println("Right-hand sides of the ODE(s) (Q6775744):")
+    rhs_list = get_rhs_ode(api, qid)
+    if isempty(rhs_list)
+        println("-> none found")
+    end
+    for (i, rhs) in enumerate(rhs_list)
+        println("$i: ", rhs.label, " (", rhs.qid, ")")
+        if rhs.formula === nothing
+            println("  defining formula: <not found>")
+        else
+            println("  defining formula: ", rhs.formula)
+        end
+        if isempty(rhs.symbols)
+            println("  symbols: <none found>")
+        else
+            println("  symbols:")
+            for s in rhs.symbols
+                represents_str = s.represents_label === nothing ?
+                    "<not specified>" :
+                    string(s.represents_label, " (", s.represents_qid, ")")
+                println("    ", s.symbol, " -> ", represents_str)
+            end
+        end
+    end
+    println()
+
 #    return (
 #        label = label,
 #        qid = qid,
 #        parameters = parameters,
 #        inputs = inputs,
 #        outputs = outputs,
-#        initial_values = initial_values
+#        initial_values = initial_values,
+#        rhs = rhs_list
 #    );
 end
