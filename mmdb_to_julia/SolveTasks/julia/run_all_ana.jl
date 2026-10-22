@@ -3,9 +3,10 @@
 # analytical (=exact) solution (via the MaRDI SPARQL query 
 # service), then run solve_ana(...) for each one in turn.
 #
-# Note: solve_ana() itself pauses with "Press [ENTER] to
-# continue/finish" between plots, so running this still
-# requires pressing Enter through each task's plots in turn.
+# Note: solve_ana() pauses with "Press [ENTER] to continue/finish"
+# after each heat map; for curve plots this script pauses after
+# each task instead, so running it still requires pressing Enter
+# through the plots in turn.
 # =======================================================
 
 using HTTP
@@ -96,6 +97,11 @@ function run_all_analytical_solutions()
         println(repeat("=", 60))
         try
             solve_ana(t.qid)
+            # curve plots do not pause themselves: pause here
+            if curve_plots_shown > 0
+                println(i == length(tasks) ? "Press [ENTER] to finish" : "Press [ENTER] to continue")
+                readline()
+            end
         catch err
             println("ERROR while running ", t.qid, ": ", err)
         end

@@ -11,6 +11,12 @@ Plots.default(dpi = 300)  # export PNGs at a much higher resolution
 # in ONE or in TWO dimensions
 # ===============================
 
+# Number of curve plots (1D) displayed by the last call of
+# evaluate_solution. Curve plots do not pause for [ENTER] themselves; the
+# run_all_*.jl script pauses after the task if this is > 0. (Heat maps
+# still pause after each plot.)
+curve_plots_shown = 0
+
 function evaluate_solution(
     task_label::String,
     task_qid::String,
@@ -21,6 +27,7 @@ function evaluate_solution(
     constraints::Vector{<:NamedTuple},
     solutions::Vector{<:NamedTuple}
 )
+    global curve_plots_shown = 0
 
     if length(inputs) > 2
         println("Evaluation only possible for functions in 1d or in 2d")
@@ -442,8 +449,7 @@ function evaluate_solution(
 
             display(plt)
             gui()
-            println(prompt)
-            readline()
+            curve_plots_shown += 1
 
         elseif length(axis_ranges) == 2
             # Square plotting area: aspect_ratio is (y-unit)/(x-unit) scale, so

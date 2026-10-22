@@ -3,9 +3,10 @@
 # to an initial value problem (via the MaRDI SPARQL query 
 # service), then run solve_ivp(...) for each one in turn.
 #
-# Note: solve_ivp() itself pauses with "Press [ENTER] to
-# continue/finish" between plots, so running this still
-# requires pressing Enter through each task's plots in turn.
+# Note: solve_ivp() pauses with "Press [ENTER] to continue/finish"
+# after each heat map; for curve plots this script pauses after
+# each task instead, so running it still requires pressing Enter
+# through the plots in turn.
 # =======================================================
 
 using HTTP
@@ -89,6 +90,11 @@ function run_all_ivp_tasks()
         println(repeat("=", 60))
         try
             solve_ivp(t.qid)
+            # curve plots do not pause themselves: pause here
+            if curve_plots_shown > 0
+                println(i == length(tasks) ? "Press [ENTER] to finish" : "Press [ENTER] to continue")
+                readline()
+            end
         catch err
             println("ERROR while running ", t.qid, ": ", err)
         end

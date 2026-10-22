@@ -80,6 +80,7 @@ function evaluate_ivp(
     initial_values::Vector{<:NamedTuple},
     rhs_list::Vector{<:NamedTuple}
 )
+    global curve_plots_shown = 0
     if isempty(rhs_list)
         println("No right-hand sides of ODEs found; nothing to solve.")
         return
@@ -388,8 +389,7 @@ function evaluate_ivp(
 
     display(plt)
     gui()
-    println("Press [ENTER] to finish")
-    readline()
+    global curve_plots_shown = 1   # run_all_ivp.jl pauses for [ENTER]
 
 #    return (
 #        states    = state_labels,
