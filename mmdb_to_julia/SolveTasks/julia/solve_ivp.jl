@@ -18,7 +18,7 @@ include("get_constants.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
 include("get_values_ivp.jl")
-include("get_rhs_ode.jl")
+include("get_formulas_ivp.jl")
 include("latex_to_function.jl")
 include("eval_ivp.jl")
 
