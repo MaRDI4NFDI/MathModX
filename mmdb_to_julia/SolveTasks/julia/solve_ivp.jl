@@ -55,14 +55,14 @@ function solve_ivp(qid::String)
     end
     println()
 
-    # Several parameters are allowed, but for the time being none of them
-    # may have more than one value (no parameter sweeps for IVPs yet).
+    # Several parameters are allowed, but only ONE of them may have more
+    # than one value (that one is swept to give comparison curves).
     multi_valued = [p for p in parameters if length(p.values) > 1]
-    if !isempty(multi_valued)
+    if length(multi_valued) > 1
         error(
-            "Parameter(s) ", join([string(p.label, " (", length(p.values), " values: ", join(p.values, ", "), ")") for p in multi_valued], "; "),
-            " have more than one value; parameter sweeps are not supported for initial value problems yet. ",
-            "Every parameter must have exactly one value."
+            "Parameters ", join([string(p.label, " (", length(p.values), " values)") for p in multi_valued], ", "),
+            " have more than one value; at most one parameter may have several values. ",
+            "The others must have exactly one value."
         )
     end
 
