@@ -13,9 +13,9 @@ using JSON3
 
 include("solve_ivp.jl")
 
-const SPARQL_ENDPOINT = "http://query.portal.mardi4nfdi.de/sparql"
+const SPARQL_ENDPOINT_IVP = "http://query.portal.mardi4nfdi.de/sparql"
 
-const SPARQL_QUERY = """
+const SPARQL_QUERY_IVP = """
 
 # Thanks to Aurela Shehu (WIAS)
 SELECT DISTINCT ?ComputationalTaskLabel ?ComputationalTask
@@ -33,8 +33,8 @@ ORDER BY ?ComputationalTaskLabel
 # (qid, label) for every distinct computational task found,
 # in the order they first appear.
 # ------------------------------------------------------------
-function find_ivp_tasks(; endpoint::String = SPARQL_ENDPOINT)
-    url = endpoint * "?query=" * HTTP.escapeuri(SPARQL_QUERY)
+function find_ivp_tasks(; endpoint::String = SPARQL_ENDPOINT_IVP)
+    url = endpoint * "?query=" * HTTP.escapeuri(SPARQL_QUERY_IVP)
 
     response = HTTP.get(
         url;

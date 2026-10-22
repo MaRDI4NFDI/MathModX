@@ -1,10 +1,12 @@
 # =======================================================
 # Extract input variables, output variables, parameters,
-# constant and formulas from a computational task available 
-# at the MaRDI portal that corresponds to a (set of coupled) 
-# inital value problem(s) (IVP/s), i.e., a (set of coupled) 
-# ordinary differential equation(s) (ODE/s) with corresponding
-# initial condition(s)
+# constants, initial values and right-hand sides of the ODEs
+# from a computational task available at the MaRDI portal that
+# corresponds to a (set of coupled) initial value problem(s)
+# (IVP/s), i.e., a (set of coupled) ordinary differential
+# equation(s) (ODE/s) with corresponding initial condition(s).
+# The ODEs are then solved numerically (ModelingToolkit +
+# OrdinaryDiffEq) and the solution is plotted.
 # 
 # Examples
 # =====================================================================
