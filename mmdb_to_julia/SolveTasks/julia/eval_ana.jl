@@ -194,7 +194,7 @@ function evaluate_solution(
     # For each solution with a compiled function, resolve every one
     # of its symbols to a role (parameter value, input axis, or
     # unused output placeholder) using the "symbol represents" QID
-    # gathered by get_solutions.jl, evaluate the compiled function
+    # gathered by get_formulas_ana.jl, evaluate the compiled function
     # over the full input grid, and plot the result:
     #   1D (one varying input)  -> curve plot
     #   2D (two varying inputs) -> heat map

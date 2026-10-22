@@ -19,7 +19,7 @@ include("get_constants.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
 include("get_constraints.jl")
-include("get_solutions.jl")
+include("get_formulas_ana.jl")
 include("latex_to_function.jl")
 include("eval_ana.jl")
 
