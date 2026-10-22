@@ -289,20 +289,40 @@ function evaluate_ivp(
     time_axis = string(time_inp.label,
         haskey(sym_text, time_inp.qid) ? string(" : ", sym_text[time_inp.qid]) : "")
 
-    caption_parts = String[]
-    for con in constants
-        push!(caption_parts, string(get(sym_text, con.qid, con.label), " = ", const_value[con.qid]))
-    end
+    # Constants: small annotations in the lower right corner of the plot
+    # (as in eval_ana.jl), "<name> : <symbol> = <value>"
+    const_lines = [
+        string(
+            safe_symbol(con.label),
+            haskey(sym_text, con.qid) ? string(" : ", sym_text[con.qid]) : "",
+            " = ", const_value[con.qid]
+        )
+        for con in constants
+    ]
+
+    # single-valued parameters join the constants in the corner
     for par in parameters
         par === sweep_par && continue
         par.qid in rhs_param_qids || continue
-        push!(caption_parts, string(get(sym_text, par.qid, par.label), " = ", first(par.values)))
+        push!(const_lines, string(get(sym_text, par.qid, par.label), " = ", first(par.values)))
     end
+    # Initial conditions go into the legend, next to the output labels
+    # (a swept initial value is shown in the sweep legend instead).
+    legend_labels = String[]
     for (k, key) in enumerate(state_keys)
-        sweep_par !== nothing && initial_item[key].qid == sweep_par.qid && continue
-        push!(caption_parts, string(get(sym_text, key, state_labels[k]), "(0) = ", initial_value(key, nothing)))
+        if sweep_par !== nothing && initial_item[key].qid == sweep_par.qid
+            push!(legend_labels, state_labels[k])
+        else
+            push!(legend_labels, string(state_labels[k], " : ",
+                get(sym_text, key, state_labels[k]), "(0) = ", initial_value(key, nothing)))
+        end
     end
-    caption = join(caption_parts, ",   ")
+    # secondary title: the ODEs (converted formulas, as for analytical solutions)
+    caption = join(
+        [haskey(rhs, :converted_formula) && rhs.converted_formula !== nothing ?
+            rhs.converted_formula : string(rhs.formula) for rhs in rhs_list],
+        ",   "
+    )
 
     if length(runs) == 1
         run = only(runs)
@@ -313,7 +333,15 @@ function evaluate_ivp(
             bottom_margin = 5Plots.mm, top_margin = 8Plots.mm
         )
         for (k, lab) in enumerate(state_labels)
-            plot!(plt, run.t, run.y[k]; label = lab, lw = 2)
+            plot!(plt, run.t, run.y[k]; label = legend_labels[k], lw = 2)
+        end
+        if !isempty(const_lines)
+            finite_y = filter(isfinite, vcat(run.y...))
+            y_min, y_max = extrema(finite_y)
+            annotate_parameters!(
+                plt, const_lines,
+                t1 - 0.03 * (t1 - t0), y_min, 0.06 * (y_max - y_min)
+            )
         end
         plt = with_title_rows(plt, task_label, caption)
     else
@@ -327,12 +355,20 @@ function evaluate_ivp(
         for (k, lab) in enumerate(state_labels)
             sp = plot(
                 xlabel = k == length(state_labels) ? time_axis : "",
-                ylabel = lab, xlims = (t0, t1),
+                ylabel = legend_labels[k], xlims = (t0, t1),
                 guidefontsize = 7, legend = k == 1 ? :topright : false,
                 legendfontsize = 6, framestyle = :box
             )
             for run in runs
                 plot!(sp, run.t, run.y[k]; lw = 2, label = string(par_text, "=", run.parameter_value))
+            end
+            if k == length(state_labels) && !isempty(const_lines)
+                finite_y = filter(isfinite, vcat((run.y[k] for run in runs)...))
+                y_min, y_max = extrema(finite_y)
+                annotate_parameters!(
+                    sp, const_lines,
+                    t1 - 0.03 * (t1 - t0), y_min, 0.06 * (y_max - y_min)
+                )
             end
             push!(panels, sp)
         end
