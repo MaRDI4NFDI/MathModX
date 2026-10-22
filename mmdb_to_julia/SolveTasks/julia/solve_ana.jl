@@ -164,7 +164,7 @@ function solve_ana(qid::String)
 	# them to (compilable) Julia functions
     # =====================================
     println("Analytical solutions (Q6775641):")
-    solutions = get_solutions(api, qid)
+    solutions = get_formulas_ana(api, qid)
     compiled_solutions = NamedTuple[]
     for (i,sol) in enumerate(solutions)
         println("$i: ", sol.label, " (", sol.qid, ")")

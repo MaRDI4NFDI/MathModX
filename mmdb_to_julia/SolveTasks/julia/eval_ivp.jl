@@ -13,10 +13,10 @@ include("eval_ana.jl")
 #
 #   * the independent variable (time) is the single input with a range;
 #     its [min, max] and number of values give tspan and the output times
-#   * each right-hand side is a LaTeX equation like  \frac{dS}{dt} = -\beta S I
+#   * each governing equation is a LaTeX equation like  \frac{dS}{dt} = -\beta S I
 #     (compiled by latex_to_function); the symbol on the left-hand side
 #     (here S) is the state variable of that ODE
-#   * symbols of the right-hand sides are resolved through their
+#   * symbols of the governing equations are resolved through their
 #     "symbol represents" QIDs: time, state variable, parameter, constant
 #   * the initial value of each state is the item whose label is
 #     "Initial <state label>" (e.g. "Initial number of susceptible
@@ -78,16 +78,16 @@ function evaluate_ivp(
     inputs::Vector{<:NamedTuple},
     outputs::Vector{<:NamedTuple},
     initial_values::Vector{<:NamedTuple},
-    rhs_list::Vector{<:NamedTuple}
+    gov_list::Vector{<:NamedTuple}
 )
     global curve_plots_shown = 0
-    if isempty(rhs_list)
-        println("No right-hand sides of ODEs found; nothing to solve.")
+    if isempty(gov_list)
+        println("No governing equations found; nothing to solve.")
         return
     end
-    for rhs in rhs_list
-        if !haskey(rhs, :compiled_function) || rhs.compiled_function === nothing
-            println("Right-hand side ", rhs.label, " (", rhs.qid, ") could not be compiled; nothing to solve.")
+    for gov in gov_list
+        if !haskey(gov, :compiled_function) || gov.compiled_function === nothing
+            println("Governing equation ", gov.label, " (", gov.qid, ") could not be compiled; nothing to solve.")
             return
         end
     end
@@ -108,11 +108,11 @@ function evaluate_ivp(
 
     state_keys   = String[]
     state_labels = String[]
-    for rhs in rhs_list
-        s = ode_state_symbol(rhs.formula, rhs.symbols)
+    for gov in gov_list
+        s = ode_state_symbol(gov.formula, gov.symbols)
         if s === nothing
-            error("Right-hand side \"", rhs.label, "\" (", rhs.qid, "): cannot find the differentiated ",
-                  "variable on the left-hand side of: ", rhs.formula)
+            error("Governing equation \"", gov.label, "\" (", gov.qid, "): cannot find the differentiated ",
+                  "variable on the left-hand side of: ", gov.formula)
         end
         key = state_key(s)
         key in state_keys && error("Two ODEs for the same variable (", s.symbol, ").")
@@ -140,7 +140,7 @@ function evaluate_ivp(
         initial_item[key] = ini
     end
 
-    # ---------------- resolve the symbols of every RHS ------------------
+    # ---------------- resolve the symbols of every governing equation ---
     param_qids = Set(par.qid for par in parameters)
     const_value = Dict{String,Float64}()
     for con in constants
@@ -152,9 +152,9 @@ function evaluate_ivp(
     end
 
     roles = Vector{Vector{Tuple{Symbol,String}}}()
-    for rhs in rhs_list
+    for gov in gov_list
         r = Tuple{Symbol,String}[]
-        for s in rhs.symbols
+        for s in gov.symbols
             qid = s.represents_qid
             if qid !== nothing && qid == time_inp.qid
                 push!(r, (:time, qid))
@@ -165,7 +165,7 @@ function evaluate_ivp(
             elseif qid !== nothing && haskey(const_value, qid)
                 push!(r, (:constant, qid))
             else
-                error("Right-hand side \"", rhs.label, "\": cannot resolve symbol ", s.symbol,
+                error("Governing equation \"", gov.label, "\": cannot resolve symbol ", s.symbol,
                       " to time, a state variable, a parameter or a constant.")
             end
         end
@@ -182,21 +182,21 @@ function evaluate_ivp(
         state_syms[key] = only(@variables $name(t))
     end
 
-    # Parameters are either used in a right-hand side (-> MTK parameter) or
+    # Parameters are either used in a governing equation (-> MTK parameter) or
     # are the initial value of a state (-> initial condition). MTK rejects
     # values for parameters it does not contain, so any other parameter is
     # ignored.
-    rhs_param_qids = Set(id for r in roles for (kind, id) in r if kind == :parameter)
+    gov_param_qids = Set(id for r in roles for (kind, id) in r if kind == :parameter)
     initial_param_qids = Set(ini.qid for ini in values(initial_item))
-    used_param_qids = union(rhs_param_qids, initial_param_qids)
+    used_param_qids = union(gov_param_qids, initial_param_qids)
     unused = [par.label for par in parameters if !(par.qid in used_param_qids)]
-    isempty(unused) || println("Note: parameter(s) used neither in a right-hand side nor as an initial value are ignored: ", join(unused, ", "))
+    isempty(unused) || println("Note: parameter(s) used neither in a governing equation nor as an initial value are ignored: ", join(unused, ", "))
     parameters = [par for par in parameters if par.qid in used_param_qids]
     param_by_qid = Dict(par.qid => par for par in parameters)
 
     param_syms = Dict{String,Any}()
     for par in parameters
-        par.qid in rhs_param_qids || continue
+        par.qid in gov_param_qids || continue
         pname = safe_symbol(par.label)
         param_syms[par.qid] = only(@parameters $pname)
     end
@@ -212,7 +212,7 @@ function evaluate_ivp(
 
     function build_equations()
         eqs = Equation[]
-        for (k, rhs) in enumerate(rhs_list)
+        for (k, gov) in enumerate(gov_list)
             args = Any[]
             for r in roles[k]
                 kind, id = r
@@ -226,7 +226,7 @@ function evaluate_ivp(
                     push!(args, const_value[id])
                 end
             end
-            rhs_expr = Base.invokelatest(rhs.compiled_function, args...)
+            rhs_expr = Base.invokelatest(gov.compiled_function, args...)
             push!(eqs, D(state_syms[state_keys[k]]) ~ rhs_expr)
         end
         return eqs
@@ -261,7 +261,7 @@ function evaluate_ivp(
 
         u0 = [state_syms[k] => initial_value(k, pv) for k in state_keys]
         pm = Pair[param_syms[par.qid] => (par === sweep_par ? pv : first(par.values))
-                  for par in parameters if par.qid in rhs_param_qids]
+                  for par in parameters if par.qid in gov_param_qids]
 
         prob = new_mtk ?
             ODEProblem(sys, vcat(u0, pm), (t0, t1)) :
@@ -283,7 +283,7 @@ function evaluate_ivp(
     # LaTeX symbols as shown in the plot (backslash-free, see eval_ana.jl)
     tex(s) = latex_to_julia(s; verbose = false)
     sym_text = Dict{String,String}()
-    for (k, rhs) in enumerate(rhs_list), (s, r) in zip(rhs.symbols, roles[k])
+    for (k, gov) in enumerate(gov_list), (s, r) in zip(gov.symbols, roles[k])
         haskey(sym_text, r[2]) || (sym_text[r[2]] = tex(s.symbol))
     end
 
@@ -304,7 +304,7 @@ function evaluate_ivp(
     # single-valued parameters join the constants in the corner
     for par in parameters
         par === sweep_par && continue
-        par.qid in rhs_param_qids || continue
+        par.qid in gov_param_qids || continue
         push!(const_lines, string(get(sym_text, par.qid, par.label), " = ", first(par.values)))
     end
     # Initial conditions go into the legend, next to the output labels
@@ -320,8 +320,8 @@ function evaluate_ivp(
     end
     # secondary title: the ODEs (converted formulas, as for analytical solutions)
     caption = join(
-        [haskey(rhs, :converted_formula) && rhs.converted_formula !== nothing ?
-            rhs.converted_formula : string(rhs.formula) for rhs in rhs_list],
+        [haskey(gov, :converted_formula) && gov.converted_formula !== nothing ?
+            gov.converted_formula : string(gov.formula) for gov in gov_list],
         ",   "
     )
 

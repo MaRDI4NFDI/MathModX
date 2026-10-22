@@ -1,6 +1,6 @@
 include("wikibase_helpers.jl")
 
-function get_solutions(
+function get_formulas_ana(
     api::String,
     qid::String;
     lang::String = "en"

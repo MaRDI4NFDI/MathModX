@@ -1,6 +1,6 @@
 # =======================================================
 # Extract input variables, output variables, parameters,
-# constants, initial values and right-hand sides of the ODEs
+# constants, initial values and governing equations (the ODEs)
 # from a computational task available at the MaRDI portal that
 # corresponds to a (set of coupled) initial value problem(s)
 # (IVP/s), i.e., a (set of coupled) ordinary differential
@@ -122,26 +122,26 @@ function solve_ivp(qid::String)
     initial_values = get_values_ivp(api, qid)
 
     # ====================================
-    # Get right-hand sides of the ODE(s)
+    # Get governing equations (the ODEs)
     # ====================================
-    println("Right-hand sides of the ODE(s) (Q6775744):")
-    rhs_list = get_formulas_ivp(api, qid)
-    if isempty(rhs_list)
+    println("Governing equations (Q7270342):")
+    gov_list = get_formulas_ivp(api, qid)
+    if isempty(gov_list)
         println("-> none found")
     end
-    compiled_rhs = NamedTuple[]
-    for (i, rhs) in enumerate(rhs_list)
-        println("$i: ", rhs.label, " (", rhs.qid, ")")
-        if rhs.formula === nothing
+    compiled_gov = NamedTuple[]
+    for (i, gov) in enumerate(gov_list)
+        println("$i: ", gov.label, " (", gov.qid, ")")
+        if gov.formula === nothing
             println("  defining formula: <not found>")
         else
-            println("  defining formula: ", rhs.formula)
+            println("  defining formula: ", gov.formula)
         end
-        if isempty(rhs.symbols)
+        if isempty(gov.symbols)
             println("  symbols: <none found>")
         else
             println("  symbols:")
-            for s in rhs.symbols
+            for s in gov.symbols
                 represents_str = s.represents_label === nothing ?
                     "<not specified>" :
                     string(s.represents_label, " (", s.represents_qid, ")")
@@ -149,18 +149,18 @@ function solve_ivp(qid::String)
             end
         end
 
-        if rhs.formula === nothing || isempty(rhs.symbols)
+        if gov.formula === nothing || isempty(gov.symbols)
             println("  (skipping compilation: formula or symbols missing)")
-            push!(compiled_rhs, rhs)
+            push!(compiled_gov, gov)
             continue
         end
 
         compiled_function, _, converted_formula =
-            latex_to_function(rhs.formula, [s.symbol for s in rhs.symbols], rhs.label)
-        push!(compiled_rhs, merge(rhs, (compiled_function = compiled_function,
+            latex_to_function(gov.formula, [s.symbol for s in gov.symbols], gov.label)
+        push!(compiled_gov, merge(gov, (compiled_function = compiled_function,
                                         converted_formula = converted_formula)))
     end
-    rhs_list = compiled_rhs
+    gov_list = compiled_gov
     println()
 
     # ============================================
@@ -174,7 +174,7 @@ function solve_ivp(qid::String)
         inputs,
         outputs,
         initial_values,
-        rhs_list
+        gov_list
     )
 
 #    return (
@@ -184,6 +184,6 @@ function solve_ivp(qid::String)
 #        inputs = inputs,
 #        outputs = outputs,
 #        initial_values = initial_values,
-#        rhs = rhs_list
+#        gov = gov_list
 #    );
 end

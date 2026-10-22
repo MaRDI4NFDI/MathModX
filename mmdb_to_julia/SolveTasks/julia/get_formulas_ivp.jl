@@ -1,8 +1,8 @@
 include("wikibase_helpers.jl")
 
-# Right-hand sides of the ODE(s) of an initial value problem.
+# Governing equations (the ODEs) of an initial value problem.
 # They are recognized by the qualifier "object has role" =
-# "right-hand-side of an ODE". Each right-hand side is an item with a
+# "governing equation". Each governing equation is an item with a
 # LaTeX "defining formula" and "in defining formula" symbols, exactly like
 # analytical solutions.
 function get_formulas_ivp(
@@ -15,7 +15,7 @@ function get_formulas_ivp(
     result = statements_with_role(
         api,
         entity;
-        role_label = "right-hand-side of an ODE",
+        role_label = "governing equation",
         lang = lang
     )
 
@@ -41,18 +41,18 @@ function get_formulas_ivp(
 
     return [
         begin
-            rhs_entity = wb_get_entity_claims(api, object_qid)
+            gov_entity = wb_get_entity_claims(api, object_qid)
 
             formula = get_string_claim(
                 api,
-                rhs_entity;
+                gov_entity;
                 property_label = "defining formula",
                 lang = lang
             )
 
             symbols = get_string_claims_with_qualifier_entity(
                 api,
-                rhs_entity;
+                gov_entity;
                 property_label = "in defining formula",
                 qualifier_label = "symbol represents",
                 lang = lang
