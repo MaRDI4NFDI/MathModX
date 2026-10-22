@@ -1,4 +1,4 @@
-include("wikibase_helpers.jl")
+include("helpers_wikibase.jl")
 
 # Governing equations (the ODEs) of an initial value problem.
 # They are recognized by the qualifier "object has role" =

@@ -1,4 +1,4 @@
-include("wikibase_helpers.jl")
+include("helpers_wikibase.jl")
 
 function get_constraints(
     api::String,

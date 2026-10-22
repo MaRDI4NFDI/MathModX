@@ -1,0 +1,89 @@
+# =======================================================
+# Plotting helpers shared by the analytical-solution branch
+# (eval_ana.jl) and the initial-value-problem branch
+# (eval_ivp.jl)
+# =======================================================
+using Plots
+using Dates
+gr()
+Plots.default(dpi = 300)  # export PNGs at a much higher resolution
+
+# Number of curve plots (1D) displayed by the last call of
+# evaluate_solution / evaluate_ivp. Curve plots do not pause for [ENTER] themselves; the
+# run_all_*.jl script pauses after the task if this is > 0. (Heat maps
+# still pause after each plot.)
+curve_plots_shown = 0
+
+# ======================================================================
+# Turn a human-readable label into a clean identifier for display.
+# (Symbolics.@parameters/@variables with $-interpolation don't actually
+# require valid Julia syntax in the name since they bypass the parser --
+# but a readable name makes the printed system, and filenames, useful.)
+# ======================================================================
+
+function safe_symbol(label::String)
+    cleaned = replace(strip(label), r"[^A-Za-z0-9_]+" => "_")
+    cleaned = replace(cleaned, r"_+" => "_")
+    cleaned = strip(cleaned, '_')
+    isempty(cleaned) && (cleaned = "x")
+    occursin(r"^[0-9]", cleaned) && (cleaned = "_" * cleaned)
+    return Symbol(cleaned)
+end
+
+# ======================================================================
+# Add a second, smaller-font title row above a plot, as its own blank
+# subplot (no axes/data), so it can never overlap the plot's own data --
+# unlike an annotation placed at a data coordinate, or Plots' own
+# multi-line `title`, which can't mix font sizes.
+# ======================================================================
+
+function blank_text_row(text_str::String, fontsize::Int)
+    return plot(
+        xlims = (0, 1), ylims = (0, 1),
+        grid = false, showaxis = false, ticks = false, legend = false,
+        annotations = (0.5, 0.5, Plots.text(text_str, fontsize, :center)),
+        top_margin = 0Plots.mm, bottom_margin = 0Plots.mm
+    )
+end
+
+# Thin footer row: date in the lower left corner, time in the lower right
+# corner, both in small script.
+function footer_row()
+    stamp = Dates.now()
+    return plot(
+        xlims = (0, 1), ylims = (0, 1),
+        grid = false, showaxis = false, ticks = false, legend = false,
+        annotations = [
+            (0.0, 0.5, Plots.text(Dates.format(stamp, "yyyy-mm-dd"), 5, :left)),
+            (1.0, 0.5, Plots.text(Dates.format(stamp, "HH:MM:SS"), 5, :right))
+        ],
+        top_margin = 0Plots.mm, bottom_margin = 0Plots.mm
+    )
+end
+
+function with_title_rows(plt, label_text::String, formula_text::String; figsize = nothing)
+    extra = figsize === nothing ? NamedTuple() : (size = figsize,)
+
+    isempty(formula_text) && return plot(
+        blank_text_row(label_text, 9), plt, footer_row();
+        layout = Plots.grid(3, 1, heights = [0.08, 0.89, 0.03]), extra...
+    )
+
+    return plot(
+        blank_text_row(label_text, 9), blank_text_row(formula_text, 6), plt, footer_row();
+        layout = Plots.grid(4, 1, heights = [0.08, 0.06, 0.83, 0.03]), extra...
+    )
+end
+
+# ======================================================================
+# Stack small annotation lines in a plot's lower right corner: x_pos is
+# the right edge, y_base the bottom, dy the vertical spacing (all in data
+# coordinates). The first line ends up topmost.
+# ======================================================================
+
+function annotate_parameters!(plt, lines, x_pos, y_base, dy)
+    n = length(lines)
+    for (k, line) in enumerate(lines)
+        annotate!(plt, x_pos, y_base + (n - k + 1) * dy, text(line, 6, :right))
+    end
+end

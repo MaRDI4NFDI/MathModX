@@ -9,14 +9,10 @@
 # through the plots in turn.
 # =======================================================
 
-using HTTP
-using JSON3
-
+include("helpers_sparql.jl")
 include("solve_ana.jl")
 
-const SPARQL_ENDPOINT = "http://query.portal.mardi4nfdi.de/sparql"
-
-const SPARQL_QUERY = """
+const SPARQL_QUERY_ANA = """
 
 # Thanks to Aurela Shehu (WIAS)
 SELECT DISTINCT ?computational_taskLabel ?computational_task ?analytical_solutionLabel ?analytical_solution
@@ -37,40 +33,10 @@ ORDER BY ?computational_taskLabel
 """
 
 # ------------------------------------------------------------
-# Run the SPARQL query and return a Vector of
-# (qid, label) for every distinct computational task found,
-# in the order they first appear.
+# (qid, label) of every computational task with an analytical solution
 # ------------------------------------------------------------
-function find_tasks_with_analytical_solutions(; endpoint::String = SPARQL_ENDPOINT)
-    url = endpoint * "?query=" * HTTP.escapeuri(SPARQL_QUERY)
-
-    response = HTTP.get(
-        url;
-        headers = ["Accept" => "application/sparql-results+json"]
-    )
-    body = JSON3.read(String(response.body))
-
-    bindings = body[:results][:bindings]
-
-    tasks = NamedTuple{(:qid, :label),Tuple{String,String}}[]
-    seen = Set{String}()
-
-    for b in bindings
-        uri = String(b[:computational_task][:value])
-        m = match(r"Q[0-9]+$", uri)
-        m === nothing && continue
-        qid = m.match
-
-        qid in seen && continue
-        push!(seen, qid)
-
-        label = haskey(b, :computational_taskLabel) ?
-            String(b[:computational_taskLabel][:value]) : qid
-
-        push!(tasks, (qid = qid, label = label))
-    end
-
-    return tasks
+function find_tasks_with_analytical_solutions()
+    return find_tasks_by_query(SPARQL_QUERY_ANA, :computational_task, :computational_taskLabel)
 end
 
 # ------------------------------------------------------------

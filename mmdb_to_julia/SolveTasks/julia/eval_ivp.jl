@@ -5,7 +5,8 @@ using Plots
 
 # helpers shared with the analytical-solution branch
 # (safe_symbol, with_title_rows, ...)
-include("eval_ana.jl")
+include("helpers_plot.jl")
+include("latex_to_julia.jl")
 
 # ======================================================================
 # Solve an initial value problem (a set of coupled first-order ODEs)

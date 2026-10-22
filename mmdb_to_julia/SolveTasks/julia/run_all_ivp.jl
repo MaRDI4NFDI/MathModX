@@ -9,12 +9,8 @@
 # through the plots in turn.
 # =======================================================
 
-using HTTP
-using JSON3
-
+include("helpers_sparql.jl")
 include("solve_ivp.jl")
-
-const SPARQL_ENDPOINT_IVP = "http://query.portal.mardi4nfdi.de/sparql"
 
 const SPARQL_QUERY_IVP = """
 
@@ -30,40 +26,10 @@ ORDER BY ?ComputationalTaskLabel
 """
 
 # ------------------------------------------------------------
-# Run the SPARQL query and return a Vector of
-# (qid, label) for every distinct computational task found,
-# in the order they first appear.
+# (qid, label) of every computational task corresponding to an IVP
 # ------------------------------------------------------------
-function find_ivp_tasks(; endpoint::String = SPARQL_ENDPOINT_IVP)
-    url = endpoint * "?query=" * HTTP.escapeuri(SPARQL_QUERY_IVP)
-
-    response = HTTP.get(
-        url;
-        headers = ["Accept" => "application/sparql-results+json"]
-    )
-    body = JSON3.read(String(response.body))
-
-    bindings = body[:results][:bindings]
-
-    tasks = NamedTuple{(:qid, :label),Tuple{String,String}}[]
-    seen = Set{String}()
-
-    for b in bindings
-        uri = String(b[:ComputationalTask][:value])
-        m = match(r"Q[0-9]+$", uri)
-        m === nothing && continue
-        qid = m.match
-
-        qid in seen && continue
-        push!(seen, qid)
-
-        label = haskey(b, :ComputationalTaskLabel) ?
-            String(b[:ComputationalTaskLabel][:value]) : qid
-
-        push!(tasks, (qid = qid, label = label))
-    end
-
-    return tasks
+function find_ivp_tasks()
+    return find_tasks_by_query(SPARQL_QUERY_IVP, :ComputationalTask, :ComputationalTaskLabel)
 end
 
 # ------------------------------------------------------------
