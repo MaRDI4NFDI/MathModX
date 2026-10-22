@@ -1,9 +1,9 @@
 # =======================================================
 # Find every computational task in MathModDB that has an
 # analytical (=exact) solution (via the MaRDI SPARQL query 
-# service), then run solve_exact(...) for each one in turn.
+# service), then run solve_ana(...) for each one in turn.
 #
-# Note: solve_exact() itself pauses with "Press [ENTER] to
+# Note: solve_ana() itself pauses with "Press [ENTER] to
 # continue/finish" between plots, so running this still
 # requires pressing Enter through each task's plots in turn.
 # =======================================================
@@ -73,7 +73,7 @@ function find_tasks_with_analytical_solutions(; endpoint::String = SPARQL_ENDPOI
 end
 
 # ------------------------------------------------------------
-# Run solve_exact(...) for every task found, continuing past
+# Run solve_ana(...) for every task found, continuing past
 # individual failures.
 # ------------------------------------------------------------
 function run_all_analytical_solutions()
@@ -95,7 +95,7 @@ function run_all_analytical_solutions()
         println("Task $i/", length(tasks), ": ", t.label, " (", t.qid, ")")
         println(repeat("=", 60))
         try
-            solve_exact(t.qid)
+            solve_ana(t.qid)
         catch err
             println("ERROR while running ", t.qid, ": ", err)
         end

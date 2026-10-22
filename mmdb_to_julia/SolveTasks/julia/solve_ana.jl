@@ -6,13 +6,13 @@
 # Examples
 # =====================================================================
 # include("solve_ana.jl") # read this file and define the functions
-# solve_exact("Q6775627") # Kirsch plate-with-hole
-# solve_exact("Q6830767") # rotating cylinders
-# solve_exact("Q6821156") # determine frequency of a pendulum (small angle)
-# solve_exact("Q6821442") # determine length of a pendulum (small angle)
-# solve_exact("Q6821441") # determine period of a pendulum (small angle)
-# solve_exact("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
-# solve_exact("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
+# solve_ana("Q6775627") # Kirsch plate-with-hole
+# solve_ana("Q6830767") # rotating cylinders
+# solve_ana("Q6821156") # determine frequency of a pendulum (small angle)
+# solve_ana("Q6821442") # determine length of a pendulum (small angle)
+# solve_ana("Q6821441") # determine period of a pendulum (small angle)
+# solve_ana("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
+# solve_ana("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
 # =====================================================================
 include("get_parameters.jl")
 include("get_constants.jl")
@@ -28,7 +28,7 @@ include("eval_ana.jl")
 # ==========================
 const api = "https://portal.mardi4nfdi.de/w/api.php"
 
-function solve_exact(qid::String)
+function solve_ana(qid::String)
     println()
     println("API of MathModDB knowledge graph:")
     println("-> ", api)

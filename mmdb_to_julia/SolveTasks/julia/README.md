@@ -21,7 +21,7 @@ include("solve_ana.jl")
 and for e.g. the Kirsch solutions to the "plate with a hole" problem, run inside Julia
 
 ```julia
-solve_exact("Q6775627") 
+solve_ana("Q6775627") 
 ```
 Alternatively, you can also ask for all the available solutions and run each one in turn
 
