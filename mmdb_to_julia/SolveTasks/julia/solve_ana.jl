@@ -56,12 +56,14 @@ function solve_exact(qid::String)
     end
     println()
 
-    if length(parameters) > 1
+    # Several parameters are allowed, but only ONE of them may have more
+    # than one value (that one is swept to give comparison curves).
+    multi_valued = [p for p in parameters if length(p.values) > 1]
+    if length(multi_valued) > 1
         error(
-            "Model has ", length(parameters), " parameters (",
-            join([p.label for p in parameters], ", "),
-            "); at most one parameter is allowed per model. ",
-            "Additional parameters should be converted to constants on the portal."
+            "Parameters ", join([string(p.label, " (", length(p.values), " values)") for p in multi_valued], ", "),
+            " have more than one value; at most one parameter may have several values. ",
+            "The others must have exactly one value."
         )
     end
 

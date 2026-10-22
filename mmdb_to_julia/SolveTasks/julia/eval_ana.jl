@@ -55,6 +55,16 @@ function evaluate_solution(
         param_values[par.qid]      = isempty(par.values) ? nothing : first(par.values)
     end
 
+    # The (at most one) parameter with several values is swept to give
+    # comparison curves; all other parameters have exactly one value.
+    sweep_par = nothing
+    for par in parameters
+        if length(par.values) > 1
+            sweep_par === nothing || error("Only one parameter may have several values.")
+            sweep_par = par
+        end
+    end
+
 	# Constants (distinct from parameters: tagged @constants, not
 	# @parameters). @constants requires an assigned value at creation
 	# time, so a missing value gets a 0.0 placeholder symbolically --
@@ -158,7 +168,7 @@ function evaluate_solution(
             println("Warning: constraint ", con.label, " (", con.qid, ") ignored: ", con_reason)
             continue
         end
-        push!(resolved_constraints, (con.compiled_function, con_roles))
+        push!(resolved_constraints, (con.compiled_function, con_roles, [s.represents_qid for s in con.symbols]))
     end
 
     # ------------------------------------------------------------
@@ -287,7 +297,8 @@ function evaluate_solution(
         # this is either empty or a single "<name> : <symbol> = <value(s)>"
         # line. Used for the legend only in the single-value case -- see
         # the sweep handling in the 1D branch below for multiple values.
-        parameter_legend = isempty(param_lines) ? "" : first(param_lines)
+        parameter_legend = isempty(param_lines) ? "" : join(param_lines, ",  ")
+        param_line_list = param_lines
 
         const_lines = [
             string(
@@ -306,14 +317,14 @@ function evaluate_solution(
             # and that parameter has more than one value, plot one curve per
             # value instead of a single curve -- each a different color
             # (Plots' default palette cycling), labeled with its value.
-            param_role_idx = isempty(parameters) ? nothing : findfirst(r -> r[1] == :parameter, roles)
-            sweep_values = param_role_idx === nothing ?
-                Float64[] : get(param_value_lists, parameters[1].qid, Float64[])
+            param_role_idx = sweep_par === nothing ? nothing :
+                findfirst(s -> s.represents_qid == sweep_par.qid, sol.symbols)
+            sweep_values = param_role_idx === nothing ? Float64[] : sweep_par.values
 
             if length(sweep_values) > 1
                 param_symbol_text = get(
-                    param_symbol_by_qid, parameters[1].qid,
-                    string(param_syms[parameters[1].qid])
+                    param_symbol_by_qid, sweep_par.qid,
+                    string(param_syms[sweep_par.qid])
                 )
 
                 plt = plot(
@@ -323,7 +334,7 @@ function evaluate_solution(
                     guidefontsize = 8,
                     legend = :topright,
                     legendfontsize = 6,
-                    legend_title = parameters[1].label,
+                    legend_title = sweep_par.label,
                     legendtitlefontsize = 6,
                     framestyle = :box,
                     left_margin = 10Plots.mm,
@@ -337,7 +348,7 @@ function evaluate_solution(
                     these_roles = copy(roles)
                     these_roles[param_role_idx] = (:parameter, v)
                     these_values = map(grid) do coords
-                        if !constraints_hold(resolved_constraints, coords; param_value = v)
+                        if !constraints_hold(resolved_constraints, coords; sweep_qid = sweep_par.qid, sweep_value = v)
                             NaN
                         else
                             args = [resolve_arg(role, coords) for role in these_roles]
@@ -405,9 +416,13 @@ function evaluate_solution(
             # Constants as small annotations stacked in the lower right corner
             # (the parameter, if any, is already in the legend above -- either
             # as parameter_legend or as the per-curve sweep labels).
-            if !isempty(const_lines)
+            # (in the sweep case the other, single-valued parameters join them)
+            ann_lines = length(sweep_values) > 1 ?
+                vcat([l for (par, l) in zip(parameters, param_line_list) if par !== sweep_par], const_lines) :
+                const_lines
+            if !isempty(ann_lines)
                 annotate_parameters!(
-                    plt, const_lines,
+                    plt, ann_lines,
                     x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
                 )
             end
@@ -562,17 +577,17 @@ end
 # ======================================================================
 # True if the grid point `coords` satisfies every resolved constraint.
 # Each entry is (predicate, roles), roles as from resolve_roles. If
-# `param_value` is given it replaces the value of any :parameter role
-# (used when sweeping the parameter). Predicates are built with eval, so
+# `sweep_qid`/`sweep_value` are given they replace the value of the
+# :parameter role representing that parameter (used when sweeping it). Predicates are built with eval, so
 # they are called via invokelatest.
 # ======================================================================
 
-function constraints_hold(resolved_constraints, coords; param_value = nothing)
-    for (predicate, roles) in resolved_constraints
+function constraints_hold(resolved_constraints, coords; sweep_qid = nothing, sweep_value = nothing)
+    for (predicate, roles, qids) in resolved_constraints
         args = [
-            (param_value !== nothing && role[1] == :parameter) ?
-                param_value : resolve_arg(role, coords)
-            for role in roles
+            (sweep_qid !== nothing && roles[k][1] == :parameter && qids[k] == sweep_qid) ?
+                sweep_value : resolve_arg(roles[k], coords)
+            for k in eachindex(roles)
         ]
         Base.invokelatest(predicate, args...) === true || return false
     end

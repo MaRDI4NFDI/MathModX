@@ -21,7 +21,8 @@ include("eval_ana.jl")
 #   * the initial value of each state is the item whose label is
 #     "Initial <state label>" (e.g. "Initial number of susceptible
 #     individuals" for "number of susceptible individuals")
-#   * a parameter with several values gives one solution per value
+#   * several parameters are allowed; at most ONE of them may have several
+#     values, which gives one solution per value
 # ======================================================================
 
 # --- helpers ----------------------------------------------------------
@@ -172,10 +173,19 @@ function evaluate_ivp(
         state_syms[key] = only(@variables $name(t))
     end
 
-    param_sym = nothing
-    if !isempty(parameters)
-        pname = safe_symbol(parameters[1].label)
-        param_sym = only(@parameters $pname)
+    param_syms = Dict{String,Any}()
+    for par in parameters
+        pname = safe_symbol(par.label)
+        param_syms[par.qid] = only(@parameters $pname)
+    end
+
+    # the (at most one) parameter with several values: one solution per value
+    sweep_par = nothing
+    for par in parameters
+        if length(par.values) > 1
+            sweep_par === nothing || error("Only one parameter may have several values.")
+            sweep_par = par
+        end
     end
 
     function build_equations()
@@ -189,7 +199,7 @@ function evaluate_ivp(
                 elseif kind == :state
                     push!(args, state_syms[id])
                 elseif kind == :parameter
-                    push!(args, param_sym)
+                    push!(args, param_syms[id])
                 else
                     push!(args, const_value[id])
                 end
@@ -208,7 +218,7 @@ function evaluate_ivp(
     # println()
 
     # ---------------- solve (one run per parameter value) ---------------
-    param_values = isempty(parameters) ? Union{Float64,Nothing}[nothing] : parameters[1].values
+    param_values = sweep_par === nothing ? Union{Float64,Nothing}[nothing] : sweep_par.values
     new_mtk = isdefined(ModelingToolkit, :mtkcompile)   # MTK >= 10 ?
 
     runs = NamedTuple[]
@@ -220,7 +230,7 @@ function evaluate_ivp(
         sys = new_mtk ? ModelingToolkit.mtkcompile(sys) : ModelingToolkit.structural_simplify(sys)
 
         u0 = [state_syms[k] => initial_by_key[k] for k in state_keys]
-        pm = pv === nothing ? Pair[] : [param_sym => pv]
+        pm = Pair[param_syms[par.qid] => (par === sweep_par ? pv : first(par.values)) for par in parameters]
 
         prob = new_mtk ?
             ODEProblem(sys, vcat(u0, pm), (t0, t1)) :
@@ -253,8 +263,9 @@ function evaluate_ivp(
     for con in constants
         push!(caption_parts, string(get(sym_text, con.qid, con.label), " = ", const_value[con.qid]))
     end
-    if length(param_values) == 1 && !isempty(parameters)
-        push!(caption_parts, string(get(sym_text, parameters[1].qid, parameters[1].label), " = ", first(param_values)))
+    for par in parameters
+        par === sweep_par && continue
+        push!(caption_parts, string(get(sym_text, par.qid, par.label), " = ", first(par.values)))
     end
     for (k, key) in enumerate(state_keys)
         push!(caption_parts, string(get(sym_text, key, state_labels[k]), "(0) = ", initial_by_key[key]))
@@ -274,7 +285,7 @@ function evaluate_ivp(
         end
         plt = with_title_rows(plt, task_label, caption)
     else
-        par_text = get(sym_text, parameters[1].qid, parameters[1].label)
+        par_text = get(sym_text, sweep_par.qid, sweep_par.label)
         panels = []
         for (k, lab) in enumerate(state_labels)
             sp = plot(
