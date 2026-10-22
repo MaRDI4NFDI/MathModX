@@ -4,7 +4,7 @@ include("wikibase_helpers.jl")
 # They are recognized by the qualifier "object has role" =
 # "initial value of an ODE"; the numeric value is read from the
 # numeric-value qualifier of the same statement (as for parameters).
-function get_ivp_ode(
+function get_values_ivp(
     api::String,
     qid::String;
     lang::String = "en"

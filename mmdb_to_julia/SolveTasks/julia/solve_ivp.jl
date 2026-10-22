@@ -119,13 +119,13 @@ function solve_ivp(qid::String)
     # ==================================
     # Get initial values of the ODE(s)
     # ==================================
-    initial_values = get_ivp_ode(api, qid)
+    initial_values = get_values_ivp(api, qid)
 
     # ====================================
     # Get right-hand sides of the ODE(s)
     # ====================================
     println("Right-hand sides of the ODE(s) (Q6775744):")
-    rhs_list = get_rhs_ode(api, qid)
+    rhs_list = get_formulas_ivp(api, qid)
     if isempty(rhs_list)
         println("-> none found")
     end

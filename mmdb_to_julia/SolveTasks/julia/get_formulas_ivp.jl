@@ -5,7 +5,7 @@ include("wikibase_helpers.jl")
 # "right-hand-side of an ODE". Each right-hand side is an item with a
 # LaTeX "defining formula" and "in defining formula" symbols, exactly like
 # analytical solutions.
-function get_rhs_ode(
+function get_formulas_ivp(
     api::String,
     qid::String;
     lang::String = "en"
