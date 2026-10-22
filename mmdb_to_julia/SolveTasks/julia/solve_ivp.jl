@@ -1,6 +1,6 @@
 # =======================================================
 # Extract input variables, output variables, parameters,
-# constants, initial values and governing equations (the ODEs)
+# constants, initial conditions and governing equations (the ODEs)
 # from a computational task available at the MaRDI portal that
 # corresponds to a (set of coupled) initial value problem(s)
 # (IVP/s), i.e., a (set of coupled) ordinary differential
@@ -117,9 +117,46 @@ function solve_ivp(qid::String)
     println()
 
     # ==================================
-    # Get initial values of the ODE(s)
+    # Get initial conditions
     # ==================================
-    initial_values = get_values_ivp(api, qid)
+    println("Initial conditions:")
+    ic_list = get_values_ivp(api, qid)
+    if isempty(ic_list)
+        println("-> none found")
+    end
+    compiled_ic = NamedTuple[]
+    for (i, ic) in enumerate(ic_list)
+        println("$i: ", ic.label, " (", ic.qid, ")")
+        if ic.formula === nothing
+            println("  defining formula: <not found>")
+        else
+            println("  defining formula: ", ic.formula)
+        end
+        if isempty(ic.symbols)
+            println("  symbols: <none found>")
+        else
+            println("  symbols:")
+            for s in ic.symbols
+                represents_str = s.represents_label === nothing ?
+                    "<not specified>" :
+                    string(s.represents_label, " (", s.represents_qid, ")")
+                println("    ", s.symbol, " -> ", represents_str)
+            end
+        end
+
+        if ic.formula === nothing || isempty(ic.symbols)
+            println("  (skipping compilation: formula or symbols missing)")
+            push!(compiled_ic, ic)
+            continue
+        end
+
+        compiled_function, _, converted_formula =
+            latex_to_function(ic.formula, [s.symbol for s in ic.symbols], ic.label)
+        push!(compiled_ic, merge(ic, (compiled_function = compiled_function,
+                                      converted_formula = converted_formula)))
+    end
+    ic_list = compiled_ic
+    println()
 
     # ====================================
     # Get governing equations (the ODEs)
@@ -173,7 +210,7 @@ function solve_ivp(qid::String)
         constants,
         inputs,
         outputs,
-        initial_values,
+        ic_list,
         gov_list
     )
 
@@ -183,7 +220,7 @@ function solve_ivp(qid::String)
 #        parameters = parameters,
 #        inputs = inputs,
 #        outputs = outputs,
-#        initial_values = initial_values,
+#        initial_conditions = ic_list,
 #        gov = gov_list
 #    );
 end

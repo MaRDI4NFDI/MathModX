@@ -18,11 +18,11 @@ include("eval_ana.jl")
 #     (here S) is the state variable of that ODE
 #   * symbols of the governing equations are resolved through their
 #     "symbol represents" QIDs: time, state variable, parameter, constant
-#   * the initial value of each state is the item whose label is
-#     "Initial <state label>" (e.g. "Initial number of susceptible
-#     individuals" for "number of susceptible individuals"); its value
-#     comes from the parameter of the same QID, so an initial value can
-#     be the one multi-valued (swept) parameter
+#   * each initial condition is a formula such as S(0) = S_0 (role "initial
+#     condition"); the symbol representing a state variable is the quantity
+#     being initialised, the other symbols are parameters (the actual initial
+#     values), constants or time. A parameter in an initial condition can be
+#     the one multi-valued (swept) parameter
 #   * several parameters are allowed; at most ONE of them may have several
 #     values, which gives one solution per value
 # ======================================================================
@@ -59,13 +59,6 @@ function ode_state_symbol(formula::AbstractString, symbols)
     return nothing
 end
 
-normalize_label(x) = lowercase(strip(replace(String(x), r"\s+" => " ")))
-
-# "Initial number of susceptible individuals" -> "number of susceptible individuals"
-function strip_initial(label)
-    return replace(normalize_label(label), r"^initial( value of| value)?( the)? " => "")
-end
-
 state_key(s) = s.represents_qid === nothing ? string("sym:", s.symbol) : s.represents_qid
 
 # --- main function ----------------------------------------------------
@@ -77,7 +70,7 @@ function evaluate_ivp(
     constants::Vector{<:NamedTuple},
     inputs::Vector{<:NamedTuple},
     outputs::Vector{<:NamedTuple},
-    initial_values::Vector{<:NamedTuple},
+    ic_list::Vector{<:NamedTuple},
     gov_list::Vector{<:NamedTuple}
 )
     global curve_plots_shown = 0
@@ -88,6 +81,12 @@ function evaluate_ivp(
     for gov in gov_list
         if !haskey(gov, :compiled_function) || gov.compiled_function === nothing
             println("Governing equation ", gov.label, " (", gov.qid, ") could not be compiled; nothing to solve.")
+            return
+        end
+    end
+    for ic in ic_list
+        if !haskey(ic, :compiled_function) || ic.compiled_function === nothing
+            println("Initial condition ", ic.label, " (", ic.qid, ") could not be compiled; nothing to solve.")
             return
         end
     end
@@ -119,25 +118,6 @@ function evaluate_ivp(
         push!(state_keys, key)
         push!(state_labels, get(output_labels, key,
               s.represents_label === nothing ? s.symbol : s.represents_label))
-    end
-
-    # ---------------- initial values ------------------------------------
-    # Each initial value is an item (found via its role "initial value of an
-    # ODE"). Its numeric value(s) are taken from the parameter with the same
-    # QID if there is one (initial values are normally modelled as
-    # parameters, so one of them may be swept), otherwise from the item itself.
-    initial_item = Dict{String,Any}()
-    for (key, lab) in zip(state_keys, state_labels)
-        idx = findfirst(ini -> strip_initial(ini.label) == normalize_label(lab), initial_values)
-        if idx === nothing
-            error("No initial value found for \"", lab, "\" (expected an item labelled \"Initial ", lab,
-                  "\"); available: ", join([ini.label for ini in initial_values], "; "))
-        end
-        ini = initial_values[idx]
-        ini_par = findfirst(par -> par.qid == ini.qid, parameters)
-        ini_vals = ini_par === nothing ? ini.values : parameters[ini_par].values
-        isempty(ini_vals) && error("Initial value \"", ini.label, "\" (", ini.qid, ") has no numeric value.")
-        initial_item[key] = ini
     end
 
     # ---------------- resolve the symbols of every governing equation ---
@@ -172,6 +152,44 @@ function evaluate_ivp(
         push!(roles, r)
     end
 
+    # ---------------- initial conditions --------------------------------
+    # Each initial condition is a formula such as S(0) = S_0. The symbol that
+    # represents a state variable is the quantity being initialised (its
+    # value is irrelevant here); the other symbols are time (-> the initial
+    # time), constants, or parameters -- the actual initial values.
+    ic_roles = Dict{String,Vector{Tuple{Symbol,String}}}()
+    ic_of_state = Dict{String,Any}()
+    for ic in ic_list
+        r = Tuple{Symbol,String}[]
+        keys_in_ic = String[]
+        for s in ic.symbols
+            qid = s.represents_qid
+            if state_key(s) in state_keys
+                push!(r, (:state, state_key(s)))
+                push!(keys_in_ic, state_key(s))
+            elseif qid !== nothing && qid == time_inp.qid
+                push!(r, (:time, qid))
+            elseif qid !== nothing && qid in param_qids
+                push!(r, (:parameter, qid))
+            elseif qid !== nothing && haskey(const_value, qid)
+                push!(r, (:constant, qid))
+            else
+                error("Initial condition \"", ic.label, "\": cannot resolve symbol ", s.symbol,
+                      " to a state variable, time, a parameter or a constant.")
+            end
+        end
+        key = unique(keys_in_ic)
+        length(key) == 1 || error("Initial condition \"", ic.label, "\" (", ic.qid, "): expected exactly one ",
+                                  "state variable among its symbols, found ", length(key), ".")
+        haskey(ic_of_state, only(key)) && error("Two initial conditions for the same variable (", ic.label, ").")
+        ic_of_state[only(key)] = ic
+        ic_roles[only(key)] = r
+    end
+    for (key, lab) in zip(state_keys, state_labels)
+        haskey(ic_of_state, key) || error("No initial condition found for \"", lab, "\"; available: ",
+                                          join([ic.label for ic in ic_list], "; "))
+    end
+
     # ---------------- symbolic MTK objects ------------------------------
     @independent_variables t
     D = Differential(t)
@@ -183,14 +201,14 @@ function evaluate_ivp(
     end
 
     # Parameters are either used in a governing equation (-> MTK parameter) or
-    # are the initial value of a state (-> initial condition). MTK rejects
+    # in an initial condition (-> they give the initial value). MTK rejects
     # values for parameters it does not contain, so any other parameter is
     # ignored.
     gov_param_qids = Set(id for r in roles for (kind, id) in r if kind == :parameter)
-    initial_param_qids = Set(ini.qid for ini in values(initial_item))
-    used_param_qids = union(gov_param_qids, initial_param_qids)
+    ic_param_qids = Set(id for r in values(ic_roles) for (kind, id) in r if kind == :parameter)
+    used_param_qids = union(gov_param_qids, ic_param_qids)
     unused = [par.label for par in parameters if !(par.qid in used_param_qids)]
-    isempty(unused) || println("Note: parameter(s) used neither in a governing equation nor as an initial value are ignored: ", join(unused, ", "))
+    isempty(unused) || println("Note: parameter(s) used neither in a governing equation nor in an initial condition are ignored: ", join(unused, ", "))
     parameters = [par for par in parameters if par.qid in used_param_qids]
     param_by_qid = Dict(par.qid => par for par in parameters)
 
@@ -240,12 +258,24 @@ function evaluate_ivp(
     # println()
 
     # ---------------- solve (one run per parameter value) ---------------
-    # initial value of a state for the sweep value `pv` (nothing: no sweep)
+    # initial value of a state: evaluate its initial-condition formula for the
+    # sweep value `pv` (nothing: no sweep)
     function initial_value(key, pv)
-        ini = initial_item[key]
-        haskey(param_by_qid, ini.qid) || return first(ini.values)
-        par = param_by_qid[ini.qid]
-        return par === sweep_par ? pv : first(par.values)
+        ic = ic_of_state[key]
+        args = Any[]
+        for (kind, id) in ic_roles[key]
+            if kind == :state
+                push!(args, 0.0)                     # the quantity being initialised
+            elseif kind == :time
+                push!(args, t0)
+            elseif kind == :constant
+                push!(args, const_value[id])
+            else
+                par = param_by_qid[id]
+                push!(args, par === sweep_par ? pv : first(par.values))
+            end
+        end
+        return Float64(Base.invokelatest(ic.compiled_function, args...))
     end
 
     param_values = sweep_par === nothing ? Union{Float64,Nothing}[nothing] : sweep_par.values
@@ -286,6 +316,9 @@ function evaluate_ivp(
     for (k, gov) in enumerate(gov_list), (s, r) in zip(gov.symbols, roles[k])
         haskey(sym_text, r[2]) || (sym_text[r[2]] = tex(s.symbol))
     end
+    for (key, ic) in ic_of_state, (s, r) in zip(ic.symbols, ic_roles[key])
+        haskey(sym_text, r[2]) || (sym_text[r[2]] = tex(s.symbol))
+    end
 
     time_axis = string(time_inp.label,
         haskey(sym_text, time_inp.qid) ? string(" : ", sym_text[time_inp.qid]) : "")
@@ -311,11 +344,21 @@ function evaluate_ivp(
     # (a swept initial value is shown in the sweep legend instead).
     legend_labels = String[]
     for (k, key) in enumerate(state_keys)
-        if sweep_par !== nothing && initial_item[key].qid == sweep_par.qid
+        if sweep_par !== nothing && any(r -> r == (:parameter, sweep_par.qid), ic_roles[key])
             push!(legend_labels, state_labels[k])
         else
-            push!(legend_labels, string(state_labels[k], " : ",
-                get(sym_text, key, state_labels[k]), "(0) = ", initial_value(key, nothing)))
+            # the initial condition exactly as written on the portal (converted
+            # to plain text, e.g. "X(0) = X_0"), followed by the resulting
+            # value, so a different symbol than in the governing equation shows
+            # up; fall back to "<symbol>(0)" if there is no converted formula
+            ic = ic_of_state[key]
+            cond = haskey(ic, :converted_formula) && ic.converted_formula !== nothing ?
+                replace(strip(ic.converted_formula), "=" => " = ") : ""
+            if isempty(cond)
+                st = ic.symbols[findfirst(s -> state_key(s) == key, ic.symbols)]
+                cond = string(tex(st.symbol), "(0)")
+            end
+            push!(legend_labels, string(state_labels[k], " : ", cond, " = ", initial_value(key, nothing)))
         end
     end
     # secondary title: the ODEs (converted formulas, as for analytical solutions)
@@ -346,12 +389,7 @@ function evaluate_ivp(
         end
         plt = with_title_rows(plt, task_label, caption)
     else
-        # label of the swept parameter: its symbol, or "S(0)" if it is the
-        # initial value of a state
-        k_ini = findfirst(key -> initial_item[key].qid == sweep_par.qid, state_keys)
-        par_text = k_ini === nothing ?
-            get(sym_text, sweep_par.qid, sweep_par.label) :
-            string(get(sym_text, state_keys[k_ini], state_labels[k_ini]), "(0)")
+        par_text = get(sym_text, sweep_par.qid, sweep_par.label)
         panels = []
         for (k, lab) in enumerate(state_labels)
             sp = plot(
