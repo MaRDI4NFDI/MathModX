@@ -20,7 +20,9 @@ include("eval_ana.jl")
 #     "symbol represents" QIDs: time, state variable, parameter, constant
 #   * the initial value of each state is the item whose label is
 #     "Initial <state label>" (e.g. "Initial number of susceptible
-#     individuals" for "number of susceptible individuals")
+#     individuals" for "number of susceptible individuals"); its value
+#     comes from the parameter of the same QID, so an initial value can
+#     be the one multi-valued (swept) parameter
 #   * several parameters are allowed; at most ONE of them may have several
 #     values, which gives one solution per value
 # ======================================================================
@@ -119,7 +121,11 @@ function evaluate_ivp(
     end
 
     # ---------------- initial values ------------------------------------
-    initial_by_key = Dict{String,Float64}()
+    # Each initial value is an item (found via its role "initial value of an
+    # ODE"). Its numeric value(s) are taken from the parameter with the same
+    # QID if there is one (initial values are normally modelled as
+    # parameters, so one of them may be swept), otherwise from the item itself.
+    initial_item = Dict{String,Any}()
     for (key, lab) in zip(state_keys, state_labels)
         idx = findfirst(ini -> strip_initial(ini.label) == normalize_label(lab), initial_values)
         if idx === nothing
@@ -127,8 +133,10 @@ function evaluate_ivp(
                   "\"); available: ", join([ini.label for ini in initial_values], "; "))
         end
         ini = initial_values[idx]
-        isempty(ini.values) && error("Initial value \"", ini.label, "\" (", ini.qid, ") has no numeric value.")
-        initial_by_key[key] = first(ini.values)
+        ini_par = findfirst(par -> par.qid == ini.qid, parameters)
+        ini_vals = ini_par === nothing ? ini.values : parameters[ini_par].values
+        isempty(ini_vals) && error("Initial value \"", ini.label, "\" (", ini.qid, ") has no numeric value.")
+        initial_item[key] = ini
     end
 
     # ---------------- resolve the symbols of every RHS ------------------
@@ -173,8 +181,21 @@ function evaluate_ivp(
         state_syms[key] = only(@variables $name(t))
     end
 
+    # Parameters are either used in a right-hand side (-> MTK parameter) or
+    # are the initial value of a state (-> initial condition). MTK rejects
+    # values for parameters it does not contain, so any other parameter is
+    # ignored.
+    rhs_param_qids = Set(id for r in roles for (kind, id) in r if kind == :parameter)
+    initial_param_qids = Set(ini.qid for ini in values(initial_item))
+    used_param_qids = union(rhs_param_qids, initial_param_qids)
+    unused = [par.label for par in parameters if !(par.qid in used_param_qids)]
+    isempty(unused) || println("Note: parameter(s) used neither in a right-hand side nor as an initial value are ignored: ", join(unused, ", "))
+    parameters = [par for par in parameters if par.qid in used_param_qids]
+    param_by_qid = Dict(par.qid => par for par in parameters)
+
     param_syms = Dict{String,Any}()
     for par in parameters
+        par.qid in rhs_param_qids || continue
         pname = safe_symbol(par.label)
         param_syms[par.qid] = only(@parameters $pname)
     end
@@ -218,6 +239,14 @@ function evaluate_ivp(
     # println()
 
     # ---------------- solve (one run per parameter value) ---------------
+    # initial value of a state for the sweep value `pv` (nothing: no sweep)
+    function initial_value(key, pv)
+        ini = initial_item[key]
+        haskey(param_by_qid, ini.qid) || return first(ini.values)
+        par = param_by_qid[ini.qid]
+        return par === sweep_par ? pv : first(par.values)
+    end
+
     param_values = sweep_par === nothing ? Union{Float64,Nothing}[nothing] : sweep_par.values
     new_mtk = isdefined(ModelingToolkit, :mtkcompile)   # MTK >= 10 ?
 
@@ -229,8 +258,9 @@ function evaluate_ivp(
             ModelingToolkit.ODESystem(eqs, t; name = sys_name)
         sys = new_mtk ? ModelingToolkit.mtkcompile(sys) : ModelingToolkit.structural_simplify(sys)
 
-        u0 = [state_syms[k] => initial_by_key[k] for k in state_keys]
-        pm = Pair[param_syms[par.qid] => (par === sweep_par ? pv : first(par.values)) for par in parameters]
+        u0 = [state_syms[k] => initial_value(k, pv) for k in state_keys]
+        pm = Pair[param_syms[par.qid] => (par === sweep_par ? pv : first(par.values))
+                  for par in parameters if par.qid in rhs_param_qids]
 
         prob = new_mtk ?
             ODEProblem(sys, vcat(u0, pm), (t0, t1)) :
@@ -265,10 +295,12 @@ function evaluate_ivp(
     end
     for par in parameters
         par === sweep_par && continue
+        par.qid in rhs_param_qids || continue
         push!(caption_parts, string(get(sym_text, par.qid, par.label), " = ", first(par.values)))
     end
     for (k, key) in enumerate(state_keys)
-        push!(caption_parts, string(get(sym_text, key, state_labels[k]), "(0) = ", initial_by_key[key]))
+        sweep_par !== nothing && initial_item[key].qid == sweep_par.qid && continue
+        push!(caption_parts, string(get(sym_text, key, state_labels[k]), "(0) = ", initial_value(key, nothing)))
     end
     caption = join(caption_parts, ",   ")
 
@@ -285,7 +317,12 @@ function evaluate_ivp(
         end
         plt = with_title_rows(plt, task_label, caption)
     else
-        par_text = get(sym_text, sweep_par.qid, sweep_par.label)
+        # label of the swept parameter: its symbol, or "S(0)" if it is the
+        # initial value of a state
+        k_ini = findfirst(key -> initial_item[key].qid == sweep_par.qid, state_keys)
+        par_text = k_ini === nothing ?
+            get(sym_text, sweep_par.qid, sweep_par.label) :
+            string(get(sym_text, state_keys[k_ini], state_labels[k_ini]), "(0)")
         panels = []
         for (k, lab) in enumerate(state_labels)
             sp = plot(
