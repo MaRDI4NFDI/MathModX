@@ -30,7 +30,7 @@ function solve_ivp(qid::String)
     # ==================================
     # Get initial conditions
     # ==================================
-    println("Initial conditions:")
+    println("Initial conditions (Q6534264):")
     ic_list = get_values_ivp(api, qid)
     if isempty(ic_list)
         println("-> none found")

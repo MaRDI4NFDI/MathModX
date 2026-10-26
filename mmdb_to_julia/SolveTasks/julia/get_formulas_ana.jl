@@ -8,10 +8,8 @@ function get_formulas_ana(
     entity = wb_get_entity_claims(api, qid)
 
     result = statements_with_role(
-        api,
         entity;
-        role_label = "analytical solution",
-        lang = lang
+        role_qid = "Q6775641"   # analytical solution
     )
 
     result === nothing && return NamedTuple[]
@@ -39,17 +37,15 @@ function get_formulas_ana(
             solution_entity = wb_get_entity_claims(api, object_qid)
 
             formula = get_string_claim(
-                api,
                 solution_entity;
-                property_label = "defining formula",
-                lang = lang
+                property_pid = "P989"   # defining formula
             )
 
             symbols = get_string_claims_with_qualifier_entity(
                 api,
                 solution_entity;
-                property_label = "in defining formula",
-                qualifier_label = "symbol represents",
+                property_pid = "P983",   # in defining formula
+                qualifier_pid = "P984",   # symbol represents
                 lang = lang
             )
 

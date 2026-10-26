@@ -8,30 +8,15 @@ function get_inputs(
     entity = wb_get_entity_claims(api, qid)
 
     result = statements_with_role(
-        api,
         entity;
-        role_label = "input",
-        lang = lang
+        role_qid = "Q6480299"   # input
     )
 
     result === nothing && return NamedTuple[]
 
-    qualifier_labels = result.qualifier_labels
-    role_pids = result.role_pids
-
-    # Find the property labeled "number of values"
-    nvalues_pid = nothing
-
-    for (pid, label) in qualifier_labels
-        if lowercase(strip(label)) == "number of values"
-            nvalues_pid = pid
-            break
-        end
-    end
-
     object_qids = String[]
-    lower_bounds = Dict{String,Vector{Float64}}()
-    upper_bounds = Dict{String,Vector{Float64}}()
+    min_values = Dict{String,Vector{Float64}}()
+    max_values = Dict{String,Vector{Float64}}()
     n_values_by_qid = Dict{String,Int}()
 
     for statement in result.statements
@@ -43,47 +28,24 @@ function get_inputs(
         qualifiers = get(statement, :qualifiers, nothing)
         qualifiers === nothing && continue
 
-        if nvalues_pid !== nothing
-            nvalue_qualifiers = get(
-                qualifiers,
-                Symbol(nvalues_pid),
-                nothing
-            )
+        # number of values (P2640)
+        for qualifier in get(qualifiers, :P2640, [])
+            amount = quantity_amount(qualifier)
+            amount === nothing && continue
 
-            if nvalue_qualifiers !== nothing
-                for qualifier in nvalue_qualifiers
-                    amount = quantity_amount(qualifier)
-                    amount === nothing && continue
-
-                    n_values_by_qid[object_qid] = round(Int, amount)
-                    break
-                end
-            end
+            n_values_by_qid[object_qid] = round(Int, amount)
+            break
         end
 
-        # Collect all quantity-valued qualifiers except role and n_values
-        for (pid_symbol, qualifier_values) in pairs(qualifiers)
-            pid = String(pid_symbol)
+        # minimum value (P1614) and maximum value (P1615), read directly
+        for qualifier in get(qualifiers, :P1614, [])
+            value = quantity_amount(qualifier)
+            value === nothing || push!(get!(min_values, object_qid, Float64[]), value)
+        end
 
-            pid in role_pids && continue
-            nvalues_pid !== nothing && pid == nvalues_pid && continue
-
-            for qualifier in qualifier_values
-                bounds = quantity_bounds(qualifier)
-                bounds === nothing && continue
-
-                lower, upper = bounds
-
-                push!(
-                    get!(lower_bounds, object_qid, Float64[]),
-                    lower
-                )
-
-                push!(
-                    get!(upper_bounds, object_qid, Float64[]),
-                    upper
-                )
-            end
+        for qualifier in get(qualifiers, :P1615, [])
+            value = quantity_amount(qualifier)
+            value === nothing || push!(get!(max_values, object_qid, Float64[]), value)
         end
     end
 
@@ -98,14 +60,14 @@ function get_inputs(
 
     return [
         begin
-            has_bounds = haskey(lower_bounds, object_qid) &&
-                         !isempty(lower_bounds[object_qid])
+            has_bounds = haskey(min_values, object_qid) &&
+                         haskey(max_values, object_qid)
 
             (
                 label = get(labels, object_qid, object_qid),
                 qid = object_qid,
-                min = has_bounds ? minimum(lower_bounds[object_qid]) : nothing,
-                max = has_bounds ? maximum(upper_bounds[object_qid]) : nothing,
+                min = has_bounds ? minimum(min_values[object_qid]) : nothing,
+                max = has_bounds ? maximum(max_values[object_qid]) : nothing,
                 n_values = has_bounds ? get(n_values_by_qid, object_qid, 63) : nothing
             )
         end

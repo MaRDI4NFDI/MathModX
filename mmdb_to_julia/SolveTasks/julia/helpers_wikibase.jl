@@ -252,112 +252,21 @@ end
 
 
 # ============================================================================
-# Find statements with:
+# Find statements carrying the qualifier
 #
-#     object has role -> role_label
+#     object has role (P560) -> role_qid
 #
-# Returns:
+# e.g. role_qid = "Q6480299" (input). Roles and properties are identified
+# by their IDs, never by their labels, so renaming a label on the portal
+# cannot break the lookup.
 #
-#     statements, qualifier_labels, role_pid
+# Returns (statements = [...]) or nothing if there is no such statement.
 # ============================================================================
 
-function statements_with_role(
-    api::String,
-    entity;
-    role_label::String,
-    lang::String = "en"
-)
+function statements_with_role(entity; role_qid::String)
     claims = get(entity, :claims, nothing)
     claims === nothing && return nothing
 
-    # Collect qualifier property IDs
-    qualifier_pids = Set{String}()
-
-    for (_, statements) in pairs(claims)
-        for statement in statements
-            qualifiers = get(statement, :qualifiers, nothing)
-            qualifiers === nothing && continue
-
-            for pid in keys(qualifiers)
-                push!(qualifier_pids, String(pid))
-            end
-        end
-    end
-
-    isempty(qualifier_pids) && return nothing
-
-    # Resolve qualifier property labels
-    qualifier_labels = wb_get_labels(
-        api,
-        collect(qualifier_pids);
-        lang = lang
-    )
-
-    # There can be more than one qualifier property whose label resolves to
-    # "object has role" (e.g. duplicate/legacy property definitions on the
-    # portal), so collect ALL of them rather than just the first match.
-    role_pids = Set{String}()
-
-    for (pid, label) in qualifier_labels
-        if lowercase(strip(label)) == "object has role"
-            push!(role_pids, pid)
-        end
-    end
-
-    isempty(role_pids) && return nothing
-
-    role_pid_symbols = Symbol.(collect(role_pids))
-
-    # Collect possible role QIDs, across all candidate role properties
-    candidate_role_qids = Set{String}()
-
-    for (_, statements) in pairs(claims)
-        for statement in statements
-            qualifiers = get(statement, :qualifiers, nothing)
-            qualifiers === nothing && continue
-
-            for role_pid_symbol in role_pid_symbols
-                role_qualifiers = get(
-                    qualifiers,
-                    role_pid_symbol,
-                    nothing
-                )
-
-                role_qualifiers === nothing && continue
-
-                for qualifier in role_qualifiers
-                    role_qid = entity_qid(qualifier)
-                    role_qid === nothing || push!(
-                        candidate_role_qids,
-                        role_qid
-                    )
-                end
-            end
-        end
-    end
-
-    isempty(candidate_role_qids) && return nothing
-
-    candidate_labels = wb_get_labels(
-        api,
-        collect(candidate_role_qids);
-        lang = lang
-    )
-
-    # There can likewise be more than one QID whose label matches
-    # role_label (e.g. duplicate entries for "input"), so collect ALL of
-    # them rather than stopping at the first.
-    target_role_qids = Set{String}()
-
-    for (candidate_qid, label) in candidate_labels
-        if lowercase(strip(label)) == lowercase(strip(role_label))
-            push!(target_role_qids, candidate_qid)
-        end
-    end
-
-    isempty(target_role_qids) && return nothing
-
-    # Filter matching statements
     matching_statements = Any[]
 
     for (_, statements) in pairs(claims)
@@ -365,26 +274,19 @@ function statements_with_role(
             qualifiers = get(statement, :qualifiers, nothing)
             qualifiers === nothing && continue
 
-            matches = any(
-                begin
-                    role_qualifiers = get(qualifiers, role_pid_symbol, nothing)
-                    role_qualifiers === nothing ? false :
-                        any(entity_qid(q) in target_role_qids for q in role_qualifiers)
-                end
-                for role_pid_symbol in role_pid_symbols
-            )
+            role_qualifiers = get(qualifiers, :P560, nothing)   # object has role
+            role_qualifiers === nothing && continue
 
-            matches || continue
+            any(entity_qid(q) == role_qid for q in role_qualifiers) || continue
             push!(matching_statements, statement)
         end
     end
 
-    return (
-        statements = matching_statements,
-        qualifier_labels = qualifier_labels,
-        role_pids = role_pids
-    )
+    isempty(matching_statements) && return nothing
+
+    return (statements = matching_statements,)
 end
+
 
 
 # ============================================================================
@@ -418,56 +320,17 @@ function string_value(snak)
 end
 
 
+
 # ============================================================================
-# Find a top-level property PID on an entity by its (exact, case-insensitive)
-# label -- e.g. property_label = "defining formula"
+# Get the first string/LaTeX value of a given property (by PID) on an entity,
+# e.g. property_pid = "P989" (defining formula)
 # ============================================================================
 
-function find_property_pid(
-    api::String,
-    entity;
-    property_label::String,
-    lang::String = "en"
-)
+function get_string_claim(entity; property_pid::String)
     claims = get(entity, :claims, nothing)
     claims === nothing && return nothing
 
-    property_pids = String.(keys(claims))
-    isempty(property_pids) && return nothing
-
-    property_labels = wb_get_labels(api, property_pids; lang = lang)
-
-    for (pid, label) in property_labels
-        if lowercase(strip(label)) == lowercase(strip(property_label))
-            return pid
-        end
-    end
-
-    return nothing
-end
-
-
-# ============================================================================
-# Get the first string/LaTeX value of a given property on an entity
-# (resolved by property label, not a hardcoded PID)
-# ============================================================================
-
-function get_string_claim(
-    api::String,
-    entity;
-    property_label::String,
-    lang::String = "en"
-)
-    pid = find_property_pid(
-        api,
-        entity;
-        property_label = property_label,
-        lang = lang
-    )
-    pid === nothing && return nothing
-
-    claims = entity.claims
-    statements = get(claims, Symbol(pid), nothing)
+    statements = get(claims, Symbol(property_pid), nothing)
     statements === nothing && return nothing
 
     for statement in statements
@@ -483,27 +346,14 @@ end
 
 
 # ============================================================================
-# Get ALL string/LaTeX values of a given property on an entity
-# (resolved by property label, not a hardcoded PID) -- e.g. every statement
-# under "in defining formula" (one per symbol)
+# Get ALL string/LaTeX values of a given property (by PID) on an entity
 # ============================================================================
 
-function get_string_claims(
-    api::String,
-    entity;
-    property_label::String,
-    lang::String = "en"
-)
-    pid = find_property_pid(
-        api,
-        entity;
-        property_label = property_label,
-        lang = lang
-    )
-    pid === nothing && return String[]
+function get_string_claims(entity; property_pid::String)
+    claims = get(entity, :claims, nothing)
+    claims === nothing && return String[]
 
-    claims = entity.claims
-    statements = get(claims, Symbol(pid), nothing)
+    statements = get(claims, Symbol(property_pid), nothing)
     statements === nothing && return String[]
 
     values = String[]
@@ -521,36 +371,15 @@ end
 
 
 # ============================================================================
-# Extract the entity QID of a qualifier (resolved by label) on one statement
-# -- e.g. qualifier_label = "symbol represents"
+# Extract the entity QID of a qualifier (given by its PID) on one statement,
+# e.g. qualifier_pid = "P984" (symbol represents)
 # ============================================================================
 
-function statement_qualifier_entity(
-    api::String,
-    statement;
-    qualifier_label::String,
-    lang::String = "en"
-)
+function statement_qualifier_entity(statement; qualifier_pid::String)
     qualifiers = get(statement, :qualifiers, nothing)
     qualifiers === nothing && return nothing
 
-    qualifier_pids = String.(keys(qualifiers))
-    isempty(qualifier_pids) && return nothing
-
-    qualifier_labels = wb_get_labels(api, qualifier_pids; lang = lang)
-
-    target_pid = nothing
-
-    for (pid, label) in qualifier_labels
-        if lowercase(strip(label)) == lowercase(strip(qualifier_label))
-            target_pid = pid
-            break
-        end
-    end
-
-    target_pid === nothing && return nothing
-
-    for snak in get(qualifiers, Symbol(target_pid), [])
+    for snak in get(qualifiers, Symbol(qualifier_pid), [])
         qid = entity_qid(snak)
         qid === nothing || return qid
     end
@@ -560,34 +389,29 @@ end
 
 
 # ============================================================================
-# Get ALL string/LaTeX values of a given property on an entity, together
-# with, for each one, the entity QID + label referenced by a qualifier
-# (resolved by label) on that same statement.
+# Get ALL string/LaTeX values of a given property (by PID) on an entity,
+# together with, for each one, the entity QID + label referenced by a
+# qualifier (by PID) on that same statement.
 #
-# e.g. every LaTeX symbol under "in defining formula", together with what
-# it "symbol represents" (QID + label).
+# e.g. property_pid = "P983" (in defining formula): every LaTeX symbol,
+# together with what it represents (qualifier_pid = "P984", symbol represents).
 #
 # Returns a Vector of (symbol, represents_qid, represents_label) -- the
-# latter two are `nothing` if that statement has no such qualifier.
+# latter two are `nothing` if that statement has no such qualifier. (Only
+# the displayed label is fetched by ID; matching never uses labels.)
 # ============================================================================
 
 function get_string_claims_with_qualifier_entity(
     api::String,
     entity;
-    property_label::String,
-    qualifier_label::String,
+    property_pid::String,
+    qualifier_pid::String,
     lang::String = "en"
 )
-    pid = find_property_pid(
-        api,
-        entity;
-        property_label = property_label,
-        lang = lang
-    )
-    pid === nothing && return NamedTuple[]
+    claims = get(entity, :claims, nothing)
+    claims === nothing && return NamedTuple[]
 
-    claims = entity.claims
-    statements = get(claims, Symbol(pid), nothing)
+    statements = get(claims, Symbol(property_pid), nothing)
     statements === nothing && return NamedTuple[]
 
     raw = Tuple{String,Union{String,Nothing}}[]
@@ -600,10 +424,8 @@ function get_string_claims_with_qualifier_entity(
         value === nothing && continue
 
         represents_qid = statement_qualifier_entity(
-            api,
             statement;
-            qualifier_label = qualifier_label,
-            lang = lang
+            qualifier_pid = qualifier_pid
         )
 
         push!(raw, (value, represents_qid))

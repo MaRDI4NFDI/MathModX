@@ -8,10 +8,8 @@ function get_parameters(
     entity = wb_get_entity_claims(api, qid)
 
     result = statements_with_role(
-        api,
         entity;
-        role_label = "parameter",
-        lang = lang
+        role_qid = "Q6480341"   # parameter
     )
 
     result === nothing && return NamedTuple[]
@@ -28,16 +26,14 @@ function get_parameters(
         qualifiers = get(statement, :qualifiers, nothing)
         qualifiers === nothing && continue
 
-        # Collect EVERY numeric-value qualifier found (not just the
-        # first), so a parameter can carry more than one value -- e.g.
-        # to sweep it across several values for comparison plots.
-        for (_, qualifier_values) in pairs(qualifiers)
-            for qualifier in qualifier_values
-                value = quantity_amount(qualifier)
-                value === nothing && continue
+        # Collect EVERY "numeric value" (P1566) qualifier, not just the
+        # first, so an item can carry more than one value -- e.g. to sweep
+        # a parameter across several values for comparison plots.
+        for qualifier in get(qualifiers, :P1566, [])
+            value = quantity_amount(qualifier)
+            value === nothing && continue
 
-                push!(get!(values_by_qid, object_qid, Float64[]), value)
-            end
+            push!(get!(values_by_qid, object_qid, Float64[]), value)
         end
     end
 

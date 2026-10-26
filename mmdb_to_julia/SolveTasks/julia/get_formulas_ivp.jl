@@ -13,10 +13,8 @@ function get_formulas_ivp(
     entity = wb_get_entity_claims(api, qid)
 
     result = statements_with_role(
-        api,
         entity;
-        role_label = "governing equation",
-        lang = lang
+        role_qid = "Q7270342"   # governing equation
     )
 
     result === nothing && return NamedTuple[]
@@ -44,17 +42,15 @@ function get_formulas_ivp(
             gov_entity = wb_get_entity_claims(api, object_qid)
 
             formula = get_string_claim(
-                api,
                 gov_entity;
-                property_label = "defining formula",
-                lang = lang
+                property_pid = "P989"   # defining formula
             )
 
             symbols = get_string_claims_with_qualifier_entity(
                 api,
                 gov_entity;
-                property_label = "in defining formula",
-                qualifier_label = "symbol represents",
+                property_pid = "P983",   # in defining formula
+                qualifier_pid = "P984",   # symbol represents
                 lang = lang
             )
 

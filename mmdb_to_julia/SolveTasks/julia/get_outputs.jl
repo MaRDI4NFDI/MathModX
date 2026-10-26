@@ -8,10 +8,8 @@ function get_outputs(
     entity = wb_get_entity_claims(api, qid)
 
     result = statements_with_role(
-        api,
         entity;
-        role_label = "output",
-        lang = lang
+        role_qid = "Q6480295"   # output
     )
 
     result === nothing && return NamedTuple[]
