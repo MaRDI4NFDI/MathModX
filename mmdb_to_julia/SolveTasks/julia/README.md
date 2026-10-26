@@ -1,6 +1,8 @@
 # Making MathModDB executable
 
-### Goal: Developing a general Julia/MTK code to make "Computational Tasks" in MathModDB executable where this is possible (with reasonale effort.
+# Goal
+
+Developing a general Julia/MTK code to make "Computational Tasks" in MathModDB executable (whereever this is possible with reasonable effort).
 
 # Setup
 Run inside julia the next two commands:
@@ -9,7 +11,7 @@ Run inside julia the next two commands:
 repo_root = readchomp(Cmd(`git rev-parse --show-toplevel`; dir=@__DIR__))
 import Pkg;
 Pkg.activate(String(repo_root))
-cd(joinpath(repo_root, "mmdb_to_julia/AnalyticalSolution/julia"))
+cd(joinpath(repo_root, "mmdb_to_julia/SolveTasks/julia"))
 ```
 
 # Analytical-solutions
@@ -49,7 +51,7 @@ include("run_all_ivp.jl")
 ```
 
 # How the code is organised
-The two (later: three) workflows (analytical solutions and IVPs) are independent of each other.
+The two (later: three) workflows, i.e., analytical solutions IVPs (and later also PDEs) are independent of each other.
 Whatever they have in common lives in the `helpers_*.jl` files, so neither branch
 includes code from the other one.
 
