@@ -2,7 +2,7 @@
 
 # Goal
 
-Developing a general Julia/MTK code to make "Computational Tasks" in MathModDB executable (whereever this is possible with reasonable effort).
+Developing a general Julia/MTK code to make "Computational Tasks" in MathModDB executable (wherever this is possible with reasonable effort).
 
 # Setup
 Run inside julia the next two commands:
@@ -51,7 +51,7 @@ include("run_all_ivp.jl")
 ```
 
 # How the code is organised
-The two (later: three) workflows, i.e., analytical solutions IVPs (and later also PDEs) are independent of each other.
+The two workflows (analytical solutions and IVPs), and later a third one for PDEs, are independent of each other.
 Whatever they have in common lives in the `helpers_*.jl` files, so neither branch
 includes code from the other one.
 
@@ -87,7 +87,7 @@ For mathematical models based on partial differential equations (PDEs). Coming s
 | File | Purpose |
 |---|---|
 | `helpers_wikibase.jl` | Everything that talks to the portal's Wikibase API: HTTP GET with retry and back-off (`http_get_json`), API error checks, fetching entity claims and labels, extracting QIDs, quantities (with bounds) and strings from statements, and finding statements by their qualifier "object has role". Properties and roles are always looked up by their label, never by a hard-coded PID. |
-| `helpers_task.jl` | The part of both workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (it stops with an error if more than one parameter has several values, or if a constant has more than one). |
+| `helpers_task.jl` | The part of all workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (it stops with an error if more than one parameter has several values, or if a constant has more than one). |
 | `helpers_plot.jl` | Plot utilities for both branches: GR backend and resolution, `safe_symbol` (labels to clean identifiers), `with_title_rows` (title, optional formula row, plot, and a footer with date lower left and time lower right), `annotate_parameters!` (constants in the lower right corner), and the counter `curve_plots_shown` that tells the `run_all_*.jl` scripts whether to pause for [ENTER]. |
 | `helpers_sparql.jl` | `find_tasks_by_query`, which runs a SPARQL query at the MaRDI query service and returns the `(qid, label)` of every distinct task found. Used by both `run_all_*.jl` scripts. |
 
