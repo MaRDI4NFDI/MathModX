@@ -55,7 +55,7 @@ The two (later: three) workflows, i.e., analytical solutions IVPs (and later als
 Whatever they have in common lives in the `helpers_*.jl` files, so neither branch
 includes code from the other one.
 
-## The analytical-solution branch
+## The analytical-solutions branch
 `solve_ana(qid)` reads a computational task from the portal (via `read_task_basics`) and
 then collects its constraints (`get_constraints.jl`) and its analytical solutions
 (`get_formulas_ana.jl`, items with the role "analytical solution"). Every solution is a LaTeX formula
@@ -66,7 +66,7 @@ Julia functions (`latex_to_function.jl`), constraints into true/false functions,
 plot, two inputs give a heat map. A parameter with several values yields one curve per value.
 `run_all_ana.jl` finds all such tasks with a SPARQL query and runs them in turn.
 
-## The IVP branch
+## The initial-value-problems branch
 `solve_ivp(qid)` reads a computational task from the portal and then collects the initial conditions
 (`get_values_ivp.jl`, role "initial condition") and the governing equations, i.e. the ODEs
 (`get_formulas_ivp.jl`, role "governing equation"). Both are LaTeX formulas, e.g. `S(0) = S_0`
