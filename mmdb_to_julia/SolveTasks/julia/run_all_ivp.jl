@@ -46,13 +46,13 @@ function run_all_ivp_tasks()
 
     println("Found ", length(tasks), " computational task(s) corresponding to an initial value problem:")
     for t in tasks
-        println("  ", t.qid, ": ", t.label)
+        println("  ", qid_text(t.qid), ": ", t.label)
     end
     println()
 
     for (i, t) in enumerate(tasks)
         println(repeat("=", 60))
-        println("Task $i/", length(tasks), ": ", t.label, " (", t.qid, ")")
+        println("Task $i/", length(tasks), ": ", t.label, " (", qid_text(t.qid), ")")
         println(repeat("=", 60))
         try
             solve_ivp(t.qid)
@@ -62,7 +62,7 @@ function run_all_ivp_tasks()
                 readline()
             end
         catch err
-            println("ERROR while running ", t.qid, ": ", err)
+            println("ERROR while running ", qid_text(t.qid), ": ", err)
         end
         println()
     end

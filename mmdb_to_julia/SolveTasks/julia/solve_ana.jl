@@ -37,10 +37,10 @@ function solve_ana(qid::String)
     constraints = NamedTuple[]
     constraint_list = get_constraints(api, qid)
     if !isempty(constraint_list)
-        println("Constraints (Q6534262):")
+        print_header("Constraints (", "Q6534262", "):")
     end
     for (i, con) in enumerate(constraint_list)
-        println("$i: ", con.label, " (", con.qid, ")")
+        printstyled("$i: "; color = :red); println(con.label, " (", qid_text(con.qid), ")")
         if con.formula === nothing
             println("  defining formula: <not found>")
         else
@@ -53,7 +53,7 @@ function solve_ana(qid::String)
             for s in con.symbols
                 represents_str = s.represents_label === nothing ?
                     "<not specified>" :
-                    string(s.represents_label, " (", s.represents_qid, ")")
+                    string(s.represents_label, " (", qid_text(s.represents_qid), ")")
                 println("    ", s.symbol, " -> ", represents_str)
             end
         end
@@ -74,11 +74,11 @@ function solve_ana(qid::String)
     # Get analytical solutions and convert 
 	# them to (compilable) Julia functions
     # =====================================
-    println("Analytical solutions (Q6775641):")
+    print_header("Analytical solutions (", "Q6775641", "):")
     solutions = get_formulas_ana(api, qid)
     compiled_solutions = NamedTuple[]
     for (i,sol) in enumerate(solutions)
-        println("$i: ", sol.label, " (", sol.qid, ")")
+        printstyled("$i: "; color = :red); println(sol.label, " (", qid_text(sol.qid), ")")
         if sol.formula === nothing
             println("  defining formula: <not found>")
         else
@@ -91,7 +91,7 @@ function solve_ana(qid::String)
             for s in sol.symbols
                 represents_str = s.represents_label === nothing ?
                     "<not specified>" :
-                    string(s.represents_label, " (", s.represents_qid, ")")
+                    string(s.represents_label, " (", qid_text(s.represents_qid), ")")
                 println("    ", s.symbol, " -> ", represents_str)
             end
         end

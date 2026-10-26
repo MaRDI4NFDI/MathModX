@@ -81,13 +81,13 @@ function evaluate_ivp(
     end
     for gov in gov_list
         if !haskey(gov, :compiled_function) || gov.compiled_function === nothing
-            println("Governing equation ", gov.label, " (", gov.qid, ") could not be compiled; nothing to solve.")
+            println("Governing equation ", gov.label, " (", qid_text(gov.qid), ") could not be compiled; nothing to solve.")
             return
         end
     end
     for ic in ic_list
         if !haskey(ic, :compiled_function) || ic.compiled_function === nothing
-            println("Initial condition ", ic.label, " (", ic.qid, ") could not be compiled; nothing to solve.")
+            println("Initial condition ", ic.label, " (", qid_text(ic.qid), ") could not be compiled; nothing to solve.")
             return
         end
     end

@@ -53,13 +53,13 @@ function run_all_analytical_solutions()
 
     println("Found ", length(tasks), " computational task(s) with an analytical solution:")
     for t in tasks
-        println("  ", t.qid, ": ", t.label)
+        println("  ", qid_text(t.qid), ": ", t.label)
     end
     println()
 
     for (i, t) in enumerate(tasks)
         println(repeat("=", 60))
-        println("Task $i/", length(tasks), ": ", t.label, " (", t.qid, ")")
+        println("Task $i/", length(tasks), ": ", t.label, " (", qid_text(t.qid), ")")
         println(repeat("=", 60))
         try
             solve_ana(t.qid)
@@ -69,7 +69,7 @@ function run_all_analytical_solutions()
                 readline()
             end
         catch err
-            println("ERROR while running ", t.qid, ": ", err)
+            println("ERROR while running ", qid_text(t.qid), ": ", err)
         end
         println()
     end

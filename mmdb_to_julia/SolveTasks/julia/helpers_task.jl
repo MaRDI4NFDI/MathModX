@@ -16,7 +16,7 @@ const api = "https://portal.mardi4nfdi.de/w/api.php"
 
 function read_task_basics(qid::String)
     println()
-    println("API of MathModDB knowledge graph:")
+    printstyled("API of MathModDB knowledge graph:\n"; color = :red)
     println("-> ", api)
     println()
 
@@ -24,20 +24,20 @@ function read_task_basics(qid::String)
     # Identify the computational task
     # ===============================
     label = get(wb_get_labels(api, [qid]), qid, qid)
-    println("Computational task (Q6534247): ")
-    println("-> ", label, " (", qid, ")")
+    print_header("Computational task (", "Q6534247", "): ")
+    println("-> ", label, " (", qid_text(qid), ")")
     println()
 
     # ====================
     # Get model parameters
     # ====================
-    println("Model parameters (Q6480341):")
+    print_header("Model parameters (", "Q6480341", "):")
     parameters = get_parameters(api, qid)
     if isempty(parameters)
         println("-> none found")
     end
     for (i,par) in enumerate(parameters)
-        println("$i: ", par.label, " (", par.qid, "): ",
+        printstyled("$i: "; color = :red); println(par.label, " (", qid_text(par.qid), "): ",
                 isempty(par.values) ? "<no value>" : join(par.values, ", "))
     end
     println()
@@ -56,13 +56,13 @@ function read_task_basics(qid::String)
     # =================
     # Get constants
     # =================
-    println("Constants (Q6480317):")
+    print_header("Constants (", "Q6480317", "):")
     constants = get_constants(api, qid)
     if isempty(constants)
         println("-> none found")
     end
     for (i,con) in enumerate(constants)
-        println("$i: ", con.label, " (", con.qid, "): ",
+        printstyled("$i: "; color = :red); println(con.label, " (", qid_text(con.qid), "): ",
                 isempty(con.values) ? "<no value>" : join(con.values, ", "))
     end
     println()
@@ -80,26 +80,26 @@ function read_task_basics(qid::String)
     # ===================
     # Get input variables
     # ===================
-    println("Input variables (Q6480299):")
+    print_header("Input variables (", "Q6480299", "):")
     inputs = get_inputs(api, qid)
     if isempty(inputs)
         println("-> none found")
     end
     for (i,inp) in enumerate(inputs)
-        println("$i: ", inp.label, " (", inp.qid, "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
+        printstyled("$i: "; color = :red); println(inp.label, " (", qid_text(inp.qid), "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
     end
     println()
 
     # ====================
     # Get output variables
     # ====================
-    println("Output variables (Q6480295):")
+    print_header("Output variables (", "Q6480295", "):")
     outputs = get_outputs(api, qid)
     if isempty(outputs)
         println("-> none found")
     end
     for (i,out) in enumerate(outputs)
-        println("$i: ", out.label, " (", out.qid, ")" )
+        printstyled("$i: "; color = :red); println(out.label, " (", qid_text(out.qid), ")" )
     end
     println()
 

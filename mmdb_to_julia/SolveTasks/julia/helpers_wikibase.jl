@@ -290,6 +290,27 @@ end
 
 
 # ============================================================================
+# Console output: a QID as a light-blue hyperlink to its page on the portal
+# (OSC 8 terminal hyperlink; plain QID if the output has no color support),
+# and a red section header that contains a QID.
+# ============================================================================
+
+function qid_text(qid)
+    qid = string(qid)
+    get(stdout, :color, false) || return qid
+    url = "https://portal.mardi4nfdi.de/entity/" * qid
+    return string("\e[94m", "\e]8;;", url, "\e\\", qid, "\e]8;;\e\\", "\e[0m")
+end
+
+# prints  <prefix><QID><suffix>  with prefix/suffix in red and the QID in light blue
+function print_header(prefix::String, qid::String, suffix::String)
+    printstyled(prefix; color = :red)
+    print(qid_text(qid))
+    printstyled(suffix, "\n"; color = :red)
+end
+
+
+# ============================================================================
 # Return the main object QID of a statement
 # ============================================================================
 

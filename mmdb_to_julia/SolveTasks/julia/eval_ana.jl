@@ -168,7 +168,7 @@ function evaluate_solution(
     for con in constraints
         con_roles, con_reason = resolve_roles(con, param_values, const_values, varying_input_qids, output_syms)
         if con_roles === nothing
-            println("Warning: constraint ", con.label, " (", con.qid, ") ignored: ", con_reason)
+            println("Warning: constraint ", con.label, " (", qid_text(con.qid), ") ignored: ", con_reason)
             continue
         end
         push!(resolved_constraints, (con.compiled_function, con_roles, [s.represents_qid for s in con.symbols]))
@@ -371,7 +371,7 @@ function evaluate_solution(
                 # finite values only: constraint-masked points are NaN
                 finite_all = filter(isfinite, vcat(sweep_curve_values...))
                 if isempty(finite_all)
-                    println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                    println("Warning: ", sol.label, " (", qid_text(sol.qid), "): no finite values on the grid ",
                             "(all points violate a constraint, or the formula is non-finite); plot skipped.")
                     continue
                 end
@@ -380,7 +380,7 @@ function evaluate_solution(
                 plot!(plt, ylims = (ylo, yhi))
             else
                 if isempty(finite_values)
-                    println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                    println("Warning: ", sol.label, " (", qid_text(sol.qid), "): no finite values on the grid ",
                             "(all points violate a constraint, or the formula is non-finite); plot skipped.")
                     continue
                 end
@@ -456,7 +456,7 @@ function evaluate_solution(
             square_ratio = (x_span > 0 && y_span > 0) ? x_span / y_span : :equal
 
             if isempty(finite_values)
-                println("Warning: ", sol.label, " (", sol.qid, "): no finite values on the grid ",
+                println("Warning: ", sol.label, " (", qid_text(sol.qid), "): no finite values on the grid ",
                         "(all points violate a constraint, or the formula is non-finite); plot skipped.")
                 continue
             end

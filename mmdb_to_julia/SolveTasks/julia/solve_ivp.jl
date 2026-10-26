@@ -30,14 +30,14 @@ function solve_ivp(qid::String)
     # ==================================
     # Get initial conditions
     # ==================================
-    println("Initial conditions (Q6534264):")
+    print_header("Initial conditions (", "Q6534264", "):")
     ic_list = get_values_ivp(api, qid)
     if isempty(ic_list)
         println("-> none found")
     end
     compiled_ic = NamedTuple[]
     for (i, ic) in enumerate(ic_list)
-        println("$i: ", ic.label, " (", ic.qid, ")")
+        printstyled("$i: "; color = :red); println(ic.label, " (", qid_text(ic.qid), ")")
         if ic.formula === nothing
             println("  defining formula: <not found>")
         else
@@ -50,7 +50,7 @@ function solve_ivp(qid::String)
             for s in ic.symbols
                 represents_str = s.represents_label === nothing ?
                     "<not specified>" :
-                    string(s.represents_label, " (", s.represents_qid, ")")
+                    string(s.represents_label, " (", qid_text(s.represents_qid), ")")
                 println("    ", s.symbol, " -> ", represents_str)
             end
         end
@@ -72,14 +72,14 @@ function solve_ivp(qid::String)
     # ====================================
     # Get governing equations (the ODEs)
     # ====================================
-    println("Governing equations (Q7270342):")
+    print_header("Governing equations (", "Q7270342", "):")
     gov_list = get_formulas_ivp(api, qid)
     if isempty(gov_list)
         println("-> none found")
     end
     compiled_gov = NamedTuple[]
     for (i, gov) in enumerate(gov_list)
-        println("$i: ", gov.label, " (", gov.qid, ")")
+        printstyled("$i: "; color = :red); println(gov.label, " (", qid_text(gov.qid), ")")
         if gov.formula === nothing
             println("  defining formula: <not found>")
         else
@@ -92,7 +92,7 @@ function solve_ivp(qid::String)
             for s in gov.symbols
                 represents_str = s.represents_label === nothing ?
                     "<not specified>" :
-                    string(s.represents_label, " (", s.represents_qid, ")")
+                    string(s.represents_label, " (", qid_text(s.represents_qid), ")")
                 println("    ", s.symbol, " -> ", represents_str)
             end
         end
