@@ -1,6 +1,6 @@
 # Making MathModDB executable
 
-### Developing a general Julia/MTK code to deal with analytical solutions and initial value problems (IVPs) in MathModDB where available
+### Goal: Developing a general Julia/MTK code to make "Computational Tasks" in MathModDB executable where this is possible (with reasonale effort.
 
 # Setup
 Run inside julia the next two commands:
@@ -12,8 +12,9 @@ Pkg.activate(String(repo_root))
 cd(joinpath(repo_root, "mmdb_to_julia/AnalyticalSolution/julia"))
 ```
 
-# Execute
-Let it run by typing inside Julia:    
+# Analytical-solutions
+Tasks for which analytical solutions are available: the solutions are evaluated and plotted, either as curve plots (for 1-dim cases) or as heatmap plots (for 2-dim cases)
+Inside Julia type:    
 
 ```julia
 include("solve_ana.jl")
@@ -48,7 +49,7 @@ include("run_all_ivp.jl")
 ```
 
 # How the code is organised
-The two workflows (analytical solutions and IVPs) are independent of each other.
+The two (later: three) workflows (analytical solutions and IVPs) are independent of each other.
 Whatever they have in common lives in the `helpers_*.jl` files, so neither branch
 includes code from the other one.
 
@@ -64,7 +65,7 @@ plot, two inputs give a heat map. A parameter with several values yields one cur
 `run_all_ana.jl` finds all such tasks with a SPARQL query and runs them in turn.
 
 ## The IVP branch
-`solve_ivp(qid)` reads the same task basics and then collects the initial conditions
+`solve_ivp(qid)` reads a computational task from the portal and then collects the initial conditions
 (`get_values_ivp.jl`, role "initial condition") and the governing equations, i.e. the ODEs
 (`get_formulas_ivp.jl`, role "governing equation"). Both are LaTeX formulas, e.g. `S(0) = S_0`
 and `\frac{dS}{dt} = -\beta S I`. The symbol on the left-hand side of an ODE is its state
@@ -76,6 +77,9 @@ all states over time, with the initial conditions in the legend and the ODEs as 
 Several parameters are allowed, but at most one of them may have several values; that one is
 swept and gives one solution per value. `run_all_ivp.jl` finds all IVP tasks with a SPARQL query
 and runs them in turn.
+
+## The PDE branch
+For mathematical models based on partial differential equations (PDEs). Coming soon ...
 
 ## Helper files
 | File | Purpose |
