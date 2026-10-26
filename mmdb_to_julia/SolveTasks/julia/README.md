@@ -46,7 +46,48 @@ Alternatively, you can ask for all the available initial value problems and run 
 ```julia
 include("run_all_ivp.jl")
 ```
-The initial value of each ODE is the portal item labelled "Initial <label of the output variable>".
+
+# How the code is organised
+The two workflows (analytical solutions and IVPs) are independent of each other.
+Whatever they have in common lives in the `helpers_*.jl` files, so neither branch
+includes code from the other one.
+
+## The analytical-solution branch
+`solve_ana(qid)` reads a computational task from the portal (via `read_task_basics`) and
+then collects its constraints (`get_constraints.jl`) and its analytical solutions
+(`get_formulas_ana.jl`, items with the role "analytical solution"). Every solution is a LaTeX formula
+whose symbols are matched to the task's parameters, constants, inputs and output through the
+"symbol represents" QIDs, never through the letters themselves. The formulas are compiled into
+Julia functions (`latex_to_function.jl`), constraints into true/false functions, and
+`eval_ana.jl` evaluates each solution over the grid of the input variables: one input gives a curve
+plot, two inputs give a heat map. A parameter with several values yields one curve per value.
+`run_all_ana.jl` finds all such tasks with a SPARQL query and runs them in turn.
+
+## The IVP branch
+`solve_ivp(qid)` reads the same task basics and then collects the initial conditions
+(`get_values_ivp.jl`, role "initial condition") and the governing equations, i.e. the ODEs
+(`get_formulas_ivp.jl`, role "governing equation"). Both are LaTeX formulas, e.g. `S(0) = S_0`
+and `\frac{dS}{dt} = -\beta S I`. The symbol on the left-hand side of an ODE is its state
+variable; the symbols of governing equations and initial conditions are again matched through
+their "symbol represents" QIDs to time (the one input with a range), a state variable, a
+parameter or a constant. The actual initial values (`S_0`) are parameters on the portal.
+`eval_ivp.jl` builds the ModelingToolkit system, solves it with OrdinaryDiffEq and plots
+all states over time, with the initial conditions in the legend and the ODEs as secondary title.
+Several parameters are allowed, but at most one of them may have several values; that one is
+swept and gives one solution per value. `run_all_ivp.jl` finds all IVP tasks with a SPARQL query
+and runs them in turn.
+
+## Helper files
+| File | Purpose |
+|---|---|
+| `helpers_wikibase.jl` | Everything that talks to the portal's Wikibase API: HTTP GET with retry and back-off (`http_get_json`), API error checks, fetching entity claims and labels, extracting QIDs, quantities (with bounds) and strings from statements, and finding statements by their qualifier "object has role". Properties and roles are always looked up by their label, never by a hard-coded PID. |
+| `helpers_task.jl` | The part of both workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (it stops with an error if more than one parameter has several values, or if a constant has more than one). |
+| `helpers_plot.jl` | Plot utilities for both branches: GR backend and resolution, `safe_symbol` (labels to clean identifiers), `with_title_rows` (title, optional formula row, plot, and a footer with date lower left and time lower right), `annotate_parameters!` (constants in the lower right corner), and the counter `curve_plots_shown` that tells the `run_all_*.jl` scripts whether to pause for [ENTER]. |
+| `helpers_sparql.jl` | `find_tasks_by_query`, which runs a SPARQL query at the MaRDI query service and returns the `(qid, label)` of every distinct task found. Used by both `run_all_*.jl` scripts. |
+
+Other files: `get_parameters.jl`, `get_constants.jl`, `get_inputs.jl` and `get_outputs.jl` read the
+corresponding roles of a task (used by `read_task_basics`), and `latex_to_julia.jl` /
+`latex_to_function.jl` translate LaTeX formulas into Julia code and functions.
 
 # Extra
 If packages are missing then in Julia run:
@@ -62,4 +103,3 @@ and then add missing package, e.g.
 Pkg.add("MethodOfLines")
 Pkg.add("OrdinaryDiffEq")   # needed for the initial value problems
 ```
-
