@@ -452,6 +452,13 @@ function evaluate_solution(
             gui()
             curve_plots_shown += 1
 
+            # more solutions of this task follow: wait before showing the next
+            # one (after the last curve plot the caller pauses, see run_all_*.jl)
+            if i != last_plot_index
+                println(prompt)
+                readline()
+            end
+
         elseif length(axis_ranges) == 2
             # Square plotting area: aspect_ratio is (y-unit)/(x-unit) scale, so
             # using the ratio of the two ranges makes the axes box square

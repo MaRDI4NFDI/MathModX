@@ -84,10 +84,13 @@ function read_group(s::String, pos::Int)
     return (s[nextind(s, p):prevind(s, close)], nextind(s, close))
 end
 
-# \frac{num}{den} -> (num)/(den), with arbitrary nesting inside the
+# \frac{num}{den} -> ((num)/(den)), with arbitrary nesting inside the
 # braces. The LAST \frac in the string never contains another \frac in
 # its arguments, so converting from the back handles nesting without
-# recursion. A malformed fraction is left as it is.
+# recursion. A malformed fraction is left as it is. The whole fraction is
+# wrapped in parentheses, so that a neighbouring factor (as in
+# "\frac{1}{2}gt^2") multiplies the entire fraction instead of binding to
+# its denominator.
 function convert_fractions(s::String)
     while true
         r = findlast("\\frac", s)
@@ -98,7 +101,7 @@ function convert_fractions(s::String)
         den === nothing && return s
         s = string(
             s[1:prevind(s, first(r))],
-            "(", num[1], ")/(", den[1], ")",
+            "((", num[1], ")/(", den[1], "))",
             s[den[2]:end]
         )
     end
@@ -179,6 +182,11 @@ function latex_to_julia(tex::String; verbose::Bool=true)
     s = replace(s, "{" => "(")
     s = replace(s, "}" => ")")
     s = replace(s, r"\s+" => "")
+
+    # A closing parenthesis directly followed by a letter or digit means a
+    # product, e.g. "(1)/(2)g": insert the missing "*" (Julia would otherwise
+    # read "(2)g" as a coefficient binding tighter than the division).
+    s = replace(s, r"\)(?=[\p{L}\d])" => ")*")
 
     # Exponent digits directly followed by a letter, e.g. "k^2W": in
     # LaTeX that means k^2 * W, but Julia reads "2W" as a coefficient
