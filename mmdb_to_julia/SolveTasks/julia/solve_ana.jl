@@ -8,7 +8,7 @@
 # include("solve_ana.jl") # read this file and define the functions
 # solve_ana("Q6775627")   # Kirsch plate-with-hole
 # solve_ana("Q6830767")   # rotating cylinders
-# solve_ivp("Q7401963")   # free fall trajectory (vacuum)
+# solve_ana("Q7401963")   # free fall trajectory (vacuum)
 # solve_ana("Q6821156")   # determine frequency of a pendulum (small angle)
 # solve_ana("Q6821442")   # determine length of a pendulum (small angle)
 # solve_ana("Q6821441")   # determine period of a pendulum (small angle)

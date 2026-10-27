@@ -25,6 +25,11 @@ function evaluate_solution(
 )
     global curve_plots_shown = 0
 
+    if isempty(solutions)
+        println("No analytical solutions found; nothing to evaluate.")
+        return
+    end
+
     if length(inputs) > 2
         println("Evaluation only possible for functions in 1d or in 2d")
         return
