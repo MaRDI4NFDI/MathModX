@@ -6,12 +6,13 @@
 # (IVP/s), i.e., a (set of coupled) ordinary differential
 # equation(s) (ODE/s) with corresponding initial condition(s).
 # The ODEs are then solved numerically (ModelingToolkit +
-# OrdinaryDiffEq) and the solution is plotted.
+# OrdinaryDiffEq) and the solutions are plotted.
 # 
 # Examples
 # =====================================================================
 # include("solve_ivp.jl") # read this file and define the functions
-# solve_ivp("Q7395018")  # time evolution of the SIR model of epidemics
+# solve_ivp("Q7395018")   # time evolution of the SIR model of epidemics
+# solve_ivp("Q7401964")   # free fall trajectory (air drag)
 # =====================================================================
 include("helpers_task.jl")
 include("get_values_ivp.jl")
