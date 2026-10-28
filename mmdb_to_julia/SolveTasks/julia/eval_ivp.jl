@@ -392,7 +392,7 @@ function evaluate_ivp(
                 t1 - 0.03 * (t1 - t0), y_min, 0.06 * (y_max - y_min)
             )
         end
-        plt = with_title_rows(plt, task_label, caption)
+        plt = with_title_rows(plt, task_label, caption; figsize = (700, 680))
     else
         par_text = get(sym_text, sweep_par.qid, sweep_par.label)
         panels = []
@@ -416,8 +416,8 @@ function evaluate_ivp(
             end
             push!(panels, sp)
         end
-        plt = plot(panels...; layout = (length(panels), 1), size = (700, 260 * length(panels)))
-        plt = with_title_rows(plt, task_label, caption; figsize = (700, 260 * length(panels) + 120))
+        plt = plot(panels...; layout = (length(panels), 1), size = (700, 680))
+        plt = with_title_rows(plt, task_label, caption; figsize = (700, 680))
     end
 
     graphics_dir = joinpath("graphics", string(safe_symbol(task_label), "_", task_qid))

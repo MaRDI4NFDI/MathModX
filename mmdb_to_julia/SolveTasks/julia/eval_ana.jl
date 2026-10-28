@@ -435,7 +435,7 @@ function evaluate_solution(
                 )
             end
 
-            plt = with_title_rows(plt, sol.label, formula_text)
+            plt = with_title_rows(plt, sol.label, formula_text; figsize = (700, 680))
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
@@ -500,7 +500,7 @@ function evaluate_solution(
                 )
             end
 
-            plt = with_title_rows(plt, sol.label, formula_text; figsize = (700, 780))
+            plt = with_title_rows(plt, sol.label, formula_text; figsize = (700, 680))
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
