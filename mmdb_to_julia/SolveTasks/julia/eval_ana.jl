@@ -318,7 +318,7 @@ function evaluate_solution(
         param_lines = vcat(param_lines, const_lines)
 
         formula_text = haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
-            sol.converted_formula : ""
+            (use_latex_formulas ? tex_formula(sol.formula) : sol.converted_formula) : ""
 
         if length(axis_ranges) == 1
             # If this solution's formula actually uses the (only) parameter,

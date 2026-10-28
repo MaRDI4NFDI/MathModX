@@ -5,6 +5,7 @@
 # =======================================================
 using Plots
 using Dates
+using LaTeXStrings
 gr()
 Plots.default(dpi = 300)  # export PNGs at a much higher resolution
 
@@ -13,6 +14,23 @@ Plots.default(dpi = 300)  # export PNGs at a much higher resolution
 # run_all_*.jl script pauses after the task if this is > 0. (Heat maps
 # still pause after each plot.)
 curve_plots_shown = 0
+
+# If true, the formula row under a plot title shows the formula typeset from
+# its LaTeX source (GR's built-in TeX subset); if false, the converted
+# plain-text formula is shown instead (set to false if a formula does not
+# render properly).
+use_latex_formulas = true
+
+# LaTeX source of a formula, prepared for GR's TeX renderer: \dfrac/\tfrac
+# become \frac, and \left / \right / \lvert / \rvert are dropped or turned
+# into plain bars. Returns a LaTeXString.
+function tex_formula(latex::AbstractString)
+    s = String(latex)
+    s = replace(s, r"\\[dt]frac" => "\\frac")
+    s = replace(s, r"\\(?:left|right)(?![A-Za-z])\s*" => "")
+    s = replace(s, r"\\[lr]vert(?![A-Za-z])" => "|")
+    return latexstring(strip(s))
+end
 
 # ======================================================================
 # Turn a human-readable label into a clean identifier for display.
@@ -37,7 +55,7 @@ end
 # multi-line `title`, which can't mix font sizes.
 # ======================================================================
 
-function blank_text_row(text_str::String, fontsize::Int)
+function blank_text_row(text_str::AbstractString, fontsize::Int)
     return plot(
         xlims = (0, 1), ylims = (0, 1),
         grid = false, showaxis = false, ticks = false, legend = false,
@@ -61,7 +79,7 @@ function footer_row()
     )
 end
 
-function with_title_rows(plt, label_text::String, formula_text::String; figsize = nothing)
+function with_title_rows(plt, label_text::String, formula_text::AbstractString; figsize = nothing)
     extra = figsize === nothing ? NamedTuple() : (size = figsize,)
 
     isempty(formula_text) && return plot(

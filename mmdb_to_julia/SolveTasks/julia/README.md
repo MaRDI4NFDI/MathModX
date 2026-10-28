@@ -86,7 +86,7 @@ For mathematical models based on partial differential equations (PDEs). Coming s
 ## Helper files
 | File | Purpose |
 |---|---|
-| `helpers_wikibase.jl` | Everything that talks to the portal's Wikibase API: HTTP GET with retry and back-off (`http_get_json`), API error checks, fetching entity claims and labels, extracting QIDs, quantities (with bounds) and strings from statements, and finding statements by their qualifier "object has role". Properties and roles are always looked up by their label, never by a hard-coded PID. |
+| `helpers_wikibase.jl` | Everything that talks to the portal's Wikibase API: HTTP GET with retry and back-off (`http_get_json`), API error checks, fetching entity claims and labels, extracting QIDs, quantities (with bounds) and strings from statements, and finding statements by their qualifier "object has role". Properties (PIDs) and roles (QIDs) are identified by their IDs, which are written directly into this file and the `get_*.jl` files, so renaming a label on the portal cannot break the lookups. |
 | `helpers_task.jl` | The part of all workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (it stops with an error if more than one parameter has several values, or if a constant has more than one). |
 | `helpers_plot.jl` | Plot utilities for both branches: GR backend and resolution, `safe_symbol` (labels to clean identifiers), `with_title_rows` (title, optional formula row, plot, and a footer with date lower left and time lower right), `annotate_parameters!` (constants in the lower right corner), and the counter `curve_plots_shown` that tells the `run_all_*.jl` scripts whether to pause for [ENTER]. |
 | `helpers_sparql.jl` | `find_tasks_by_query`, which runs a SPARQL query at the MaRDI query service and returns the `(qid, label)` of every distinct task found. Used by both `run_all_*.jl` scripts. |
@@ -108,4 +108,5 @@ and then add missing package, e.g.
 ```julia
 Pkg.add("MethodOfLines")
 Pkg.add("OrdinaryDiffEq")   # needed for the initial value problems
+Pkg.add("LaTeXStrings")     # typeset formulas in the plots
 ```

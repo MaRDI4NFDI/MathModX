@@ -363,11 +363,15 @@ function evaluate_ivp(
         end
     end
     # secondary title: the ODEs (converted formulas, as for analytical solutions)
-    caption = join(
+    caption_plain = join(
         [haskey(gov, :converted_formula) && gov.converted_formula !== nothing ?
             gov.converted_formula : string(gov.formula) for gov in gov_list],
         ",   "
     )
+    # typeset from the LaTeX source (see tex_formula in helpers_plot.jl)
+    caption = use_latex_formulas ?
+        tex_formula(join([string(gov.formula) for gov in gov_list], ",\\quad ")) :
+        caption_plain
 
     if length(runs) == 1
         run = only(runs)
