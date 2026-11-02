@@ -14,6 +14,53 @@ include("get_outputs.jl")
 const api = "https://portal.mardi4nfdi.de/w/api.php"
 
 # ------------------------------------------------------------
+# Interactive mode, inputs: for every input variable that has a range,
+# ask for minimum, maximum and number of values ([ENTER] accepts the
+# default from the portal). Inputs without a range are left alone.
+# ------------------------------------------------------------
+function ask_input_values(inputs)
+    any(inp -> inp.min !== nothing, inputs) || return inputs
+    printstyled("Input variables: [ENTER] accepts the default from the portal, or type another value.\n"; color = :red)
+    chosen = NamedTuple[]
+    for inp in inputs
+        if inp.min === nothing
+            push!(chosen, inp)
+            continue
+        end
+        println(inp.label)
+        while true
+            lo = ask_number("  minimum", inp.min)
+            hi = ask_number("  maximum", inp.max)
+            n  = ask_number("  number of values", inp.n_values; integer = true, lower = 2)
+            if lo < hi
+                push!(chosen, (label = inp.label, qid = inp.qid, min = lo, max = hi, n_values = Int(n)))
+                break
+            end
+            println("  the minimum must be smaller than the maximum, please try again")
+        end
+    end
+    println()
+    return chosen
+end
+
+# Prompt for one number; [ENTER] returns the default.
+function ask_number(prompt::String, default; integer::Bool = false, lower::Real = -Inf)
+    while true
+        print(prompt, " (default: ", default, "): ")
+        answer = strip(readline())
+        isempty(answer) && return default
+        value = tryparse(Float64, answer)
+        if value === nothing
+            println("  not a number, please try again")
+        elseif integer && (value != round(value) || value < lower)
+            println("  please enter an integer >= ", Int(lower))
+        else
+            return integer ? Int(value) : value
+        end
+    end
+end
+
+# ------------------------------------------------------------
 # Interactive mode: for every parameter (not for constants) ask whether
 # the default value(s) from the portal are accepted ([ENTER]) or another
 # value should be used. Several values (separated by blanks, commas or
@@ -138,6 +185,15 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
         printstyled("$i: "; color = :red); println(inp.label, " (", qid_text(inp.qid), "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
     end
     println()
+
+    if ask_parameters
+        inputs = ask_input_values(inputs)
+        print_header("Input variables used (", "Q6480299", "):")
+        for (i,inp) in enumerate(inputs)
+            printstyled("$i: "; color = :red); println(inp.label, " (", qid_text(inp.qid), "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
+        end
+        println()
+    end
 
     # ====================
     # Get output variables
