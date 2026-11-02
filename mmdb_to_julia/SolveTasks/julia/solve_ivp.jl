@@ -1,22 +1,20 @@
 # =======================================================
-# Extract input variables, output variables, parameters,
-# constants, initial conditions and governing equations (the ODEs)
+# Extract input variables, output variables, parameters, constants,
+# initial conditions and governing equations (the ODEs)
 # from a computational task available at the MaRDI portal that
 # corresponds to a (set of coupled) initial value problem(s)
 # (IVP/s), i.e., a (set of coupled) ordinary differential
 # equation(s) (ODE/s) with corresponding initial condition(s).
 # The ODEs are then solved numerically (ModelingToolkit +
-# OrdinaryDiffEq) and the solutions are plotted.
+# OrdinaryDiffEq) and the solution is plotted.
 # 
 # Examples
 # =====================================================================
 # include("solve_ivp.jl") # read this file and define the functions
-# solve_ivp("Q7395018")   # time evolution of the SIR model of epidemics
-# solve_ivp("Q7401964")   # free fall trajectory (air drag)
+# solve_ivp("Q7395018")  # time evolution of the SIR model of epidemics
 # =====================================================================
 include("helpers_task.jl")
-include("get_values_ivp.jl")
-include("get_formulas_ivp.jl")
+include("get_formulas.jl")
 include("latex_to_function.jl")
 include("eval_ivp.jl")
 
