@@ -179,8 +179,10 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
         println("-> none found")
     end
     for (i,con) in enumerate(constants)
-        printstyled("$i: "; color = :red); println(con.label, " (", qid_text(con.qid), "): ",
+        printstyled("$i: "; color = :red); print(con.label, " (", qid_text(con.qid), "): ",
                 isempty(con.values) ? "<no value>" : join(con.values, ", "))
+        con.from_item && printstyled("   [value taken from the constant's own item]"; color = :yellow)
+        println()
     end
     println()
 

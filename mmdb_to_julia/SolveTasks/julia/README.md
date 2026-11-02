@@ -87,11 +87,49 @@ and runs them in turn.
 ## The PDE branch
 For mathematical models based on partial differential equations (PDEs). Coming soon ...
 
+## Where the values come from: inputs, parameters and constants
+All three kinds of quantities are items attached to the computational task with the qualifier
+"object has role" (input Q6480299, parameter Q6480341, constant Q6480317). Their numbers are
+read from further qualifiers of that statement and printed at the start of every run. Symbols in
+formulas are always matched to them through their QIDs.
+
+**Inputs** (`get_inputs.jl`) are the independent variables. Each has a range given by
+"minimum value" (P1614), "maximum value" (P1615) and "number of values" (P2640; if missing, 63 are used).
+An input has a range only if both minimum and maximum exist. Inputs with a range are the *varying* inputs:
+in the analytical branch one varying input gives a curve plot, two give a heat map; in the IVP branch the
+one input with a range is time (`tspan` and the output times). Inputs without a range are not varied.
+
+**Parameters** (`get_parameters.jl`) get their values from "numeric value" (P1566). A parameter may carry
+several values, but this is only used in the analytical branch for curve plots (one varying input): at most one
+parameter may have several values, and it gives one curve per value. Heat maps and the IVP branch need exactly
+one value per parameter, otherwise the run stops with an error. In the IVP branch a parameter is either part of
+a governing equation (it becomes a ModelingToolkit parameter) or part of an initial condition (it gives the
+initial value); parameters used in neither are ignored with a note.
+
+**Constants** (`get_constants.jl`) are fixed numbers with exactly one value (more than one is an error). The
+value is read like a parameter's, from "numeric value" (P1566) of the role statement. If the task gives
+*no* value, the constant's own item (its QID) is searched for a "numeric value" statement; such a value
+is marked in the printout with `[value taken from the constant's own item]`. If neither has a value, the
+constant has none and solutions that need it are skipped (analytical branch) or the run stops (IVP branch).
+In the IVP branch constants are inserted as plain numbers into the equations and initial conditions.
+
+**Interactive mode.** `solve_ana(qid, true)` and `solve_ivp(qid, true)` (second argument `true`) let you override
+the values before anything is computed; `false` (the default, and what `run_all_*.jl` use) takes the portal's values.
+For every parameter you are asked whether to accept the default ([ENTER]) or to type another value;
+for the analytical branch several values (separated by blanks, commas or semicolons) are accepted for one
+parameter. For every input with a range you are asked for minimum, maximum and number of values (the minimum must be
+smaller than the maximum, the number an integer of at least 2). Parameters without a value and inputs without a range can be
+given one this way ([ENTER] leaves them as they are). Constants are never asked for. The final values are printed as
+"Model parameters used" and "Input variables used".
+
+**Plots** list the parameters and constants in the lower right corner (in the IVP branch only those not already
+shown through an initial condition in the legend); a swept parameter appears in the curve legend instead.
+
 ## Helper files
 | File | Purpose |
 |---|---|
 | `helpers_wikibase.jl` | Everything that talks to the portal's Wikibase API: HTTP GET with retry and back-off (`http_get_json`), API error checks, fetching entity claims and labels, extracting QIDs, quantities (with bounds) and strings from statements, and finding statements by their qualifier "object has role". Properties (PIDs) and roles (QIDs) are identified by their IDs, which are written directly into this file and the `get_*.jl` files, so renaming a label on the portal cannot break the lookups. |
-| `helpers_task.jl` | The part of all workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (it stops with an error if a constant has more than one value, or if more than one parameter has several values; several values for one parameter are accepted only with `allow_sweep = true`, which `solve_ana` sets). |
+| `helpers_task.jl` | The part of all workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (see the section above for where the values come from; it stops with an error if a constant has more than one value, or if more than one parameter has several values; several values for one parameter are accepted only with `allow_sweep = true`, which `solve_ana` sets). |
 | `helpers_plot.jl` | Plot utilities for both branches: GR backend and resolution, `safe_symbol` (labels to clean identifiers), `with_title_rows` (title, optional formula row, plot, and a footer with date lower left and time lower right), `annotate_parameters!` (constants in the lower right corner), and the counter `curve_plots_shown` that tells the `run_all_*.jl` scripts whether to pause for [ENTER]. |
 | `helpers_sparql.jl` | `find_tasks_by_query`, which runs a SPARQL query at the MaRDI query service and returns the `(qid, label)` of every distinct task found, and `run_all_tasks`, the loop that runs a solver for each task (with the [ENTER] pauses). Used by both `run_all_*.jl` scripts. |
 

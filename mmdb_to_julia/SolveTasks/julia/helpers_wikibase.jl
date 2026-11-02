@@ -560,3 +560,22 @@ function get_role_values(api::String, qid::String; role_qid::String, lang::Strin
         for object_qid in object_qids
     ]
 end
+
+# "numeric value" (P1566) statements of an item itself (not of a role
+# qualifier): used as a fallback for constants whose value is missing in
+# the definition of the computational task.
+function get_item_values(api::String, item_qid::String)
+    entity = wb_get_entity_claims(api, item_qid)
+    claims = get(entity, :claims, nothing)
+    claims === nothing && return Float64[]
+    statements = get(claims, :P1566, nothing)
+    statements === nothing && return Float64[]
+    values = Float64[]
+    for statement in statements
+        mainsnak = get(statement, :mainsnak, nothing)
+        mainsnak === nothing && continue
+        value = quantity_amount(mainsnak)
+        value === nothing || push!(values, value)
+    end
+    return values
+end
