@@ -12,14 +12,15 @@
 # =====================================================================
 # include("solve_ivp.jl") # read this file and define the functions
 # solve_ivp("Q7395018")  # time evolution of the SIR model of epidemics
+# solve_ivp("Q7395018", true)  # same, but ask for every parameter value
 # =====================================================================
 include("helpers_task.jl")
 include("get_formulas.jl")
 include("latex_to_function.jl")
 include("eval_ivp.jl")
 
-function solve_ivp(qid::String)
-    basics     = read_task_basics(qid)
+function solve_ivp(qid::String, ask_parameters::Bool = false)
+    basics     = read_task_basics(qid; ask_parameters = ask_parameters)
     label      = basics.label
     parameters = basics.parameters
     constants  = basics.constants

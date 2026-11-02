@@ -13,7 +13,42 @@ include("get_outputs.jl")
 # ==========================
 const api = "https://portal.mardi4nfdi.de/w/api.php"
 
-function read_task_basics(qid::String; allow_sweep::Bool = false)
+# ------------------------------------------------------------
+# Interactive mode: for every parameter (not for constants) ask whether
+# the default value(s) from the portal are accepted ([ENTER]) or another
+# value should be used. Several values (separated by blanks, commas or
+# semicolons) are only accepted if `allow_sweep` is true. Returns the
+# parameters with the chosen values.
+# ------------------------------------------------------------
+function ask_parameter_values(parameters; allow_sweep::Bool)
+    isempty(parameters) && return parameters
+    printstyled("Parameter values: [ENTER] accepts the default from the portal, or type another value.\n"; color = :red)
+    chosen = NamedTuple[]
+    for par in parameters
+        default = isempty(par.values) ? "<no value>" : join(par.values, ", ")
+        values = par.values
+        while true
+            print(par.label, " (default: ", default, "): ")
+            answer = strip(readline())
+            isempty(answer) && break
+            parts = filter(!isempty, split(answer, r"[\s,;]+"))
+            parsed = tryparse.(Float64, parts)
+            if any(isnothing, parsed)
+                println("  not a number, please try again")
+            elseif length(parsed) > 1 && !allow_sweep
+                println("  only one value is allowed here, please try again")
+            else
+                values = Float64.(parsed)
+                break
+            end
+        end
+        push!(chosen, (label = par.label, qid = par.qid, values = values))
+    end
+    println()
+    return chosen
+end
+
+function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters::Bool = false)
     println()
     printstyled("API of MathModDB knowledge graph:\n"; color = :red)
     println("-> ", api)
@@ -40,6 +75,16 @@ function read_task_basics(qid::String; allow_sweep::Bool = false)
                 isempty(par.values) ? "<no value>" : join(par.values, ", "))
     end
     println()
+
+    if ask_parameters
+        parameters = ask_parameter_values(parameters; allow_sweep = allow_sweep)
+        print_header("Model parameters used (", "Q6480341", "):")
+        for (i,par) in enumerate(parameters)
+            printstyled("$i: "; color = :red); println(par.label, " (", qid_text(par.qid), "): ",
+                    isempty(par.values) ? "<no value>" : join(par.values, ", "))
+        end
+        println()
+    end
 
     # Several parameters are allowed, but only ONE of them may have more
     # than one value (that one is swept to give comparison curves).

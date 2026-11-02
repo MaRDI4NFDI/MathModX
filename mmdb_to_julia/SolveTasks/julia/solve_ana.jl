@@ -7,6 +7,7 @@
 # =====================================================================
 # include("solve_ana.jl") # read this file and define the functions
 # solve_ana("Q6775627") # Kirsch plate-with-hole
+# solve_ana("Q6775627", true) # same, but ask for every parameter value
 # solve_ana("Q6830767") # rotating cylinders
 # solve_ana("Q6821156") # determine frequency of a pendulum (small angle)
 # solve_ana("Q6821442") # determine length of a pendulum (small angle)
@@ -19,8 +20,8 @@ include("get_formulas.jl")
 include("latex_to_function.jl")
 include("eval_ana.jl")
 
-function solve_ana(qid::String)
-    basics     = read_task_basics(qid; allow_sweep = true)
+function solve_ana(qid::String, ask_parameters::Bool = false)
+    basics     = read_task_basics(qid; allow_sweep = true, ask_parameters = ask_parameters)
     label      = basics.label
     parameters = basics.parameters
     constants  = basics.constants

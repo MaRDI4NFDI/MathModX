@@ -26,6 +26,10 @@ and for e.g. the Kirsch solutions to the "plate with a hole" problem, run inside
 ```julia
 solve_ana("Q6775627") 
 ```
+With a second argument `true`, `solve_ana("Q6775627", true)`, you are asked for every parameter (not for constants)
+whether to accept the default from the portal ([ENTER]) or to type another value; for curve plots you may type
+several values for one parameter. `solve_ivp(qid, true)` works the same way (one value per parameter).
+The `run_all_*.jl` scripts always use the defaults.
 Alternatively, you can also ask for all the available solutions and run each one in turn
 
 ```julia
