@@ -21,9 +21,11 @@ include("latex_to_julia.jl")
 #     "symbol represents" QIDs: time, state variable, parameter, constant
 #   * each initial condition is a formula such as S(0) = S_0 (role "initial
 #     condition"); the symbol representing a state variable is the quantity
-#     being initialised, the other symbols are parameters (the actual initial
-#     values), constants or time. A parameter in an initial condition can be
-#     the one multi-valued (swept) parameter
+#     being initialised, the other symbols are parameters or constants (the
+#     actual initial values) or time. A parameter in an initial condition
+#     can be the one multi-valued (swept) parameter; a constant has one value
+#   * the right-hand sides of the governing equations may contain parameters
+#     (MTK parameters) and constants (inserted as plain numbers)
 #   * several parameters are allowed; at most ONE of them may have several
 #     values, which gives one solution per value
 # ======================================================================
@@ -157,7 +159,7 @@ function evaluate_ivp(
     # Each initial condition is a formula such as S(0) = S_0. The symbol that
     # represents a state variable is the quantity being initialised (its
     # value is irrelevant here); the other symbols are time (-> the initial
-    # time), constants, or parameters -- the actual initial values.
+    # time) or parameters -- the actual initial values.
     ic_roles = Dict{String,Vector{Tuple{Symbol,String}}}()
     ic_of_state = Dict{String,Any}()
     for ic in ic_list
@@ -324,22 +326,16 @@ function evaluate_ivp(
     time_axis = string(time_inp.label,
         haskey(sym_text, time_inp.qid) ? string(" : ", sym_text[time_inp.qid]) : "")
 
-    # Constants: small annotations in the lower right corner of the plot
-    # (as in eval_ana.jl), "<name> : <symbol> = <value>"
-    const_lines = [
-        string(
-            safe_symbol(con.label),
-            haskey(sym_text, con.qid) ? string(" : ", sym_text[con.qid]) : "",
-            " = ", const_value[con.qid]
-        )
+    # Parameters with a single value: small annotations in the lower right
+    # corner of the plot (as in eval_ana.jl)
+    corner_lines = [
+        string(get(sym_text, con.qid, con.label), " = ", const_value[con.qid])
         for con in constants
     ]
-
-    # single-valued parameters join the constants in the corner
     for par in parameters
         par === sweep_par && continue
         par.qid in gov_param_qids || continue
-        push!(const_lines, string(get(sym_text, par.qid, par.label), " = ", first(par.values)))
+        push!(corner_lines, string(get(sym_text, par.qid, par.label), " = ", first(par.values)))
     end
     # Initial conditions go into the legend, next to the output labels
     # (a swept initial value is shown in the sweep legend instead).
@@ -384,11 +380,11 @@ function evaluate_ivp(
         for (k, lab) in enumerate(state_labels)
             plot!(plt, run.t, run.y[k]; label = legend_labels[k], lw = 2)
         end
-        if !isempty(const_lines)
+        if !isempty(corner_lines)
             finite_y = filter(isfinite, vcat(run.y...))
             y_min, y_max = extrema(finite_y)
             annotate_parameters!(
-                plt, const_lines,
+                plt, corner_lines,
                 t1 - 0.03 * (t1 - t0), y_min, 0.06 * (y_max - y_min)
             )
         end
@@ -406,11 +402,11 @@ function evaluate_ivp(
             for run in runs
                 plot!(sp, run.t, run.y[k]; lw = 2, label = string(par_text, "=", run.parameter_value))
             end
-            if k == length(state_labels) && !isempty(const_lines)
+            if k == length(state_labels) && !isempty(corner_lines)
                 finite_y = filter(isfinite, vcat((run.y[k] for run in runs)...))
                 y_min, y_max = extrema(finite_y)
                 annotate_parameters!(
-                    sp, const_lines,
+                    sp, corner_lines,
                     t1 - 0.03 * (t1 - t0), y_min, 0.06 * (y_max - y_min)
                 )
             end
