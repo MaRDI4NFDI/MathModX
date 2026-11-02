@@ -20,7 +20,7 @@ include("latex_to_function.jl")
 include("eval_ana.jl")
 
 function solve_ana(qid::String)
-    basics     = read_task_basics(qid)
+    basics     = read_task_basics(qid; allow_sweep = true)
     label      = basics.label
     parameters = basics.parameters
     constants  = basics.constants

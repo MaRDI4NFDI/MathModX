@@ -13,7 +13,7 @@ include("get_outputs.jl")
 # ==========================
 const api = "https://portal.mardi4nfdi.de/w/api.php"
 
-function read_task_basics(qid::String)
+function read_task_basics(qid::String; allow_sweep::Bool = false)
     println()
     printstyled("API of MathModDB knowledge graph:\n"; color = :red)
     println("-> ", api)
@@ -44,6 +44,12 @@ function read_task_basics(qid::String)
     # Several parameters are allowed, but only ONE of them may have more
     # than one value (that one is swept to give comparison curves).
     multi_valued = [p for p in parameters if length(p.values) > 1]
+    if !allow_sweep && !isempty(multi_valued)
+        error(
+            "Parameters ", join([string(p.label, " (", length(p.values), " values)") for p in multi_valued], ", "),
+            " have more than one value; this is only supported for curve plots of analytical solutions."
+        )
+    end
     if length(multi_valued) > 1
         error(
             "Parameters ", join([string(p.label, " (", length(p.values), " values)") for p in multi_valued], ", "),

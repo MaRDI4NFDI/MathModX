@@ -26,8 +26,7 @@ include("latex_to_julia.jl")
 #     can be the one multi-valued (swept) parameter; a constant has one value
 #   * the right-hand sides of the governing equations may contain parameters
 #     (MTK parameters) and constants (inserted as plain numbers)
-#   * several parameters are allowed; at most ONE of them may have several
-#     values, which gives one solution per value
+#   * several parameters are allowed, each with exactly one value
 # ======================================================================
 
 # --- helpers ----------------------------------------------------------
@@ -222,13 +221,13 @@ function evaluate_ivp(
         param_syms[par.qid] = only(@parameters $pname)
     end
 
-    # the (at most one) parameter with several values: one solution per value
-    sweep_par = nothing
+    # Several values per parameter are only supported for curve plots of
+    # analytical solutions (solve_ana), not for initial value problems.
     for par in parameters
-        if length(par.values) > 1
-            sweep_par === nothing || error("Only one parameter may have several values.")
-            sweep_par = par
-        end
+        length(par.values) > 1 && error(
+            "Parameter \"", par.label, "\" (", par.qid, ") has ", length(par.values),
+            " values; several values per parameter are not supported for initial value problems."
+        )
     end
 
     function build_equations()
@@ -260,10 +259,9 @@ function evaluate_ivp(
     # end
     # println()
 
-    # ---------------- solve (one run per parameter value) ---------------
-    # initial value of a state: evaluate its initial-condition formula for the
-    # sweep value `pv` (nothing: no sweep)
-    function initial_value(key, pv)
+    # ---------------- solve ---------------------------------------------
+    # initial value of a state: evaluate its initial-condition formula
+    function initial_value(key)
         ic = ic_of_state[key]
         args = Any[]
         for (kind, id) in ic_roles[key]
@@ -275,42 +273,36 @@ function evaluate_ivp(
                 push!(args, const_value[id])
             else
                 par = param_by_qid[id]
-                push!(args, par === sweep_par ? pv : first(par.values))
+                push!(args, first(par.values))
             end
         end
         return Float64(Base.invokelatest(ic.compiled_function, args...))
     end
 
-    param_values = sweep_par === nothing ? Union{Float64,Nothing}[nothing] : sweep_par.values
     new_mtk = isdefined(ModelingToolkit, :mtkcompile)   # MTK >= 10 ?
 
-    runs = NamedTuple[]
-    for (j, pv) in enumerate(param_values)
-        sys_name = Symbol("ivp_", j)
-        sys = new_mtk ?
-            ModelingToolkit.System(eqs, t; name = sys_name) :
-            ModelingToolkit.ODESystem(eqs, t; name = sys_name)
-        sys = new_mtk ? ModelingToolkit.mtkcompile(sys) : ModelingToolkit.structural_simplify(sys)
+    sys = new_mtk ?
+        ModelingToolkit.System(eqs, t; name = :ivp) :
+        ModelingToolkit.ODESystem(eqs, t; name = :ivp)
+    sys = new_mtk ? ModelingToolkit.mtkcompile(sys) : ModelingToolkit.structural_simplify(sys)
 
-        u0 = [state_syms[k] => initial_value(k, pv) for k in state_keys]
-        pm = Pair[param_syms[par.qid] => (par === sweep_par ? pv : first(par.values))
-                  for par in parameters if par.qid in gov_param_qids]
+    u0 = [state_syms[k] => initial_value(k) for k in state_keys]
+    pm = Pair[param_syms[par.qid] => first(par.values)
+              for par in parameters if par.qid in gov_param_qids]
 
-        prob = new_mtk ?
-            ODEProblem(sys, vcat(u0, pm), (t0, t1)) :
-            ODEProblem(sys, u0, (t0, t1), pm)
+    prob = new_mtk ?
+        ODEProblem(sys, vcat(u0, pm), (t0, t1)) :
+        ODEProblem(sys, u0, (t0, t1), pm)
 
-        sol = solve(prob, Tsit5(); saveat = save_times)
-        if !SciMLBase.successful_retcode(sol)
-            println("Warning: solver returned ", sol.retcode, pv === nothing ? "" : string(" for parameter value ", pv))
-        end
-
-        push!(runs, (
-            parameter_value = pv,
-            t = collect(sol.t),
-            y = [collect(sol[state_syms[k]]) for k in state_keys]
-        ))
+    sol = solve(prob, Tsit5(); saveat = save_times)
+    if !SciMLBase.successful_retcode(sol)
+        println("Warning: solver returned ", sol.retcode)
     end
+
+    run = (
+        t = collect(sol.t),
+        y = [collect(sol[state_syms[k]]) for k in state_keys]
+    )
 
     # ---------------- plotting ------------------------------------------
     # LaTeX symbols as shown in the plot (backslash-free, see eval_ana.jl)
@@ -326,24 +318,26 @@ function evaluate_ivp(
     time_axis = string(time_inp.label,
         haskey(sym_text, time_inp.qid) ? string(" : ", sym_text[time_inp.qid]) : "")
 
-    # Parameters with a single value: small annotations in the lower right
-    # corner of the plot (as in eval_ana.jl)
-    corner_lines = [
-        string(get(sym_text, con.qid, con.label), " = ", const_value[con.qid])
-        for con in constants
-    ]
+    # Lower right corner of the plot: parameters (single-valued) and constants
+    # that enter the governing equations but are NOT part of an initial
+    # condition (the initial values are shown in the legend instead).
+    ic_ids = Set(id for r in values(ic_roles) for (kind, id) in r if kind == :parameter || kind == :constant)
+    gov_const_ids = Set(id for r in roles for (kind, id) in r if kind == :constant)
+    corner_lines = String[]
+    for con in constants
+        con.qid in gov_const_ids || continue
+        con.qid in ic_ids && continue
+        push!(corner_lines, string(get(sym_text, con.qid, con.label), " = ", const_value[con.qid]))
+    end
     for par in parameters
-        par === sweep_par && continue
         par.qid in gov_param_qids || continue
+        par.qid in ic_ids && continue
         push!(corner_lines, string(get(sym_text, par.qid, par.label), " = ", first(par.values)))
     end
     # Initial conditions go into the legend, next to the output labels
-    # (a swept initial value is shown in the sweep legend instead).
     legend_labels = String[]
     for (k, key) in enumerate(state_keys)
-        if sweep_par !== nothing && any(r -> r == (:parameter, sweep_par.qid), ic_roles[key])
-            push!(legend_labels, state_labels[k])
-        else
+        begin
             # the initial condition exactly as written on the portal (converted
             # to plain text, e.g. "X(0) = X_0"), followed by the resulting
             # value, so a different symbol than in the governing equation shows
@@ -355,7 +349,7 @@ function evaluate_ivp(
                 st = ic.symbols[findfirst(s -> state_key(s) == key, ic.symbols)]
                 cond = string(tex(st.symbol), "(0)")
             end
-            push!(legend_labels, string(state_labels[k], " : ", cond, " = ", initial_value(key, nothing)))
+            push!(legend_labels, string(state_labels[k], " : ", cond, " = ", initial_value(key)))
         end
     end
     # secondary title: the ODEs (converted formulas, as for analytical solutions)
@@ -369,52 +363,24 @@ function evaluate_ivp(
         tex_formula(join([string(gov.formula) for gov in gov_list], ",\\quad ")) :
         caption_plain
 
-    if length(runs) == 1
-        run = only(runs)
-        plt = plot(
-            xlabel = time_axis, xlims = (t0, t1),
-            guidefontsize = 8, legend = :right, legendfontsize = 6,
-            framestyle = :box, left_margin = 10Plots.mm,
-            bottom_margin = 5Plots.mm, top_margin = 8Plots.mm
-        )
-        for (k, lab) in enumerate(state_labels)
-            plot!(plt, run.t, run.y[k]; label = legend_labels[k], lw = 2)
-        end
-        if !isempty(corner_lines)
-            finite_y = filter(isfinite, vcat(run.y...))
-            y_min, y_max = extrema(finite_y)
-            annotate_parameters!(
-                plt, corner_lines,
-                t1 - 0.03 * (t1 - t0), y_min, 0.06 * (y_max - y_min)
-            )
-        end
-        plt = with_title_rows(plt, task_label, caption; figsize = (700, 680))
-    else
-        par_text = get(sym_text, sweep_par.qid, sweep_par.label)
-        panels = []
-        for (k, lab) in enumerate(state_labels)
-            sp = plot(
-                xlabel = k == length(state_labels) ? time_axis : "",
-                ylabel = legend_labels[k], xlims = (t0, t1),
-                guidefontsize = 7, legend = k == 1 ? :topright : false,
-                legendfontsize = 6, framestyle = :box
-            )
-            for run in runs
-                plot!(sp, run.t, run.y[k]; lw = 2, label = string(par_text, "=", run.parameter_value))
-            end
-            if k == length(state_labels) && !isempty(corner_lines)
-                finite_y = filter(isfinite, vcat((run.y[k] for run in runs)...))
-                y_min, y_max = extrema(finite_y)
-                annotate_parameters!(
-                    sp, corner_lines,
-                    t1 - 0.03 * (t1 - t0), y_min, 0.06 * (y_max - y_min)
-                )
-            end
-            push!(panels, sp)
-        end
-        plt = plot(panels...; layout = (length(panels), 1), size = (700, 680))
-        plt = with_title_rows(plt, task_label, caption; figsize = (700, 680))
+    plt = plot(
+        xlabel = time_axis, xlims = (t0, t1),
+        guidefontsize = 8, legend = :right, legendfontsize = 6,
+        framestyle = :box, left_margin = 10Plots.mm,
+        bottom_margin = 5Plots.mm, top_margin = 8Plots.mm
+    )
+    for (k, lab) in enumerate(state_labels)
+        plot!(plt, run.t, run.y[k]; label = legend_labels[k], lw = 2)
     end
+    if !isempty(corner_lines)
+        finite_y = filter(isfinite, vcat(run.y...))
+        y_min, y_max = extrema(finite_y)
+        annotate_parameters!(
+            plt, corner_lines,
+            t1 - 0.03 * (t1 - t0), y_min, 0.06 * (y_max - y_min)
+        )
+    end
+    plt = with_title_rows(plt, task_label, caption; figsize = (700, 680))
 
     graphics_dir = joinpath("graphics", string(safe_symbol(task_label), "_", task_qid))
     mkpath(graphics_dir)
@@ -432,7 +398,7 @@ function evaluate_ivp(
 
 #    return (
 #        states    = state_labels,
-#        runs      = runs,
+#        run       = run,
 #        plot_file = plot_filename
 #    )
     return nothing

@@ -73,11 +73,9 @@ function evaluate_solution(
         end
     end
 
-	# Constants (distinct from parameters: tagged @constants, not
-	# @parameters). @constants requires an assigned value at creation
-	# time, so a missing value gets a 0.0 placeholder symbolically --
-	# the real "no value" state is tracked separately in const_values,
-	# exactly like param_values does for parameters.
+	# Constants (tagged @constants, not @parameters). A missing value gets
+	# a 0.0 placeholder symbolically; the real "no value" state is kept
+	# in const_values.
     const_syms   = Dict{String,Num}()
     const_values = Dict{String,Union{Float64,Nothing}}()
 
@@ -121,14 +119,6 @@ function evaluate_solution(
     #         "  (", par.label, ", ", par.qid, ")"
     #     )
     # end
-    # println("Constants (@constants):")
-    # for con in constants
-    #     val = const_values[con.qid]
-    #     println(
-    #         "  ", const_syms[con.qid], " = ", val === nothing ? "<no value>" : val,
-    #         "  (", con.label, ", ", con.qid, ")"
-    #     )
-    # end
     # println("Input variables (@variables):")
     # for inp in inputs
     #     range = input_ranges[inp.qid]
@@ -149,6 +139,16 @@ function evaluate_solution(
     varying_inputs = [inp for inp in inputs if input_ranges[inp.qid] !== nothing]
     varying_input_qids   = [inp.qid   for inp in varying_inputs]
     varying_input_labels = [inp.label for inp in varying_inputs]
+
+    # Several values per parameter are only supported for curve plots
+    # (one varying input), not for heat maps.
+    if sweep_par !== nothing && length(varying_inputs) != 1
+        error(
+            "Parameter \"", sweep_par.label, "\" (", sweep_par.qid, ") has several values, ",
+            "which is only supported for curve plots (one varying input), not for ",
+            length(varying_inputs), " varying input(s)."
+        )
+    end
 
     output_labels = Dict(out.qid => out.label for out in outputs)
 
@@ -212,7 +212,7 @@ function evaluate_solution(
     # For each solution with a compiled function, resolve every one
     # of its symbols to a role (parameter value, input axis, or
     # unused output placeholder) using the "symbol represents" QID
-    # gathered by get_formulas_ana.jl, evaluate the compiled function
+    # gathered by get_formulas.jl, evaluate the compiled function
     # over the full input grid, and plot the result:
     #   1D (one varying input)  -> curve plot
     #   2D (two varying inputs) -> heat map
@@ -315,7 +315,6 @@ function evaluate_solution(
             )
             for con in constants
         ]
-        param_lines = vcat(param_lines, const_lines)
 
         formula_text = haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
             (use_latex_formulas ? tex_formula(sol.formula) : sol.converted_formula) : ""
@@ -403,8 +402,8 @@ function evaluate_solution(
                     xlabel = axis_title(varying_input_labels[1], get(input_symbols_by_axis, 1, "")),
                     ylabel = axis_title(axis_label, output_symbol),
                     guidefontsize = 8,
-                    label = parameter_legend,
-                    legend = isempty(parameter_legend) ? false : :topright,
+                    label = "",
+                    legend = false,
                     legendfontsize = 6,
                     framestyle = :box,
                     lw = 2,
@@ -421,13 +420,15 @@ function evaluate_solution(
                 y_min, y_max = extrema(finite_values)
             end
 
-            # Constants as small annotations stacked in the lower right corner
-            # (the parameter, if any, is already in the legend above -- either
-            # as parameter_legend or as the per-curve sweep labels).
-            # (in the sweep case the other, single-valued parameters join them)
-            ann_lines = length(sweep_values) > 1 ?
-                vcat([l for (par, l) in zip(parameters, param_line_list) if par !== sweep_par], const_lines) :
+            # Parameters as small annotations stacked in the lower right corner
+            # (a swept parameter is shown by the per-curve legend labels instead;
+            # only the other, single-valued parameters are listed here)
+            ann_lines = vcat(
+                length(sweep_values) > 1 ?
+                    [l for (par, l) in zip(parameters, param_line_list) if par !== sweep_par] :
+                    param_line_list,
                 const_lines
+            )
             if !isempty(ann_lines)
                 annotate_parameters!(
                     plt, ann_lines,
@@ -493,9 +494,10 @@ function evaluate_solution(
 
             # Parameters as small annotations stacked in the lower right
             # corner of the map, in data coordinates of the two axes.
-            if !isempty(param_lines)
+            heat_lines = vcat(param_lines, const_lines)
+            if !isempty(heat_lines)
                 annotate_parameters!(
-                    plt, param_lines,
+                    plt, heat_lines,
                     x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
                 )
             end
@@ -588,7 +590,7 @@ end
 
 # ======================================================================
 # Resolve one compiled-function argument's numeric value, given the role
-# assigned to it (:parameter and :constant both carry the value itself,
+# assigned to it (:parameter carries the value itself,
 # :input carries the axis index into `coords`, :output is an unused
 # placeholder).
 # ======================================================================
@@ -602,12 +604,12 @@ end
 
 # ======================================================================
 # Resolve every symbol of one solution to a role (:parameter or
-# :constant with its value, :input with its axis index, :output as an
+# with its value, :input with its axis index, :output as an
 # unused placeholder), using each symbol's "symbol represents" QID.
 #
 # Returns (roles, nothing) on success, or (nothing, reason::String) if
 # the solution can't be evaluated (missing compiled function, a symbol
-# that doesn't resolve to anything known, or a parameter/constant with
+# that doesn't resolve to anything known, or a parameter with
 # no value).
 # ======================================================================
 
@@ -640,7 +642,7 @@ function resolve_roles(sol, param_values, const_values, varying_input_qids, outp
     if !isempty(unresolved)
         return nothing, string(
             "could not resolve symbol(s) ", join(unresolved, ", "),
-            " to a known parameter, input, or output"
+            " to a known parameter, constant, input, or output"
         )
     end
 
