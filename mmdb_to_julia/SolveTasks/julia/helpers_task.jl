@@ -16,18 +16,33 @@ const api = "https://portal.mardi4nfdi.de/w/api.php"
 # ------------------------------------------------------------
 # Interactive mode, inputs: for every input variable that has a range,
 # ask for minimum, maximum and number of values ([ENTER] accepts the
-# default from the portal). Inputs without a range are left alone.
+# default from the portal). For an input without a range on the portal
+# a range can be entered; [ENTER] at "minimum" leaves it without one.
 # ------------------------------------------------------------
 function ask_input_values(inputs)
-    any(inp -> inp.min !== nothing, inputs) || return inputs
+    isempty(inputs) && return inputs
     printstyled("Input variables: [ENTER] accepts the default from the portal, or type another value.\n"; color = :red)
     chosen = NamedTuple[]
     for inp in inputs
+        println(inp.label)
         if inp.min === nothing
-            push!(chosen, inp)
+            println("  no range on the portal; enter minimum, maximum and number of values, or [ENTER] to leave it without a range")
+            while true
+                lo = ask_number("  minimum", nothing)
+                if lo === nothing
+                    push!(chosen, inp)
+                    break
+                end
+                hi = ask_number("  maximum", nothing; required = true)
+                n  = ask_number("  number of values", 63; integer = true, lower = 2)
+                if lo < hi
+                    push!(chosen, (label = inp.label, qid = inp.qid, min = lo, max = hi, n_values = Int(n)))
+                    break
+                end
+                println("  the minimum must be smaller than the maximum, please try again")
+            end
             continue
         end
-        println(inp.label)
         while true
             lo = ask_number("  minimum", inp.min)
             hi = ask_number("  maximum", inp.max)
@@ -44,11 +59,16 @@ function ask_input_values(inputs)
 end
 
 # Prompt for one number; [ENTER] returns the default.
-function ask_number(prompt::String, default; integer::Bool = false, lower::Real = -Inf)
+# (default === nothing: no default; with required = true an answer is needed)
+function ask_number(prompt::String, default; integer::Bool = false, lower::Real = -Inf, required::Bool = false)
     while true
-        print(prompt, " (default: ", default, "): ")
+        print(prompt, " (default: ", default === nothing ? "none" : default, "): ")
         answer = strip(readline())
-        isempty(answer) && return default
+        if isempty(answer)
+            (required && default === nothing) || return default
+            println("  a value is required")
+            continue
+        end
         value = tryparse(Float64, answer)
         if value === nothing
             println("  not a number, please try again")
