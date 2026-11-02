@@ -1,7 +1,7 @@
 # =======================================================
 # SPARQL helper shared by run_all_ana.jl and run_all_ivp.jl:
 # run a query at the MaRDI query service and return the
-# computational tasks it finds.
+# computational tasks it finds, and run a solver for each of them.
 # =======================================================
 using HTTP
 using JSON3
@@ -50,4 +50,40 @@ function find_tasks_by_query(
     end
 
     return tasks
+end
+
+# ------------------------------------------------------------
+# Run `solver(qid)` for every task found, continuing past
+# individual failures. `what` completes the sentences
+# "Found N computational task(s) <what>:".
+# Curve plots do not pause themselves: this loop pauses after
+# each task that showed one (curve_plots_shown, helpers_plot.jl).
+# ------------------------------------------------------------
+function run_all_tasks(solver, tasks, what::String)
+    if isempty(tasks)
+        println("No computational tasks ", what, " were found.")
+        return
+    end
+
+    println("Found ", length(tasks), " computational task(s) ", what, ":")
+    for t in tasks
+        println("  ", qid_text(t.qid), ": ", t.label)
+    end
+    println()
+
+    for (i, t) in enumerate(tasks)
+        println(repeat("=", 60))
+        println("Task $i/", length(tasks), ": ", t.label, " (", qid_text(t.qid), ")")
+        println(repeat("=", 60))
+        try
+            solver(t.qid)
+            if curve_plots_shown > 0
+                println(i == length(tasks) ? "Press [ENTER] to finish" : "Press [ENTER] to continue")
+                readline()
+            end
+        catch err
+            println("ERROR while running ", qid_text(t.qid), ": ", err)
+        end
+        println()
+    end
 end

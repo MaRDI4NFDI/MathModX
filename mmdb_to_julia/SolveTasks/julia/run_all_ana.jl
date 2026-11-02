@@ -32,48 +32,9 @@ WHERE {
 ORDER BY ?computational_taskLabel
 """
 
-# ------------------------------------------------------------
-# (qid, label) of every computational task with an analytical solution
-# ------------------------------------------------------------
-function find_tasks_with_analytical_solutions()
-    return find_tasks_by_query(SPARQL_QUERY_ANA, :computational_task, :computational_taskLabel)
-end
-
-# ------------------------------------------------------------
-# Run solve_ana(...) for every task found, continuing past
-# individual failures.
-# ------------------------------------------------------------
-function run_all_analytical_solutions()
-    tasks = find_tasks_with_analytical_solutions()
-
-    if isempty(tasks)
-        println("No computational tasks with an analytical solution were found.")
-        return
-    end
-
-    println("Found ", length(tasks), " computational task(s) with an analytical solution:")
-    for t in tasks
-        println("  ", qid_text(t.qid), ": ", t.label)
-    end
-    println()
-
-    for (i, t) in enumerate(tasks)
-        println(repeat("=", 60))
-        println("Task $i/", length(tasks), ": ", t.label, " (", qid_text(t.qid), ")")
-        println(repeat("=", 60))
-        try
-            solve_ana(t.qid)
-            # curve plots do not pause themselves: pause here
-            if curve_plots_shown > 0
-                println(i == length(tasks) ? "Press [ENTER] to finish" : "Press [ENTER] to continue")
-                readline()
-            end
-        catch err
-            println("ERROR while running ", qid_text(t.qid), ": ", err)
-        end
-        println()
-    end
-end
-
-run_all_analytical_solutions()
+run_all_tasks(
+    solve_ana,
+    find_tasks_by_query(SPARQL_QUERY_ANA, :computational_task, :computational_taskLabel),
+    "with an analytical solution"
+)
 nothing

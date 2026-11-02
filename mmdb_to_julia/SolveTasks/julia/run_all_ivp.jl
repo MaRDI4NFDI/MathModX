@@ -25,48 +25,9 @@ WHERE {
 ORDER BY ?ComputationalTaskLabel
 """
 
-# ------------------------------------------------------------
-# (qid, label) of every computational task corresponding to an IVP
-# ------------------------------------------------------------
-function find_ivp_tasks()
-    return find_tasks_by_query(SPARQL_QUERY_IVP, :ComputationalTask, :ComputationalTaskLabel)
-end
-
-# ------------------------------------------------------------
-# Run solve_ivp(...) for every task found, continuing past
-# individual failures.
-# ------------------------------------------------------------
-function run_all_ivp_tasks()
-    tasks = find_ivp_tasks()
-
-    if isempty(tasks)
-        println("No computational tasks corresponding to an initial value problem were found.")
-        return
-    end
-
-    println("Found ", length(tasks), " computational task(s) corresponding to an initial value problem:")
-    for t in tasks
-        println("  ", qid_text(t.qid), ": ", t.label)
-    end
-    println()
-
-    for (i, t) in enumerate(tasks)
-        println(repeat("=", 60))
-        println("Task $i/", length(tasks), ": ", t.label, " (", qid_text(t.qid), ")")
-        println(repeat("=", 60))
-        try
-            solve_ivp(t.qid)
-            # curve plots do not pause themselves: pause here
-            if curve_plots_shown > 0
-                println(i == length(tasks) ? "Press [ENTER] to finish" : "Press [ENTER] to continue")
-                readline()
-            end
-        catch err
-            println("ERROR while running ", qid_text(t.qid), ": ", err)
-        end
-        println()
-    end
-end
-
-run_all_ivp_tasks()
+run_all_tasks(
+    solve_ivp,
+    find_tasks_by_query(SPARQL_QUERY_IVP, :ComputationalTask, :ComputationalTaskLabel),
+    "corresponding to an initial value problem"
+)
 nothing

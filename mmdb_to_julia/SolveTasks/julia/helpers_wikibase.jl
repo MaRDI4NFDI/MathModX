@@ -467,3 +467,96 @@ function get_string_claims_with_qualifier_entity(
         for (sym, rqid) in raw
     ]
 end
+
+# =======================================================
+# Generic readers for the items of a task that carry a given role
+# ("object has role" = role_qid). Used by get_formulas.jl and
+# get_parameters.jl.
+# =======================================================
+
+# Unique QIDs of the items having the role `role_qid` in the task entity.
+function role_object_qids(entity; role_qid::String)
+    result = statements_with_role(entity; role_qid = role_qid)
+    result === nothing && return String[], String[], Any[]
+    qids = String[]
+    for statement in result.statements
+        object_qid = statement_object_qid(statement)
+        object_qid === nothing || push!(qids, object_qid)
+    end
+    return unique(qids), qids, result.statements
+end
+
+# Items with a LaTeX "defining formula" (P989) and its symbols
+# ("in defining formula" P983, each with "symbol represents" P984):
+# analytical solutions, constraints, governing equations, initial
+# conditions. Returns (label, qid, formula, symbols) per item.
+function get_role_formulas(api::String, qid::String; role_qid::String, lang::String = "en")
+    entity = wb_get_entity_claims(api, qid)
+    object_qids, _, _ = role_object_qids(entity; role_qid = role_qid)
+    isempty(object_qids) && return NamedTuple[]
+
+    labels = wb_get_labels(api, object_qids; lang = lang)
+
+    return [
+        begin
+            item = wb_get_entity_claims(api, object_qid)
+
+            formula = get_string_claim(
+                item;
+                property_pid = "P989"   # defining formula
+            )
+
+            symbols = get_string_claims_with_qualifier_entity(
+                api,
+                item;
+                property_pid = "P983",    # in defining formula
+                qualifier_pid = "P984",   # symbol represents
+                lang = lang
+            )
+
+            (
+                label = get(labels, object_qid, object_qid),
+                qid = object_qid,
+                formula = formula,
+                symbols = symbols
+            )
+        end
+        for object_qid in object_qids
+    ]
+end
+
+# Items with numeric values ("numeric value" P1566 qualifiers of the
+# role statement): parameters and constants. EVERY value is collected,
+# so an item can carry several (e.g. to sweep a parameter).
+# Returns (label, qid, values) per item.
+function get_role_values(api::String, qid::String; role_qid::String, lang::String = "en")
+    entity = wb_get_entity_claims(api, qid)
+    object_qids, _, statements = role_object_qids(entity; role_qid = role_qid)
+    isempty(object_qids) && return NamedTuple[]
+
+    values_by_qid = Dict{String,Vector{Float64}}()
+    for statement in statements
+        object_qid = statement_object_qid(statement)
+        object_qid === nothing && continue
+
+        qualifiers = get(statement, :qualifiers, nothing)
+        qualifiers === nothing && continue
+
+        for qualifier in get(qualifiers, :P1566, [])
+            value = quantity_amount(qualifier)
+            value === nothing && continue
+            push!(get!(values_by_qid, object_qid, Float64[]), value)
+        end
+    end
+
+    labels = wb_get_labels(api, object_qids; lang = lang)
+
+    return [
+        (
+            label = get(labels, object_qid, object_qid),
+            qid = object_qid,
+            values = get(values_by_qid, object_qid, Float64[])
+        )
+        for object_qid in object_qids
+    ]
+end

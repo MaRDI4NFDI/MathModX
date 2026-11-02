@@ -5,7 +5,6 @@
 # constants, input variables and output variables.
 # =======================================================
 include("get_parameters.jl")
-include("get_constants.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
 
@@ -71,8 +70,7 @@ function read_task_basics(qid::String)
         if length(con.values) > 1
             error(
                 "Constant \"", con.label, "\" (", con.qid, ") has ", length(con.values),
-                " numeric values (", join(con.values, ", "), "); constants must have exactly one value. ",
-                "Multiple values are only supported for the model's (single) parameter."
+                " numeric values (", join(con.values, ", "), "); constants must have exactly one value."
             )
         end
     end
