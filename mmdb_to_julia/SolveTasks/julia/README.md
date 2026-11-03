@@ -106,11 +106,11 @@ one value per parameter, otherwise the run stops with an error. In the IVP branc
 a governing equation (it becomes a ModelingToolkit parameter) or part of an initial condition (it gives the
 initial value); parameters used in neither are ignored with a note.
 
-**Constants** (`get_constants.jl`) are fixed numbers with exactly one value (more than one is an error). The
+**Constants** (`get_constants` in `get_parameters.jl`) are fixed numbers with exactly one value (more than one is an error). The
 value is read like a parameter's, from "numeric value" (P1566) of the role statement. If the task gives
 *no* value, the constant's own item (its QID) is searched for a "numeric value" statement; such a value
 is marked in the printout with `[value taken from the constant's own item]`. If neither has a value, the
-constant has none and solutions that need it are skipped (analytical branch) or the run stops (IVP branch).
+run stops with an error in both branches.
 In the IVP branch constants are inserted as plain numbers into the equations and initial conditions.
 
 **Interactive mode.** `solve_ana(qid, true)` and `solve_ivp(qid, true)` (second argument `true`) let you override

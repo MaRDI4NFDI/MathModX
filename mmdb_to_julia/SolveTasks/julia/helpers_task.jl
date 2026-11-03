@@ -187,6 +187,12 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
     println()
 
     for con in constants
+        if isempty(con.values)
+            error(
+                "Constant \"", con.label, "\" (", con.qid, ") has no numeric value, ",
+                "neither in the computational task nor in the constant's own item."
+            )
+        end
         if length(con.values) > 1
             error(
                 "Constant \"", con.label, "\" (", con.qid, ") has ", length(con.values),
