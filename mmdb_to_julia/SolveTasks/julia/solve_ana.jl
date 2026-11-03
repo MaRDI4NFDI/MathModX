@@ -16,6 +16,7 @@
 # solve_ana("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
 # =====================================================================
 include("helpers_task.jl")
+include("helpers_json.jl")
 include("get_formulas.jl")
 include("latex_to_function.jl")
 include("eval_ana.jl")
@@ -123,6 +124,12 @@ function solve_ana(qid::String, ask_parameters::Bool = false)
         outputs,
         constraints,
         solutions
+    )
+
+    write_task_json(
+        "ana", basics,
+        (constraints = constraints, analytical_solutions = solutions);
+        interactive = ask_parameters
     )
 
 #    return (

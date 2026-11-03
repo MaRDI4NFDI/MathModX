@@ -15,6 +15,7 @@
 # solve_ivp("Q7395018", true)  # same, but ask for every parameter and input value
 # =====================================================================
 include("helpers_task.jl")
+include("helpers_json.jl")
 include("get_formulas.jl")
 include("latex_to_function.jl")
 include("eval_ivp.jl")
@@ -123,6 +124,12 @@ function solve_ivp(qid::String, ask_parameters::Bool = false)
         outputs,
         ic_list,
         gov_list
+    )
+
+    write_task_json(
+        "ivp", basics,
+        (initial_conditions = ic_list, governing_equations = gov_list);
+        interactive = ask_parameters
     )
 
 #    return (

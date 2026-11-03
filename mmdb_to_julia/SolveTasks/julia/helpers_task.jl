@@ -134,6 +134,7 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
     # ====================
     print_header("Model parameters (", "Q6480341", "):")
     parameters = get_parameters(api, qid)
+    portal_parameters = parameters
     if isempty(parameters)
         println("-> none found")
     end
@@ -206,6 +207,7 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
     # ===================
     print_header("Input variables (", "Q6480299", "):")
     inputs = get_inputs(api, qid)
+    portal_inputs = inputs
     if isempty(inputs)
         println("-> none found")
     end
@@ -238,8 +240,13 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
 
     return (
         label      = label,
+        task_qid   = qid,
         parameters = parameters,
         constants  = constants,
+        origins    = (
+            parameters = Dict(p.qid => (any(q -> q.qid == p.qid && q.values == p.values, portal_parameters) ? "portal" : "user") for p in parameters),
+            inputs     = Dict(p.qid => (any(q -> q.qid == p.qid && (q.min, q.max, q.n_values) == (p.min, p.max, p.n_values), portal_inputs) ? "portal" : "user") for p in inputs)
+        ),
         inputs     = inputs,
         outputs    = outputs
     )

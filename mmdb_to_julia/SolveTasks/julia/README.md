@@ -125,12 +125,25 @@ given one this way ([ENTER] leaves them as they are). Constants are never asked 
 **Plots** list the parameters and constants in the lower right corner (in the IVP branch only those not already
 shown through an initial condition in the legend); a swept parameter appears in the curve legend instead.
 
+## Settings file (JSON)
+At the end of every run, `solve_ana` and `solve_ivp` write all settings and values to a JSON file next to the
+graphics: `graphics/<task label>_<task QID>/<task label>_<task QID>_<branch>.json`, with `<branch>` = `ana` or
+`ivp` (the branch is also stored inside the file as `"branch"`; further branches will get their own tag).
+The file contains the task (QID, label), date and time, Julia version, API address, whether the interactive mode
+was used, the final inputs (minimum, maximum, number of values), parameters (all values) and constants, each with its
+origin (`portal`, or `user` for values typed in the interactive mode; `task` or `constant item` for constants),
+the outputs and the formulas of the branch with their symbols and the QIDs they represent (analytical branch:
+constraints and analytical solutions; IVP branch: initial conditions and governing equations).
+It is written by `write_task_json` in `helpers_json.jl`. A later run of the same task and branch overwrites it,
+like the graphics.
+
 ## Helper files
 | File | Purpose |
 |---|---|
 | `helpers_wikibase.jl` | Everything that talks to the portal's Wikibase API: HTTP GET with retry and back-off (`http_get_json`), API error checks, fetching entity claims and labels, extracting QIDs, quantities (with bounds) and strings from statements, and finding statements by their qualifier "object has role". Properties (PIDs) and roles (QIDs) are identified by their IDs, which are written directly into this file and the `get_*.jl` files, so renaming a label on the portal cannot break the lookups. |
 | `helpers_task.jl` | The part of all workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (see the section above for where the values come from; it stops with an error if a constant has more than one value, or if more than one parameter has several values; several values for one parameter are accepted only with `allow_sweep = true`, which `solve_ana` sets). |
 | `helpers_plot.jl` | Plot utilities for both branches: GR backend and resolution, `safe_symbol` (labels to clean identifiers), `with_title_rows` (title, optional formula row, plot, and a footer with date lower left and time lower right), `annotate_parameters!` (constants in the lower right corner), and the counter `curve_plots_shown` that tells the `run_all_*.jl` scripts whether to pause for [ENTER]. |
+| `helpers_json.jl` | `write_task_json`, which writes all settings and values of a run to the JSON file described above. |
 | `helpers_sparql.jl` | `find_tasks_by_query`, which runs a SPARQL query at the MaRDI query service and returns the `(qid, label)` of every distinct task found, and `run_all_tasks`, the loop that runs a solver for each task (with the [ENTER] pauses). Used by both `run_all_*.jl` scripts. |
 
 Other files: `get_parameters.jl` (parameters and constants), `get_inputs.jl` and `get_outputs.jl` read the
