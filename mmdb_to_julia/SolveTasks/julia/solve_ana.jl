@@ -9,11 +9,11 @@
 # solve_ana("Q6775627") # Kirsch plate-with-hole
 # solve_ana("Q6775627", true) # same, but ask for every parameter and input value
 # solve_ana("Q6830767") # rotating cylinders
-# solve_ana("Q6821156") # determine frequency of a pendulum (small angle)
+# solve_ana("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
 # solve_ana("Q6821442") # determine length of a pendulum (small angle)
 # solve_ana("Q6821441") # determine period of a pendulum (small angle)
 # solve_ana("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
-# solve_ana("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
+# solve_ana("Q7401963") # free fall trajectory (vacuum)
 # =====================================================================
 include("helpers_task.jl")
 include("helpers_json.jl")
