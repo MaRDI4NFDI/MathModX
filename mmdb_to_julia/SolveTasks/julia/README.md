@@ -137,12 +137,26 @@ constraints and analytical solutions; IVP branch: initial conditions and governi
 It is written by `write_task_json` in `helpers_json.jl`. A later run of the same task and branch overwrites it,
 like the graphics.
 
+### Reproducing a calculation from the settings file
+```julia
+include("rerun.jl")
+rerun("graphics/<task label>_<task QID>/<task label>_<task QID>_ana.json")   # or ..._ivp.json
+```
+`rerun` reads the file and runs the branch recorded in it with exactly the stored inputs, parameters, constants
+and formulas. **It does not read anything from the portal**, so it also works when the portal is down.
+This is possible because `solve_ana` and `solve_ivp` are split into a part that collects the data from the
+portal and a part that works on the collected data (`run_ana` / `run_ivp`); `rerun` feeds the second part with the
+data from the file. Printout, plots and the graphics folder are the same as in the original run; the settings file
+itself is not overwritten. To change values and keep them, edit them in the interactive mode of a normal run
+(`solve_ana(qid, true)`), which writes a new settings file.
+
 ## Helper files
 | File | Purpose |
 |---|---|
 | `helpers_wikibase.jl` | Everything that talks to the portal's Wikibase API: HTTP GET with retry and back-off (`http_get_json`), API error checks, fetching entity claims and labels, extracting QIDs, quantities (with bounds) and strings from statements, and finding statements by their qualifier "object has role". Properties (PIDs) and roles (QIDs) are identified by their IDs, which are written directly into this file and the `get_*.jl` files, so renaming a label on the portal cannot break the lookups. |
 | `helpers_task.jl` | The part of all workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (see the section above for where the values come from; it stops with an error if a constant has more than one value, or if more than one parameter has several values; several values for one parameter are accepted only with `allow_sweep = true`, which `solve_ana` sets). |
 | `helpers_plot.jl` | Plot utilities for both branches: GR backend and resolution, `safe_symbol` (labels to clean identifiers), `with_title_rows` (title, optional formula row, plot, and a footer with date lower left and time lower right), `annotate_parameters!` (constants in the lower right corner), and the counter `curve_plots_shown` that tells the `run_all_*.jl` scripts whether to pause for [ENTER]. |
+| `rerun.jl` | `rerun(file)`: reads a settings file and re-runs the stored calculation without any access to the portal. |
 | `helpers_json.jl` | `write_task_json`, which writes all settings and values of a run to the JSON file described above. |
 | `helpers_sparql.jl` | `find_tasks_by_query`, which runs a SPARQL query at the MaRDI query service and returns the `(qid, label)` of every distinct task found, and `run_all_tasks`, the loop that runs a solver for each task (with the [ENTER] pauses). Used by both `run_all_*.jl` scripts. |
 

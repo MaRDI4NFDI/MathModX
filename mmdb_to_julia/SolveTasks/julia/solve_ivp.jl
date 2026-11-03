@@ -20,8 +20,20 @@ include("get_formulas.jl")
 include("latex_to_function.jl")
 include("eval_ivp.jl")
 
+# Reads everything from the portal, then runs the IVP branch.
 function solve_ivp(qid::String, ask_parameters::Bool = false)
-    basics     = read_task_basics(qid; ask_parameters = ask_parameters)
+    basics   = read_task_basics(qid; ask_parameters = ask_parameters)
+    ic_list  = get_values_ivp(api, qid)
+    gov_list = get_formulas_ivp(api, qid)
+    return run_ivp(basics, ic_list, gov_list; interactive = ask_parameters)
+end
+
+# The part of the IVP branch that does NOT need the portal: it works on the
+# task basics and formula lists, whether they come from the portal (solve_ivp)
+# or from a settings file (rerun in rerun.jl).
+function run_ivp(basics, ic_list, gov_list;
+                 interactive::Bool = false, write_json::Bool = true)
+    qid        = basics.task_qid
     label      = basics.label
     parameters = basics.parameters
     constants  = basics.constants
@@ -32,7 +44,6 @@ function solve_ivp(qid::String, ask_parameters::Bool = false)
     # Get initial conditions
     # ==================================
     print_header("Initial conditions (", "Q6534264", "):")
-    ic_list = get_values_ivp(api, qid)
     if isempty(ic_list)
         println("-> none found")
     end
@@ -74,7 +85,6 @@ function solve_ivp(qid::String, ask_parameters::Bool = false)
     # Get governing equations (the ODEs)
     # ====================================
     print_header("Governing equations (", "Q7270342", "):")
-    gov_list = get_formulas_ivp(api, qid)
     if isempty(gov_list)
         println("-> none found")
     end
@@ -126,11 +136,14 @@ function solve_ivp(qid::String, ask_parameters::Bool = false)
         gov_list
     )
 
-    write_task_json(
-        "ivp", basics,
-        (initial_conditions = ic_list, governing_equations = gov_list);
-        interactive = ask_parameters
-    )
+    if write_json
+        write_task_json(
+            "ivp", basics,
+            (initial_conditions = ic_list, governing_equations = gov_list);
+            interactive = interactive
+        )
+    end
+    return nothing
 
 #    return (
 #        label = label,

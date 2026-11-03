@@ -115,6 +115,50 @@ function ask_parameter_values(parameters; allow_sweep::Bool)
     return chosen
 end
 
+# ------------------------------------------------------------
+# Console listings of the task basics (used by read_task_basics and by
+# rerun.jl, which prints the values stored in a settings file).
+# ------------------------------------------------------------
+function print_parameters(parameters; header::String = "Model parameters (")
+    print_header(header, "Q6480341", "):")
+    isempty(parameters) && println("-> none found")
+    for (i,par) in enumerate(parameters)
+        printstyled("$i: "; color = :red); println(par.label, " (", qid_text(par.qid), "): ",
+                isempty(par.values) ? "<no value>" : join(par.values, ", "))
+    end
+    println()
+end
+
+function print_constants(constants)
+    print_header("Constants (", "Q6480317", "):")
+    isempty(constants) && println("-> none found")
+    for (i,con) in enumerate(constants)
+        printstyled("$i: "; color = :red); print(con.label, " (", qid_text(con.qid), "): ",
+                isempty(con.values) ? "<no value>" : join(con.values, ", "))
+        con.from_item && printstyled("   [value taken from the constant's own item]"; color = :yellow)
+        println()
+    end
+    println()
+end
+
+function print_inputs(inputs; header::String = "Input variables (")
+    print_header(header, "Q6480299", "):")
+    isempty(inputs) && println("-> none found")
+    for (i,inp) in enumerate(inputs)
+        printstyled("$i: "; color = :red); println(inp.label, " (", qid_text(inp.qid), "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
+    end
+    println()
+end
+
+function print_outputs(outputs)
+    print_header("Output variables (", "Q6480295", "):")
+    isempty(outputs) && println("-> none found")
+    for (i,out) in enumerate(outputs)
+        printstyled("$i: "; color = :red); println(out.label, " (", qid_text(out.qid), ")" )
+    end
+    println()
+end
+
 function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters::Bool = false)
     println()
     printstyled("API of MathModDB knowledge graph:\n"; color = :red)
@@ -132,26 +176,13 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
     # ====================
     # Get model parameters
     # ====================
-    print_header("Model parameters (", "Q6480341", "):")
     parameters = get_parameters(api, qid)
     portal_parameters = parameters
-    if isempty(parameters)
-        println("-> none found")
-    end
-    for (i,par) in enumerate(parameters)
-        printstyled("$i: "; color = :red); println(par.label, " (", qid_text(par.qid), "): ",
-                isempty(par.values) ? "<no value>" : join(par.values, ", "))
-    end
-    println()
+    print_parameters(parameters)
 
     if ask_parameters
         parameters = ask_parameter_values(parameters; allow_sweep = allow_sweep)
-        print_header("Model parameters used (", "Q6480341", "):")
-        for (i,par) in enumerate(parameters)
-            printstyled("$i: "; color = :red); println(par.label, " (", qid_text(par.qid), "): ",
-                    isempty(par.values) ? "<no value>" : join(par.values, ", "))
-        end
-        println()
+        print_parameters(parameters; header = "Model parameters used (")
     end
 
     # Several parameters are allowed, but only ONE of them may have more
@@ -174,18 +205,8 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
     # =================
     # Get constants
     # =================
-    print_header("Constants (", "Q6480317", "):")
     constants = get_constants(api, qid)
-    if isempty(constants)
-        println("-> none found")
-    end
-    for (i,con) in enumerate(constants)
-        printstyled("$i: "; color = :red); print(con.label, " (", qid_text(con.qid), "): ",
-                isempty(con.values) ? "<no value>" : join(con.values, ", "))
-        con.from_item && printstyled("   [value taken from the constant's own item]"; color = :yellow)
-        println()
-    end
-    println()
+    print_constants(constants)
 
     for con in constants
         if isempty(con.values)
@@ -205,38 +226,20 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
     # ===================
     # Get input variables
     # ===================
-    print_header("Input variables (", "Q6480299", "):")
     inputs = get_inputs(api, qid)
     portal_inputs = inputs
-    if isempty(inputs)
-        println("-> none found")
-    end
-    for (i,inp) in enumerate(inputs)
-        printstyled("$i: "; color = :red); println(inp.label, " (", qid_text(inp.qid), "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
-    end
-    println()
+    print_inputs(inputs)
 
     if ask_parameters
         inputs = ask_input_values(inputs)
-        print_header("Input variables used (", "Q6480299", "):")
-        for (i,inp) in enumerate(inputs)
-            printstyled("$i: "; color = :red); println(inp.label, " (", qid_text(inp.qid), "): [", inp.min, ", ", inp.max, "], n=", inp.n_values)
-        end
-        println()
+        print_inputs(inputs; header = "Input variables used (")
     end
 
     # ====================
     # Get output variables
     # ====================
-    print_header("Output variables (", "Q6480295", "):")
     outputs = get_outputs(api, qid)
-    if isempty(outputs)
-        println("-> none found")
-    end
-    for (i,out) in enumerate(outputs)
-        printstyled("$i: "; color = :red); println(out.label, " (", qid_text(out.qid), ")" )
-    end
-    println()
+    print_outputs(outputs)
 
     return (
         label      = label,

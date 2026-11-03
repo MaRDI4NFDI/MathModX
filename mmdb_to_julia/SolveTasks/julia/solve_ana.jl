@@ -21,8 +21,20 @@ include("get_formulas.jl")
 include("latex_to_function.jl")
 include("eval_ana.jl")
 
+# Reads everything from the portal, then runs the analytical branch.
 function solve_ana(qid::String, ask_parameters::Bool = false)
-    basics     = read_task_basics(qid; allow_sweep = true, ask_parameters = ask_parameters)
+    basics          = read_task_basics(qid; allow_sweep = true, ask_parameters = ask_parameters)
+    constraint_list = get_constraints(api, qid)
+    solution_list   = get_formulas_ana(api, qid)
+    return run_ana(basics, constraint_list, solution_list; interactive = ask_parameters)
+end
+
+# The part of the analytical branch that does NOT need the portal: it works
+# on the task basics and formula lists, whether they come from the portal
+# (solve_ana) or from a settings file (rerun in rerun.jl).
+function run_ana(basics, constraint_list, solution_list;
+                 interactive::Bool = false, write_json::Bool = true)
+    qid        = basics.task_qid
     label      = basics.label
     parameters = basics.parameters
     constants  = basics.constants
@@ -36,7 +48,6 @@ function solve_ana(qid::String, ask_parameters::Bool = false)
     # the default, so nothing is printed then.
     # ===========================================
     constraints = NamedTuple[]
-    constraint_list = get_constraints(api, qid)
     if !isempty(constraint_list)
         print_header("Constraints (", "Q6534262", "):")
     end
@@ -76,7 +87,7 @@ function solve_ana(qid::String, ask_parameters::Bool = false)
 	# them to (compilable) Julia functions
     # =====================================
     print_header("Analytical solutions (", "Q6775641", "):")
-    solutions = get_formulas_ana(api, qid)
+    solutions = solution_list
     compiled_solutions = NamedTuple[]
     for (i,sol) in enumerate(solutions)
         printstyled("$i: "; color = :red); println(sol.label, " (", qid_text(sol.qid), ")")
@@ -126,11 +137,14 @@ function solve_ana(qid::String, ask_parameters::Bool = false)
         solutions
     )
 
-    write_task_json(
-        "ana", basics,
-        (constraints = constraints, analytical_solutions = solutions);
-        interactive = ask_parameters
-    )
+    if write_json
+        write_task_json(
+            "ana", basics,
+            (constraints = constraints, analytical_solutions = solutions);
+            interactive = interactive
+        )
+    end
+    return nothing
 
 #    return (
 #        label = label,

@@ -1,0 +1,115 @@
+# =======================================================
+# Reproduce a previous calculation from its settings file (JSON, written
+# at the end of every solve_ana / solve_ivp run, see helpers_json.jl).
+#
+# NOTHING is read from the portal: inputs, parameters, constants, outputs
+# and formulas (with their symbols) all come from the file, so a re-run
+# also works when the portal is down.
+#
+#   include("rerun.jl")
+#   rerun("graphics/free_fall_trajectory_air_drag_Q7401964/free_fall_trajectory_air_drag_Q7401964_ivp.json")
+# =======================================================
+using JSON3
+
+include("solve_ana.jl")
+include("solve_ivp.jl")
+
+# ---- helpers: JSON values -> the tuples used by the code ----
+_str(x) = x === nothing ? nothing : String(x)
+_flt(x) = x === nothing ? nothing : Float64(x)
+
+function _symbols(list)
+    return [
+        (
+            symbol = String(s[:symbol]),
+            represents_qid = _str(get(s, :represents_qid, nothing)),
+            represents_label = _str(get(s, :represents_label, nothing))
+        )
+        for s in list
+    ]
+end
+
+function _formulas(list)
+    return [
+        (
+            label = String(f[:label]),
+            qid = String(f[:qid]),
+            formula = _str(get(f, :formula, nothing)),
+            symbols = _symbols(get(f, :symbols, []))
+        )
+        for f in list
+    ]
+end
+
+# Rebuild the same structure that read_task_basics returns.
+function _basics(data)
+    inputs = [
+        (
+            label = String(i[:label]), qid = String(i[:qid]),
+            min = _flt(get(i, :min, nothing)), max = _flt(get(i, :max, nothing)),
+            n_values = get(i, :n_values, nothing) === nothing ? nothing : Int(i[:n_values])
+        )
+        for i in data[:inputs]
+    ]
+    parameters = [
+        (label = String(p[:label]), qid = String(p[:qid]), values = Float64[v for v in p[:values]])
+        for p in data[:parameters]
+    ]
+    constants = [
+        (
+            label = String(c[:label]), qid = String(c[:qid]),
+            values = [Float64(c[:value])],
+            from_item = String(c[:origin]) == "constant item"
+        )
+        for c in data[:constants]
+    ]
+    outputs = [(label = String(o[:label]), qid = String(o[:qid])) for o in data[:outputs]]
+    return (
+        label = String(data[:task][:label]),
+        task_qid = String(data[:task][:qid]),
+        parameters = parameters,
+        constants = constants,
+        origins = (
+            parameters = Dict(String(p[:qid]) => String(p[:origin]) for p in data[:parameters]),
+            inputs = Dict(String(i[:qid]) => String(i[:origin]) for i in data[:inputs])
+        ),
+        inputs = inputs,
+        outputs = outputs
+    )
+end
+
+function rerun(file::String)
+    isfile(file) || error("Settings file not found: ", file)
+    data = JSON3.read(read(file, String))
+
+    branch = String(data[:branch])
+    basics = _basics(data)
+
+    println()
+    printstyled("Re-run from settings file (no access to the portal):\n"; color = :red)
+    println("-> ", file)
+    println("-> branch: ", branch, ", written ", data[:created])
+    println()
+    print_header("Computational task (", "Q6534247", "): ")
+    println("-> ", basics.label, " (", qid_text(basics.task_qid), ")")
+    println()
+    print_parameters(basics.parameters)
+    print_constants(basics.constants)
+    print_inputs(basics.inputs)
+    print_outputs(basics.outputs)
+
+    formulas = data[:formulas]
+    if branch == "ana"
+        return run_ana(
+            basics, _formulas(get(formulas, :constraints, [])), _formulas(get(formulas, :analytical_solutions, []));
+            interactive = false, write_json = false
+        )
+    elseif branch == "ivp"
+        return run_ivp(
+            basics, _formulas(get(formulas, :initial_conditions, [])), _formulas(get(formulas, :governing_equations, []));
+            interactive = false, write_json = false
+        )
+    else
+        error("Unknown branch \"", branch, "\" in ", file)
+    end
+end
