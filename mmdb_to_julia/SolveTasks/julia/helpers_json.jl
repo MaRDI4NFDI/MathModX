@@ -1,0 +1,65 @@
+# =======================================================
+# Write all settings and values of a run to a JSON file that is stored
+# next to the graphics of the task:
+#   graphics/<task label>_<task qid>/<task label>_<task qid>_<branch>.json
+# `branch` is "ana" or "ivp" (more branches may follow).
+# =======================================================
+using JSON3
+using Dates
+
+# Convert values into something JSON can store, keeping the order of
+# NamedTuple fields; compiled functions (not storable) are dropped.
+json_safe(x::Nothing) = nothing
+json_safe(x::Union{Bool,Number,AbstractString}) = x
+json_safe(x::Symbol) = String(x)
+json_safe(x::Function) = nothing
+json_safe(x::AbstractVector) = Any[json_safe(v) for v in x]
+json_safe(x::Tuple) = Any[json_safe(v) for v in x]
+json_safe(x::AbstractDict) = Dict{String,Any}(string(k) => json_safe(v) for (k, v) in x if !(v isa Function))
+function json_safe(x::NamedTuple)
+    ks = Tuple(k for (k, v) in pairs(x) if !(v isa Function))
+    return NamedTuple{ks}(Tuple(json_safe(x[k]) for k in ks))
+end
+json_safe(x) = string(x)
+
+# basics:   result of read_task_basics
+# formulas: NamedTuple of the formula lists of the branch,
+#           e.g. (constraints = ..., analytical_solutions = ...)
+function write_task_json(branch::String, basics, formulas::NamedTuple; interactive::Bool = false)
+    qid = basics.task_qid
+    graphics_dir = joinpath("graphics", string(safe_symbol(basics.label), "_", qid))
+    mkpath(graphics_dir)
+    filename = joinpath(graphics_dir, string(safe_symbol(basics.label), "_", qid, "_", branch, ".json"))
+
+    data = (
+        branch = branch,
+        task = (qid = qid, label = basics.label),
+        created = string(Dates.now()),
+        julia_version = string(VERSION),
+        api = api,
+        interactive = interactive,
+        inputs = [
+            merge(json_safe(inp), (origin = basics.origins.inputs[inp.qid],))
+            for inp in basics.inputs
+        ],
+        parameters = [
+            merge(json_safe(par), (origin = basics.origins.parameters[par.qid],))
+            for par in basics.parameters
+        ],
+        constants = [
+            (qid = con.qid, label = con.label, value = only(con.values),
+             origin = con.from_item ? "constant item" : "task")
+            for con in basics.constants
+        ],
+        outputs = json_safe(basics.outputs),
+        formulas = json_safe(formulas),
+        graphics_dir = graphics_dir
+    )
+
+    open(filename, "w") do io
+        JSON3.pretty(io, data)
+    end
+    printstyled("Settings and values written to: "; color = :red)
+    println(filename)
+    return nothing   # nothing: the REPL must not echo the file name a second time
+end
