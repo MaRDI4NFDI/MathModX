@@ -7,6 +7,25 @@
 using JSON3
 using Dates
 
+# Folder of the graphics and the settings file of a task.
+task_graphics_dir(label::String, qid::String) =
+    joinpath("graphics", string(safe_symbol(label), "_", qid))
+
+# End of a run: first the folder, then the names of the graphics files and
+# of the settings file (json_file === nothing: none was written).
+function print_written_files(label::String, qid::String, plot_files, json_file)
+    printstyled("Output folder: "; color = :red)
+    println(task_graphics_dir(label, qid))
+    for f in plot_files
+        printstyled("Graphics file: "; color = :red)
+        println(basename(f))
+    end
+    if json_file !== nothing
+        printstyled("Settings file: "; color = :red)
+        println(basename(json_file))
+    end
+end
+
 # Convert values into something JSON can store, keeping the order of
 # NamedTuple fields; compiled functions (not storable) are dropped.
 json_safe(x::Nothing) = nothing
@@ -27,7 +46,7 @@ json_safe(x) = string(x)
 #           e.g. (constraints = ..., analytical_solutions = ...)
 function write_task_json(branch::String, basics, formulas::NamedTuple; interactive::Bool = false)
     qid = basics.task_qid
-    graphics_dir = joinpath("graphics", string(safe_symbol(basics.label), "_", qid))
+    graphics_dir = task_graphics_dir(basics.label, qid)
     mkpath(graphics_dir)
     filename = joinpath(graphics_dir, string(safe_symbol(basics.label), "_", qid, "_", branch, ".json"))
 
@@ -59,7 +78,5 @@ function write_task_json(branch::String, basics, formulas::NamedTuple; interacti
     open(filename, "w") do io
         JSON3.pretty(io, data)
     end
-    printstyled("Settings and values written to: "; color = :red)
-    println(filename)
-    return nothing   # nothing: the REPL must not echo the file name a second time
+    return filename
 end

@@ -126,7 +126,7 @@ function run_ana(basics, constraint_list, solution_list;
     # system and evaluate each compiled solution
     # over the input grid
     # ==========================================
-    evaluate_solution(
+    plot_files = evaluate_solution(
         label,
         qid,
         parameters,
@@ -137,13 +137,13 @@ function run_ana(basics, constraint_list, solution_list;
         solutions
     )
 
-    if write_json
+    json_file = write_json ?
         write_task_json(
             "ana", basics,
             (constraints = constraints, analytical_solutions = solutions);
             interactive = interactive
-        )
-    end
+        ) : nothing
+    print_written_files(label, qid, plot_files, json_file)
     return nothing
 
 #    return (

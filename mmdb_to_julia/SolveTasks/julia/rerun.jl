@@ -7,7 +7,8 @@
 # also works when the portal is down.
 #
 #   include("rerun.jl")
-#   rerun("graphics/free_fall_trajectory_air_drag_Q7401964/free_fall_trajectory_air_drag_Q7401964_ivp.json")
+#   rerun("ivp", "Q7401964")    # branch code ("ana" or "ivp") and task QID
+#   rerun("graphics/free_fall_trajectory_air_drag_Q7401964/free_fall_trajectory_air_drag_Q7401964_ivp.json")  # or the file itself
 # =======================================================
 using JSON3
 
@@ -78,6 +79,21 @@ function _basics(data)
     )
 end
 
+# rerun(branch, qid): find the settings file of the task in the graphics folder
+function rerun(branch::String, qid::String)
+    branch in ("ana", "ivp") || error("Unknown branch \"", branch, "\"; use \"ana\" or \"ivp\".")
+    isdir("graphics") || error("Folder \"graphics\" not found in ", pwd(), "; no settings file for ", qid, ".")
+    suffix = string("_", qid, "_", branch, ".json")
+    for dir in readdir("graphics"; join = true)
+        isdir(dir) && endswith(dir, string("_", qid)) || continue
+        for name in readdir(dir)
+            endswith(name, suffix) && return rerun(joinpath(dir, name))
+        end
+    end
+    error("No settings file *", suffix, " found under graphics/. Run solve_", branch, "(\"", qid, "\") first.")
+end
+
+# rerun(file): re-run from a given settings file
 function rerun(file::String)
     isfile(file) || error("Settings file not found: ", file)
     data = JSON3.read(read(file, String))

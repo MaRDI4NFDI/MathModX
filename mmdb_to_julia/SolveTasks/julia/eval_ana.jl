@@ -533,6 +533,9 @@ function evaluate_solution(
     end
     # println()  # informational
 
+    # the graphics files written (printed by run_ana)
+    return String[r.plot_file for r in results if r.plot_file !== nothing]
+
 #    return (
 #        param_syms    = param_syms,
 #        param_values  = param_values,

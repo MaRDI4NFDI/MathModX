@@ -396,10 +396,6 @@ function evaluate_ivp(
     gui()
     global curve_plots_shown = 1   # run_all_ivp.jl pauses for [ENTER]
 
-#    return (
-#        states    = state_labels,
-#        run       = run,
-#        plot_file = plot_filename
-#    )
-    return nothing
+    # the graphics files written (printed by run_ivp)
+    return String[plot_filename]
 end

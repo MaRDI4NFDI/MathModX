@@ -125,7 +125,7 @@ function run_ivp(basics, ic_list, gov_list;
     # ============================================
     # Solve the ODE system numerically and plot it
     # ============================================
-    evaluate_ivp(
+    plot_files = evaluate_ivp(
         label,
         qid,
         parameters,
@@ -136,13 +136,13 @@ function run_ivp(basics, ic_list, gov_list;
         gov_list
     )
 
-    if write_json
+    json_file = write_json ?
         write_task_json(
             "ivp", basics,
             (initial_conditions = ic_list, governing_equations = gov_list);
             interactive = interactive
-        )
-    end
+        ) : nothing
+    print_written_files(label, qid, plot_files, json_file)
     return nothing
 
 #    return (

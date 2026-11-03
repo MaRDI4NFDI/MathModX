@@ -134,14 +134,16 @@ was used, the final inputs (minimum, maximum, number of values), parameters (all
 origin (`portal`, or `user` for values typed in the interactive mode; `task` or `constant item` for constants),
 the outputs and the formulas of the branch with their symbols and the QIDs they represent (analytical branch:
 constraints and analytical solutions; IVP branch: initial conditions and governing equations).
-It is written by `write_task_json` in `helpers_json.jl`. A later run of the same task and branch overwrites it,
+It is written by `write_task_json` in `helpers_json.jl`; at the end of a run the console shows the output folder, followed by the names of the graphics files and of the settings file. A later run of the same task and branch overwrites it,
 like the graphics.
 
 ### Reproducing a calculation from the settings file
 ```julia
 include("rerun.jl")
-rerun("graphics/<task label>_<task QID>/<task label>_<task QID>_ana.json")   # or ..._ivp.json
+rerun("ana", "Q6775627")    # branch code ("ana" or "ivp") and QID of the computational task
+rerun("graphics/<task label>_<task QID>/<task label>_<task QID>_ana.json")   # alternatively: the file itself
 ```
+With branch code and QID, `rerun` looks for the settings file under `graphics/`.
 `rerun` reads the file and runs the branch recorded in it with exactly the stored inputs, parameters, constants
 and formulas. **It does not read anything from the portal**, so it also works when the portal is down.
 This is possible because `solve_ana` and `solve_ivp` are split into a part that collects the data from the
