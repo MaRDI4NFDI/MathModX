@@ -134,7 +134,9 @@ function convert_abs_bars(s::String)
     return String(take!(io))
 end
 
-function latex_to_julia(tex::String; verbose::Bool=true)
+# strict = true (used for whole formulas, not for symbol names): stop if an
+# unsupported LaTeX command is left over.
+function latex_to_julia(tex::String; verbose::Bool=true, strict::Bool=false)
     s = tex
 
     # Fractions
@@ -172,11 +174,22 @@ function latex_to_julia(tex::String; verbose::Bool=true)
     # Add a multiplication sign * between two parenthesized groups
     s = replace(s, r"\)\s*\(" => ")*(")
 
-    # Trigonometric and logarithm functions
-    s = replace(s, "\\cos" => "cos")
-    s = replace(s, "\\sin" => "sin")
-    s = replace(s, "\\arctan" => "atan")
-    s = replace(s, "\\log" => "log")
+    # Standard functions: \exp, \sin, \cos, ... become Julia function names.
+    # (Without this a leftover "\" would be read by Julia as the
+    # left-division operator, and "(a)\exp(b)" would silently become b/a.)
+    for (name, julia_name) in (
+        "exp" => "exp", "ln" => "log", "log" => "log",
+        "sin" => "sin", "cos" => "cos", "tan" => "tan",
+        "sinh" => "sinh", "cosh" => "cosh", "tanh" => "tanh",
+        "arcsin" => "asin", "arccos" => "acos", "arctan" => "atan"
+    )
+        s = replace(s, Regex("\\\\" * name * "(?![A-Za-z])") => julia_name)
+    end
+
+    # Multiplication signs and LaTeX spacing commands
+    s = replace(s, r"\\(?:cdot|times)(?![A-Za-z])" => "*")
+    s = replace(s, r"\\[,;:!]" => "")
+    s = replace(s, r"\\quad(?![A-Za-z])" => "")
 
     # Remove remaining backslash-commands' braces, stray spaces
     s = replace(s, "{" => "(")
@@ -192,6 +205,13 @@ function latex_to_julia(tex::String; verbose::Bool=true)
     # LaTeX that means k^2 * W, but Julia reads "2W" as a coefficient
     # and would parse k^(2W). Insert the missing "*".
     s = replace(s, r"\^(\d+)(?=\p{L})" => s"^\1*")
+
+    # A backslash that is still left is a LaTeX command that is not supported
+    # (and Julia would read it as the division operator): stop with a clear message.
+    if strict && occursin('\\', s)
+        cmds = unique([m.match for m in eachmatch(r"\\[A-Za-z]*", s)])
+        error("Unsupported LaTeX command(s) in formula \"", tex, "\": ", join(cmds, ", "))
+    end
 
     verbose && println("  Converted from LaTeX to Julia: ", s)
 

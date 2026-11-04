@@ -161,7 +161,7 @@ function latex_to_function(
         push!(vars, @eval $sym)
     end
 
-    julia_equation = latex_to_julia(latex_equation)
+    julia_equation = latex_to_julia(latex_equation; strict = true)
     julia_equation = insert_implicit_multiplication(julia_equation, converted_symbols)
     lhs_str, rhs_str = split(julia_equation, "=")
 
@@ -213,7 +213,7 @@ function latex_to_predicate(
 )
     converted_symbols = [latex_to_julia(name; verbose = false) for name in latex_symbols]
 
-    julia_str = latex_to_julia(latex_inequality; verbose = true)
+    julia_str = latex_to_julia(latex_inequality; verbose = true, strict = true)
     julia_str = insert_implicit_multiplication(julia_str, converted_symbols)
     expr = Meta.parse(julia_str)
     println("  Constructed symbolic expression: ", expr)
