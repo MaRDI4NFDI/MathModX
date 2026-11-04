@@ -29,7 +29,7 @@ solve_ana("Q6775627")
 With a second argument `true`, `solve_ana("Q6775627", true)`, you are asked for every parameter (not for constants)
 and for the minimum, maximum and number of values of every input with a range
 whether to accept the default from the portal ([ENTER]) or to type another value; for curve plots you may type
-several values for one parameter. `solve_ivp(qid, true)` works the same way (one value per parameter).
+several values for one parameter. `solve_ivp(qid, true)` works the same way.
 The `run_all_*.jl` scripts always use the defaults.
 Alternatively, you can also ask for all the available solutions and run each one in turn
 
@@ -68,7 +68,7 @@ whose symbols are matched to the task's parameters, constants, inputs and output
 "symbol represents" QIDs, never through the letters themselves. The formulas are compiled into
 Julia functions (`latex_to_function.jl`), constraints into true/false functions, and
 `eval_ana.jl` evaluates each solution over the grid of the input variables: one input gives a curve
-plot, two inputs give a heat map. A parameter with several values yields one curve per value (curve plots only; heat maps need single-valued parameters).
+plot, two inputs give a heat map. A parameter with several values yields one curve per value (curve plots only; heat maps need single-valued parameters). If several solutions (output quantities) use that parameter, there is one plot per parameter value with the curves of all these output quantities together; if only one solution uses it, its curves for the different values share one plot.
 `run_all_ana.jl` finds all such tasks with a SPARQL query and runs them in turn.
 
 ## The initial-value-problems branch
@@ -81,7 +81,7 @@ their "symbol represents" QIDs to time (the one input with a range), a state var
 parameter or a constant. The actual initial values (`S_0`) are parameters on the portal.
 `eval_ivp.jl` builds the ModelingToolkit system, solves it with OrdinaryDiffEq and plots
 all states over time, with the initial conditions in the legend and the ODEs as secondary title.
-Several parameters are allowed, but each must have exactly one value. `run_all_ivp.jl` finds all IVP tasks with a SPARQL query
+Several parameters are allowed, but at most one of them may have several values; that one is swept and gives one solution and one plot per value, each with all state variables together. `run_all_ivp.jl` finds all IVP tasks with a SPARQL query
 and runs them in turn.
 
 ## The PDE branch
@@ -100,9 +100,10 @@ in the analytical branch one varying input gives a curve plot, two give a heat m
 one input with a range is time (`tspan` and the output times). Inputs without a range are not varied.
 
 **Parameters** (`get_parameters.jl`) get their values from "numeric value" (P1566). A parameter may carry
-several values, but this is only used in the analytical branch for curve plots (one varying input): at most one
-parameter may have several values, and it gives one curve per value. Heat maps and the IVP branch need exactly
-one value per parameter, otherwise the run stops with an error. In the IVP branch a parameter is either part of
+several values, which is used for curve plots in the analytical branch (one varying input) and in the IVP branch:
+at most one parameter may have several values, and it gives one plot per value (or, in the analytical branch with only
+one solution using it, one curve per value). Heat maps need exactly one value per parameter, otherwise the run
+stops with an error. In the IVP branch a parameter is either part of
 a governing equation (it becomes a ModelingToolkit parameter) or part of an initial condition (it gives the
 initial value); parameters used in neither are ignored with a note.
 
@@ -156,7 +157,7 @@ itself is not overwritten. To change values and keep them, edit them in the inte
 | File | Purpose |
 |---|---|
 | `helpers_wikibase.jl` | Everything that talks to the portal's Wikibase API: HTTP GET with retry and back-off (`http_get_json`), API error checks, fetching entity claims and labels, extracting QIDs, quantities (with bounds) and strings from statements, and finding statements by their qualifier "object has role". Properties (PIDs) and roles (QIDs) are identified by their IDs, which are written directly into this file and the `get_*.jl` files, so renaming a label on the portal cannot break the lookups. |
-| `helpers_task.jl` | The part of all workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (see the section above for where the values come from; it stops with an error if a constant has more than one value, or if more than one parameter has several values; several values for one parameter are accepted only with `allow_sweep = true`, which `solve_ana` sets). |
+| `helpers_task.jl` | The part of all workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (see the section above for where the values come from; it stops with an error if a constant has more than one value, or if more than one parameter has several values; several values for one parameter are accepted only with `allow_sweep = true`, which `solve_ana` and `solve_ivp` set). |
 | `helpers_plot.jl` | Plot utilities for both branches: GR backend and resolution, `safe_symbol` (labels to clean identifiers), `with_title_rows` (title, optional formula row, plot, and a footer with date lower left and time lower right), `annotate_parameters!` (constants in the lower right corner), and the counter `curve_plots_shown` that tells the `run_all_*.jl` scripts whether to pause for [ENTER]. |
 | `rerun.jl` | `rerun(file)`: reads a settings file and re-runs the stored calculation without any access to the portal. |
 | `helpers_json.jl` | `write_task_json`, which writes all settings and values of a run to the JSON file described above. |

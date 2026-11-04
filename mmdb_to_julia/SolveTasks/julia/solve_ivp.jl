@@ -22,7 +22,7 @@ include("eval_ivp.jl")
 
 # Reads everything from the portal, then runs the IVP branch.
 function solve_ivp(qid::String, ask_parameters::Bool = false)
-    basics   = read_task_basics(qid; ask_parameters = ask_parameters)
+    basics   = read_task_basics(qid; allow_sweep = true, ask_parameters = ask_parameters)
     ic_list  = get_values_ivp(api, qid)
     gov_list = get_formulas_ivp(api, qid)
     return run_ivp(basics, ic_list, gov_list; interactive = ask_parameters)

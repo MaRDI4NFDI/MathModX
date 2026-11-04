@@ -222,8 +222,155 @@ function evaluate_solution(
     graphics_dir = joinpath("graphics", string(safe_symbol(task_label), "_", task_qid))
     mkpath(graphics_dir)
 
+    # ------------------------------------------------------------
+    # Parameter sweep, 1D: if several solutions (= several output
+    # quantities) use the swept parameter, there is one plot per
+    # parameter value, with the curves of all these output quantities
+    # together. (With only one such solution, its curves for the
+    # different values stay together in one plot, see below.)
+    # ------------------------------------------------------------
+    handled = falses(length(solutions))
+    sweep_idx = Int[]
+    if length(axis_ranges) == 1 && sweep_par !== nothing
+        for (i, sol) in enumerate(solutions)
+            plottable[i] || continue
+            any(s -> s.represents_qid == sweep_par.qid, sol.symbols) && push!(sweep_idx, i)
+        end
+    end
+
+    if length(sweep_idx) >= 2
+        handled[sweep_idx] .= true
+        others_remain = any(i -> plottable[i] && !handled[i], eachindex(solutions))
+        gtitle(text, sym) = isempty(sym) ? text : string(text, " : ", sym)
+        palette = Plots.palette(:default)
+        grid = Iterators.product(axis_ranges...)
+        xs_axis = collect(axis_ranges[1])
+
+        infos = []
+        for i in sweep_idx
+            sol = solutions[i]
+            roles, _ = resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)
+            out_idx = findfirst(r -> r[1] == :output, roles)
+            out_qid = out_idx === nothing ? nothing : sol.symbols[out_idx].represents_qid
+            out_label = out_qid === nothing ? sol.label : get(output_labels, out_qid, out_qid)
+            out_sym = out_idx === nothing ? "" :
+                latex_to_julia(sol.symbols[out_idx].symbol; verbose = false)
+            p_idx = findfirst(s -> s.represents_qid == sweep_par.qid, sol.symbols)
+            push!(infos, (sol = sol, roles = roles, label = gtitle(out_label, out_sym), p_idx = p_idx))
+        end
+
+        in_sym = ""
+        for (idx, r) in enumerate(infos[1].roles)
+            r[1] == :input && (in_sym = latex_to_julia(infos[1].sol.symbols[idx].symbol; verbose = false))
+        end
+        x_label = gtitle(varying_input_labels[1], in_sym)
+
+        formula_row = use_latex_formulas ?
+            tex_formula(join([string(info.sol.formula) for info in infos], ",\\quad ")) :
+            join([haskey(info.sol, :converted_formula) && info.sol.converted_formula !== nothing ?
+                  info.sol.converted_formula : string(info.sol.formula) for info in infos], ",   ")
+
+        g_const_lines = [
+            string(
+                gtitle(string(const_syms[con.qid]), get(const_symbol_by_qid, con.qid, "")),
+                " = ", const_values[con.qid] === nothing ? "<no value>" : const_values[con.qid]
+            )
+            for con in constants
+        ]
+
+        n_sweep = length(sweep_par.values)
+        for (k, v) in enumerate(sweep_par.values)
+            plt = plot(
+                xlims = extrema(axis_ranges[1]),
+                xlabel = x_label,
+                guidefontsize = 8,
+                legend = :topright,
+                legendfontsize = 6,
+                framestyle = :box,
+                left_margin = 10Plots.mm,
+                bottom_margin = 5Plots.mm,
+                top_margin = 8Plots.mm
+            )
+
+            all_finite = Float64[]
+            for (j, info) in enumerate(infos)
+                these_roles = copy(info.roles)
+                these_roles[info.p_idx] = (:parameter, v)
+                ys = map(grid) do coords
+                    if !constraints_hold(resolved_constraints, coords; sweep_qid = sweep_par.qid, sweep_value = v)
+                        NaN
+                    else
+                        args = [resolve_arg(role, coords) for role in these_roles]
+                        info.sol.compiled_function(args...)
+                    end
+                end
+                append!(all_finite, filter(isfinite, ys))
+                for (m, (xs, yv)) in enumerate(finite_segments(xs_axis, ys))
+                    plot!(plt, xs, yv;
+                          label = m == 1 ? info.label : "",
+                          color = palette[mod1(j, length(palette))], lw = 2)
+                end
+            end
+
+            if isempty(all_finite)
+                println("Warning: ", sweep_par.label, " = ", v, ": no finite values on the grid ",
+                        "(all points violate a constraint, or the formulas are non-finite); plot skipped.")
+                continue
+            end
+            y_min, y_max = extrema(all_finite)
+            ylo, yhi = padded_limits(y_min, y_max)
+            plot!(plt, ylims = (ylo, yhi))
+            x_min, x_max = extrema(axis_ranges[1])
+
+            # parameters (the swept one with its current value) and constants
+            # as small annotations in the lower right corner
+            ann_lines = vcat(
+                [
+                    string(
+                        gtitle(string(param_syms[par.qid]), get(param_symbol_by_qid, par.qid, "")),
+                        " = ", par === sweep_par ? v : (isempty(par.values) ? "<no value>" : join(par.values, ", "))
+                    )
+                    for par in parameters
+                ],
+                g_const_lines
+            )
+            annotate_parameters!(
+                plt, ann_lines,
+                x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
+            )
+
+            plt = with_title_rows(plt, task_label, formula_row; figsize = (700, 680))
+
+            plot_filename = joinpath(graphics_dir, string(
+                safe_symbol(task_label), "_", task_qid, "_",
+                safe_symbol(sweep_par.label), "_", replace(string(v), "." => "p"), ".png"))
+            savefig(plt, plot_filename)
+
+            push!(results, (
+                label = task_label, qid = task_qid, output_qid = nothing, output_label = nothing,
+                axes = axis_ranges, values = nothing, plot_file = plot_filename
+            ))
+
+            try
+                flush_captured_output()
+            catch
+            end
+
+            display(plt)
+            gui()
+            curve_plots_shown += 1
+
+            if k < n_sweep || others_remain
+                println("Press [ENTER] to continue")
+                readline()
+            end
+        end
+    end
+    last_plot_index = findlast(i -> plottable[i] && !handled[i], eachindex(solutions))
+
     for (i, sol) in enumerate(solutions)
         # println("Evaluating: ", sol.label, " (", sol.qid, ")")  # informational
+        handled[i] && continue
 
         roles, reason = resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)
 

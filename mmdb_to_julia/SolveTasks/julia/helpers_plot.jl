@@ -21,6 +21,11 @@ curve_plots_shown = 0
 # render properly).
 use_latex_formulas = true
 
+# Font size of the formula row (second title line) of the plots. Larger values
+# are easier to read, but a long formula (e.g. several ODEs) may then not fit
+# into the width of the plot.
+formula_fontsize = 9
+
 # LaTeX source of a formula, prepared for GR's TeX renderer: \dfrac/\tfrac
 # become \frac, and \left / \right / \lvert / \rvert are dropped or turned
 # into plain bars. Returns a LaTeXString.
@@ -88,8 +93,8 @@ function with_title_rows(plt, label_text::String, formula_text::AbstractString; 
     )
 
     return plot(
-        blank_text_row(label_text, 9), blank_text_row(formula_text, 6), plt, footer_row();
-        layout = Plots.grid(4, 1, heights = [0.08, 0.06, 0.83, 0.03]), extra...
+        blank_text_row(label_text, 9), blank_text_row(formula_text, formula_fontsize), plt, footer_row();
+        layout = Plots.grid(4, 1, heights = [0.08, 0.08, 0.81, 0.03]), extra...
     )
 end
 
