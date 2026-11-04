@@ -20,7 +20,7 @@ _str(x) = x === nothing ? nothing : String(x)
 _flt(x) = x === nothing ? nothing : Float64(x)
 
 function _symbols(list)
-    return [
+    return NamedTuple[
         (
             symbol = String(s[:symbol]),
             represents_qid = _str(get(s, :represents_qid, nothing)),
@@ -31,7 +31,7 @@ function _symbols(list)
 end
 
 function _formulas(list)
-    return [
+    return NamedTuple[
         (
             label = String(f[:label]),
             qid = String(f[:qid]),
@@ -44,7 +44,7 @@ end
 
 # Rebuild the same structure that read_task_basics returns.
 function _basics(data)
-    inputs = [
+    inputs = NamedTuple[
         (
             label = String(i[:label]), qid = String(i[:qid]),
             min = _flt(get(i, :min, nothing)), max = _flt(get(i, :max, nothing)),
@@ -52,11 +52,11 @@ function _basics(data)
         )
         for i in data[:inputs]
     ]
-    parameters = [
+    parameters = NamedTuple[
         (label = String(p[:label]), qid = String(p[:qid]), values = Float64[v for v in p[:values]])
         for p in data[:parameters]
     ]
-    constants = [
+    constants = NamedTuple[
         (
             label = String(c[:label]), qid = String(c[:qid]),
             values = [Float64(c[:value])],
@@ -64,7 +64,7 @@ function _basics(data)
         )
         for c in data[:constants]
     ]
-    outputs = [(label = String(o[:label]), qid = String(o[:qid])) for o in data[:outputs]]
+    outputs = NamedTuple[(label = String(o[:label]), qid = String(o[:qid])) for o in data[:outputs]]
     return (
         label = String(data[:task][:label]),
         task_qid = String(data[:task][:qid]),

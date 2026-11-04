@@ -130,7 +130,7 @@ function print_parameters(parameters; header::String = "Model parameters (")
 end
 
 function print_constants(constants)
-    print_header("Constants (", "Q6480317", "):")
+    print_header("Model constants (", "Q6480317", "):")
     isempty(constants) && println("-> none found")
     for (i,con) in enumerate(constants)
         printstyled("$i: "; color = :red); print(con.label, " (", qid_text(con.qid), "): ",
