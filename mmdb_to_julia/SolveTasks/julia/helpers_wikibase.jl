@@ -555,7 +555,7 @@ function get_role_values(api::String, qid::String; role_qid::String, lang::Strin
         (
             label = get(labels, object_qid, object_qid),
             qid = object_qid,
-            values = get(values_by_qid, object_qid, Float64[])
+            values = sort(get(values_by_qid, object_qid, Float64[]))   # ascending
         )
         for object_qid in object_qids
     ]

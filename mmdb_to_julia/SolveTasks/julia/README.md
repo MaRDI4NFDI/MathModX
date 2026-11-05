@@ -99,7 +99,7 @@ An input has a range only if both minimum and maximum exist. Inputs with a range
 in the analytical branch one varying input gives a curve plot, two give a heat map; in the IVP branch the
 one input with a range is time (`tspan` and the output times). Inputs without a range are not varied.
 
-**Parameters** (`get_parameters.jl`) get their values from "numeric value" (P1566). A parameter may carry
+**Parameters** (`get_parameters.jl`) get their values from "numeric value" (P1566). Several values are always sorted in ascending order (also when typed in the interactive mode). A parameter may carry
 several values, which is used for curve plots in the analytical branch (one varying input) and in the IVP branch:
 at most one parameter may have several values, and it gives one plot per value (or, in the analytical branch with only
 one solution using it, one curve per value). Heat maps need exactly one value per parameter, otherwise the run

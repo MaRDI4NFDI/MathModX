@@ -105,7 +105,7 @@ function ask_parameter_values(parameters; allow_sweep::Bool)
             elseif length(parsed) > 1 && !allow_sweep
                 println("  only one value is allowed here, please try again")
             else
-                values = Float64.(parsed)
+                values = sort(Float64.(parsed))   # ascending
                 break
             end
         end
