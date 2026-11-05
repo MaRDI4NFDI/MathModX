@@ -191,6 +191,13 @@ function latex_to_julia(tex::String; verbose::Bool=true, strict::Bool=false)
     s = replace(s, r"\\[,;:!]" => "")
     s = replace(s, r"\\quad(?![A-Za-z])" => "")
 
+    # A symbol, number or closing brace followed by a SPACE and an opening
+    # parenthesis is a product in LaTeX, e.g. "k_2 q_e (q_e - q_0) t": insert
+    # the "*" (otherwise, after the spaces are removed, Julia would read
+    # "q_e(q_e-q_0)" as a call of q_e). Function names (exp, sin, ...) are
+    # excluded: "\exp (x)" stays a call.
+    s = replace(s, r"([\p{L}\d}])(?<!exp)(?<!log)(?<!sin)(?<!cos)(?<!tan)(?<!sinh)(?<!cosh)(?<!tanh)(?<!asin)(?<!acos)(?<!atan)(?<!sqrt)(?<!abs)\s+\(" => s"\1*(")
+
     # Remove remaining backslash-commands' braces, stray spaces
     s = replace(s, "{" => "(")
     s = replace(s, "}" => ")")
