@@ -21,9 +21,14 @@ function evaluate_solution(
     inputs::Vector{<:NamedTuple},
     outputs::Vector{<:NamedTuple},
     constraints::Vector{<:NamedTuple},
-    solutions::Vector{<:NamedTuple}
+    solutions::Vector{<:NamedTuple};
+    definitions::Vector{<:NamedTuple} = NamedTuple[]
 )
     global curve_plots_shown = 0
+
+    # definitions of quantities (helpers_definitions.jl): used for symbols
+    # that are neither parameter, constant, input nor output
+    defs = definition_table(definitions)
 
     if isempty(solutions)
         println("No analytical solutions found; nothing to evaluate.")
@@ -175,7 +180,7 @@ function evaluate_solution(
     # ------------------------------------------------------------
     resolved_constraints = Any[]
     for con in constraints
-        con_roles, con_reason = resolve_roles(con, param_values, const_values, varying_input_qids, output_syms)
+        con_roles, con_reason = resolve_roles(con, param_values, const_values, varying_input_qids, output_syms, defs)
         if con_roles === nothing
             println("Warning: constraint ", con.label, " (", qid_text(con.qid), ") ignored: ", con_reason)
             continue
@@ -189,7 +194,7 @@ function evaluate_solution(
     # instead of "continue".
     # ------------------------------------------------------------
     plottable = [
-        resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)[1] !== nothing
+        resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms, defs)[1] !== nothing
         for sol in solutions
     ]
     last_plot_index = findlast(plottable)
@@ -203,7 +208,7 @@ function evaluate_solution(
     # ------------------------------------------------------------
     param_symbol_by_qid = Dict{String,String}()
     const_symbol_by_qid = Dict{String,String}()
-    for s in solutions, symbol_info in s.symbols
+    for s in Iterators.flatten((solutions, definitions)), symbol_info in s.symbols
         qid = symbol_info.represents_qid
         if qid !== nothing && haskey(param_values, qid) && !haskey(param_symbol_by_qid, qid)
             param_symbol_by_qid[qid] = latex_to_julia(symbol_info.symbol; verbose = false)
@@ -223,7 +228,7 @@ function evaluate_solution(
     # ------------------------------------------------------------
     results = NamedTuple[]
 
-    graphics_dir = joinpath("graphics", string(safe_symbol(task_label), "_", task_qid))
+    graphics_dir = task_graphics_dir(task_label, task_qid, "ana")
     mkpath(graphics_dir)
 
     # ------------------------------------------------------------
@@ -238,7 +243,7 @@ function evaluate_solution(
     if length(axis_ranges) == 1 && sweep_par !== nothing
         for (i, sol) in enumerate(solutions)
             plottable[i] || continue
-            any(s -> s.represents_qid == sweep_par.qid, sol.symbols) && push!(sweep_idx, i)
+            uses_parameter(sol, sweep_par.qid, defs) && push!(sweep_idx, i)
         end
     end
 
@@ -253,7 +258,7 @@ function evaluate_solution(
         infos = []
         for i in sweep_idx
             sol = solutions[i]
-            roles, _ = resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)
+            roles, _ = resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms, defs)
             out_idx = findfirst(r -> r[1] == :output, roles)
             out_qid = out_idx === nothing ? nothing : sol.symbols[out_idx].represents_qid
             out_label = out_qid === nothing ? sol.label : get(output_labels, out_qid, out_qid)
@@ -299,12 +304,12 @@ function evaluate_solution(
             all_finite = Float64[]
             for (j, info) in enumerate(infos)
                 these_roles = copy(info.roles)
-                these_roles[info.p_idx] = (:parameter, v)
+                info.p_idx === nothing || (these_roles[info.p_idx] = (:parameter, v))
                 ys = map(grid) do coords
                     if !constraints_hold(resolved_constraints, coords; sweep_qid = sweep_par.qid, sweep_value = v)
                         NaN
                     else
-                        args = [resolve_arg(role, coords) for role in these_roles]
+                        args = [resolve_arg(role, coords; sweep_qid = sweep_par.qid, sweep_value = v) for role in these_roles]
                         info.sol.compiled_function(args...)
                     end
                 end
@@ -343,7 +348,7 @@ function evaluate_solution(
                 x_max - 0.03 * (x_max - x_min), y_min, 0.06 * (y_max - y_min)
             )
 
-            plt = with_title_rows(plt, task_label, formula_row; figsize = (700, 680))
+            plt = with_title_rows(plt, task_label, formula_row; figsize = (700, 680), branch = "ana")
 
             plot_filename = joinpath(graphics_dir, string(
                 safe_symbol(task_label), "_", task_qid, "_",
@@ -373,7 +378,7 @@ function evaluate_solution(
         # println("Evaluating: ", sol.label, " (", sol.qid, ")")  # informational
         handled[i] && continue
 
-        roles, reason = resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)
+        roles, reason = resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms, defs)
 
         if roles === nothing
             println("  Skipping: ", reason)
@@ -473,7 +478,9 @@ function evaluate_solution(
             # (Plots' default palette cycling), labeled with its value.
             param_role_idx = sweep_par === nothing ? nothing :
                 findfirst(s -> s.represents_qid == sweep_par.qid, sol.symbols)
-            sweep_values = param_role_idx === nothing ? Float64[] : sweep_par.values
+            # the parameter may enter the formula directly or through a definition
+            sweep_values = (sweep_par !== nothing && uses_parameter(sol, sweep_par.qid, defs)) ?
+                sweep_par.values : Float64[]
 
             if length(sweep_values) > 1
                 param_symbol_text = get(
@@ -500,12 +507,12 @@ function evaluate_solution(
                 curve_palette = Plots.palette(:default)
                 for v in sweep_values
                     these_roles = copy(roles)
-                    these_roles[param_role_idx] = (:parameter, v)
+                    param_role_idx === nothing || (these_roles[param_role_idx] = (:parameter, v))
                     these_values = map(grid) do coords
                         if !constraints_hold(resolved_constraints, coords; sweep_qid = sweep_par.qid, sweep_value = v)
                             NaN
                         else
-                            args = [resolve_arg(role, coords) for role in these_roles]
+                            args = [resolve_arg(role, coords; sweep_qid = sweep_par.qid, sweep_value = v) for role in these_roles]
                             sol.compiled_function(args...)
                         end
                     end
@@ -583,7 +590,7 @@ function evaluate_solution(
                 )
             end
 
-            plt = with_title_rows(plt, sol.label, formula_text; figsize = (700, 680))
+            plt = with_title_rows(plt, sol.label, formula_text; figsize = (700, 680), branch = "ana")
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
@@ -646,7 +653,7 @@ function evaluate_solution(
                 )
             end
 
-            plt = with_title_rows(plt, sol.label, formula_text; figsize = (700, 680))
+            plt = with_title_rows(plt, sol.label, formula_text; figsize = (700, 680), branch = "ana")
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             savefig(plt, plot_filename)
@@ -699,7 +706,7 @@ function constraints_hold(resolved_constraints, coords; sweep_qid = nothing, swe
     for (predicate, roles, qids) in resolved_constraints
         args = [
             (sweep_qid !== nothing && roles[k][1] == :parameter && qids[k] == sweep_qid) ?
-                sweep_value : resolve_arg(roles[k], coords)
+                sweep_value : resolve_arg(roles[k], coords; sweep_qid = sweep_qid, sweep_value = sweep_value)
             for k in eachindex(roles)
         ]
         Base.invokelatest(predicate, args...) === true || return false
@@ -734,22 +741,51 @@ end
 
 # ======================================================================
 # Resolve one compiled-function argument's numeric value, given the role
-# assigned to it (:parameter carries the value itself,
+# assigned to it (:parameter / :constant carry the value itself,
 # :input carries the axis index into `coords`, :output is an unused
-# placeholder).
+# placeholder, :defined is a definition that is evaluated from its own
+# roles). sweep_qid / sweep_value: while a parameter is swept, its current
+# value is also used inside definitions.
 # ======================================================================
 
-function resolve_arg(role, coords)
+function resolve_arg(role, coords; sweep_qid = nothing, sweep_value = nothing)
     kind, payload = role
     (kind == :parameter || kind == :constant) && return payload
     kind == :input && return coords[payload]
+    if kind == :defined
+        args = [
+            (sweep_qid !== nothing && payload.qids[k] == sweep_qid && payload.roles[k][1] == :parameter) ?
+                sweep_value :
+                resolve_arg(payload.roles[k], coords; sweep_qid = sweep_qid, sweep_value = sweep_value)
+            for k in eachindex(payload.roles)
+        ]
+        return Base.invokelatest(payload.compiled_function, args...)
+    end
     return 0.0  # :output -- the LHS symbol itself, unused by the RHS
 end
 
 # ======================================================================
+# True if the parameter `qid` enters the formula `sol`, directly or through
+# the definitions of its symbols.
+# ======================================================================
+
+function uses_parameter(sol, qid, defs, visiting = String[])
+    for s in sol.symbols
+        q = s.represents_qid
+        q === nothing && continue
+        q == qid && return true
+        if haskey(defs, q) && !(q in visiting)
+            uses_parameter(defs[q], qid, defs, vcat(visiting, q)) && return true
+        end
+    end
+    return false
+end
+
+# ======================================================================
 # Resolve every symbol of one solution to a role (:parameter or
-# with its value, :input with its axis index, :output as an
-# unused placeholder), using each symbol's "symbol represents" QID.
+# :constant with its value, :input with its axis index, :output as an
+# unused placeholder, :defined for a quantity given by a definition), using
+# each symbol's "symbol represents" QID.
 #
 # Returns (roles, nothing) on success, or (nothing, reason::String) if
 # the solution can't be evaluated (missing compiled function, a symbol
@@ -757,18 +793,22 @@ end
 # no value).
 # ======================================================================
 
-function resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms)
+function resolve_roles(sol, param_values, const_values, varying_input_qids, output_syms,
+                       defs = Dict{String,Any}(), visiting = String[])
     if !haskey(sol, :compiled_function) || sol.compiled_function === nothing
         return nothing, "no compiled function available"
     end
 
+    lhs_index = get(sol, :lhs_index, 0)   # a definition: the symbol it defines
     roles = Vector{Tuple{Symbol,Any}}(undef, length(sol.symbols))
     unresolved = String[]
 
     for (i, s) in enumerate(sol.symbols)
         qid = s.represents_qid
 
-        if qid !== nothing && haskey(param_values, qid)
+        if i == lhs_index
+            roles[i] = (:output, nothing)
+        elseif qid !== nothing && haskey(param_values, qid)
             roles[i] = (:parameter, param_values[qid])
         elseif qid !== nothing && haskey(const_values, qid)
             roles[i] = (:constant, const_values[qid])
@@ -777,6 +817,22 @@ function resolve_roles(sol, param_values, const_values, varying_input_qids, outp
             roles[i] = (:input, axis)
         elseif qid !== nothing && haskey(output_syms, qid)
             roles[i] = (:output, nothing)
+        elseif qid !== nothing && haskey(defs, qid) && !(qid in visiting)
+            def = defs[qid]
+            sub_roles, sub_reason = resolve_roles(
+                def, param_values, const_values, varying_input_qids, output_syms,
+                defs, vcat(visiting, qid)
+            )
+            if sub_roles === nothing
+                roles[i] = (:unknown, nothing)
+                push!(unresolved, string(s.symbol, " (definition \"", def.label, "\": ", sub_reason, ")"))
+            else
+                roles[i] = (:defined, (
+                    compiled_function = def.compiled_function,
+                    qids = [t.represents_qid for t in def.symbols],
+                    roles = sub_roles
+                ))
+            end
         else
             roles[i] = (:unknown, nothing)
             push!(unresolved, s.symbol)
@@ -786,7 +842,7 @@ function resolve_roles(sol, param_values, const_values, varying_input_qids, outp
     if !isempty(unresolved)
         return nothing, string(
             "could not resolve symbol(s) ", join(unresolved, ", "),
-            " to a known parameter, constant, input, or output"
+            isempty(visiting) ? " to a known parameter, constant, input, output or definition" : ""
         )
     end
 

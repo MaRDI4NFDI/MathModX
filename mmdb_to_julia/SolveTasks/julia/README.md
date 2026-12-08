@@ -129,14 +129,28 @@ given one this way ([ENTER] leaves them as they are). Constants are never asked 
 **Plots** list the parameters and constants in the lower right corner (in the IVP branch only those not already
 shown through an initial condition in the legend); a swept parameter appears in the curve legend instead.
 
+**Definitions** are a fourth kind of information about a task, next to inputs, parameters, constants and outputs (printed with them at the
+start of every run, stored with them in the settings file). A task can carry items with the role "definition" (Q7268735): formulas that define a quantity,
+e.g. the terminal velocity of a free fall with air drag, `v_\infty \equiv \sqrt{\frac{2 m g}{\rho c_d A}}` (the two sides are separated by `\equiv`, since a definition says what a quantity is; a plain `=` is accepted too). Like every formula item
+a definition has a "defining formula" (P989) and "in defining formula" symbols (P983) with "symbol represents" QIDs (P984).
+They are read by `get_definitions` (`get_formulas.jl`) inside `read_task_basics` and listed in the console (section "Definitions", with "-> none found" if there are none).
+A definition is used wherever a symbol of a formula is not defined otherwise, in both branches: in the analytical branch a symbol that
+is neither a parameter, constant, input nor output; in the IVP branch a symbol that is neither time, a state variable, a parameter nor a constant.
+The symbol is then replaced by the defined expression, which is evaluated from the parameters and constants (also from the swept parameter: a
+definition that contains it is recalculated for every value) and, in the IVP branch, inserted symbolically into the ODEs. Definitions may use other
+definitions. The symbol on the left-hand side of the formula (`v_\infty`) is the defined quantity; the definition is found through the QID of its
+item and through the QID that this symbol represents. A definition that cannot be compiled is reported and not used. All of this lives in
+`helpers_definitions.jl`; the definitions are stored in the settings file (`"definitions"`, next to inputs, parameters, constants and outputs), so that `rerun` works without the portal.
+
 ## Settings file (JSON)
 At the end of every run, `run_ana` and `run_ivp` write all settings and values to a JSON file next to the
-graphics: `graphics/<task label>_<task QID>/<task label>_<task QID>_<branch>.json`, with `<branch>` = `ana` or
-`ivp` (the branch is also stored inside the file as `"branch"`; further branches will get their own tag).
+graphics: `graphics/<task label>_<task QID>/<branch>/<task label>_<task QID>_<branch>.json`, with `<branch>` = `ana` or
+`ivp` (the branch is also stored inside the file as `"branch"`; further branches will get their own tag). The graphics of a run are stored in the same
+folder `graphics/<task label>_<task QID>/<branch>/`, so that the runs of one task in different branches (e.g. `ana` and `ivp`) do not overwrite each other.
 The file contains the task (QID, label), date and time, Julia version, API address, whether the interactive mode
 was used, the final inputs (minimum, maximum, number of values), parameters (all values) and constants, each with its
 origin (`portal`, or `user` for values typed in the interactive mode; `task` or `constant item` for constants),
-the outputs and the formulas of the branch with their symbols and the QIDs they represent (analytical branch:
+the outputs, the definitions and the formulas of the branch with their symbols and the QIDs they represent (analytical branch:
 constraints and analytical solutions; IVP branch: initial conditions and governing equations).
 It is written by `write_task_json` in `helpers_json.jl`; at the end of a run the console shows the output folder, followed by the names of the graphics files and of the settings file. A later run of the same task and branch overwrites it,
 like the graphics.
@@ -145,7 +159,7 @@ like the graphics.
 ```julia
 include("rerun.jl")
 rerun("ana", "Q6775627")    # branch code ("ana" or "ivp") and QID of the computational task
-rerun("graphics/<task label>_<task QID>/<task label>_<task QID>_ana.json")   # alternatively: the file itself
+rerun("graphics/<task label>_<task QID>/ana/<task label>_<task QID>_ana.json")   # alternatively: the file itself
 ```
 With branch code and QID, `rerun` looks for the settings file under `graphics/`.
 `rerun` reads the file and runs the branch recorded in it with exactly the stored inputs, parameters, constants
@@ -164,6 +178,7 @@ itself is not overwritten. To change values and keep them, edit them in the inte
 | `helpers_plot.jl` | Plot utilities for both branches: GR backend and resolution, `safe_symbol` (labels to clean identifiers), `with_title_rows` (title, optional formula row, plot, and a footer with date lower left and time lower right), `annotate_parameters!` (parameters and constants in the lower right corner), and the counter `curve_plots_shown` that tells the `run_all_*.jl` scripts whether to pause for [ENTER]. |
 | `rerun.jl` | `rerun(file)`: reads a settings file and re-runs the stored calculation without any access to the portal. |
 | `helpers_json.jl` | `write_task_json`, which writes all settings and values of a run to the JSON file described above. |
+| `helpers_definitions.jl` | Definitions of quantities (role "definition"): listing (`print_definitions`) and compiling them (`compile_definitions`), the lookup table (`definition_table`) and the quantities a definition depends on (`definition_leaves`). Used by both branches. |
 | `helpers_sparql.jl` | `find_tasks_by_query`, which runs a SPARQL query at the MaRDI query service and returns the `(qid, label)` of every distinct task found, and `run_all_tasks`, the loop that runs a solver for each task (with the [ENTER] pauses). Used by both `run_all_*.jl` scripts. |
 
 Other files: `find_ids.jl` (one-off helper that lists the PIDs/QIDs of the properties and roles by label, to check the fixed IDs used in the code), `get_parameters.jl` (parameters and constants), `get_inputs.jl` and `get_outputs.jl` read the

@@ -215,6 +215,10 @@ function latex_to_julia(tex::String; verbose::Bool=true, strict::Bool=false)
     s = replace(s, r"\\(?:leq|le)(?![A-Za-z])" => "<=")
     s = replace(s, r"\\gt(?![A-Za-z])" => ">")
     s = replace(s, r"\\lt(?![A-Za-z])" => "<")
+    # Definitions of quantities use "\equiv" instead of "=" (the two sides are
+    # the same thing by definition); it is treated like "=".
+    s = replace(s, r"\\equiv(?![A-Za-z])" => "=")
+    s = replace(s, "\u2261" => "=")   # ≡
     s = replace(s, "\u2265" => ">=")   # ≥
     s = replace(s, "\u2264" => "<=")   # ≤
 

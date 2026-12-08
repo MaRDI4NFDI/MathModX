@@ -75,9 +75,14 @@ function evaluate_ivp(
     inputs::Vector{<:NamedTuple},
     outputs::Vector{<:NamedTuple},
     ic_list::Vector{<:NamedTuple},
-    gov_list::Vector{<:NamedTuple}
+    gov_list::Vector{<:NamedTuple};
+    definitions::Vector{<:NamedTuple} = NamedTuple[]
 )
     global curve_plots_shown = 0
+
+    # definitions of quantities (helpers_definitions.jl): used for symbols
+    # that are neither time, state variable, parameter nor constant
+    defs = definition_table(definitions)
     if isempty(gov_list)
         println("No governing equations found; nothing to solve.")
         return String[]
@@ -135,6 +140,32 @@ function evaluate_ivp(
         isempty(par.values) && error("Parameter \"", par.label, "\" (", par.qid, ") has no numeric value.")
     end
 
+    # a definition can only be used if everything it needs is known
+    known_leaf(q) = q == time_inp.qid || q in state_keys || q in param_qids || haskey(const_value, q)
+    function check_definition(key)
+        for leaf in definition_leaves(key, defs)
+            known_leaf(leaf) || error("Definition \"", defs[key].label, "\" (", defs[key].qid,
+                                      "): cannot resolve symbol ", leaf,
+                                      " to time, a state variable, a parameter or a constant.")
+        end
+    end
+
+    # the parameters / constants in a list of roles, also those a definition needs
+    function leaf_ids(r)
+        ids = Tuple{Symbol,String}[]
+        for (kind, id) in r
+            if kind == :defined
+                for leaf in definition_leaves(id, defs)
+                    leaf in param_qids && push!(ids, (:parameter, leaf))
+                    haskey(const_value, leaf) && push!(ids, (:constant, leaf))
+                end
+            else
+                push!(ids, (kind, id))
+            end
+        end
+        return ids
+    end
+
     roles = Vector{Vector{Tuple{Symbol,String}}}()
     for gov in gov_list
         r = Tuple{Symbol,String}[]
@@ -148,6 +179,9 @@ function evaluate_ivp(
                 push!(r, (:parameter, qid))
             elseif qid !== nothing && haskey(const_value, qid)
                 push!(r, (:constant, qid))
+            elseif qid !== nothing && haskey(defs, qid)
+                check_definition(qid)
+                push!(r, (:defined, qid))
             else
                 error("Governing equation \"", gov.label, "\": cannot resolve symbol ", s.symbol,
                       " to time, a state variable, a parameter or a constant.")
@@ -177,6 +211,9 @@ function evaluate_ivp(
                 push!(r, (:parameter, qid))
             elseif qid !== nothing && haskey(const_value, qid)
                 push!(r, (:constant, qid))
+            elseif qid !== nothing && haskey(defs, qid)
+                check_definition(qid)
+                push!(r, (:defined, qid))
             else
                 error("Initial condition \"", ic.label, "\": cannot resolve symbol ", s.symbol,
                       " to a state variable, time, a parameter or a constant.")
@@ -208,8 +245,8 @@ function evaluate_ivp(
     # in an initial condition (-> they give the initial value). MTK rejects
     # values for parameters it does not contain, so any other parameter is
     # ignored.
-    gov_param_qids = Set(id for r in roles for (kind, id) in r if kind == :parameter)
-    ic_param_qids = Set(id for r in values(ic_roles) for (kind, id) in r if kind == :parameter)
+    gov_param_qids = Set(id for r in roles for (kind, id) in leaf_ids(r) if kind == :parameter)
+    ic_param_qids = Set(id for r in values(ic_roles) for (kind, id) in leaf_ids(r) if kind == :parameter)
     used_param_qids = union(gov_param_qids, ic_param_qids)
     unused = [par.label for par in parameters if !(par.qid in used_param_qids)]
     isempty(unused) || println("Note: parameter(s) used neither in a governing equation nor in an initial condition are ignored: ", join(unused, ", "))
@@ -233,6 +270,32 @@ function evaluate_ivp(
         end
     end
 
+    # symbolic expression of a defined quantity: its symbols are replaced by
+    # time, state variables, parameters, constants or further definitions
+    function defined_expr(key)
+        d = defs[key]
+        args = Any[]
+        for (k, s) in enumerate(d.symbols)
+            q = s.represents_qid
+            if k == get(d, :lhs_index, 0)
+                push!(args, 0.0)                    # the defined quantity itself, unused
+            elseif q !== nothing && q == time_inp.qid
+                push!(args, t)
+            elseif state_key(s) in state_keys
+                push!(args, state_syms[state_key(s)])
+            elseif q !== nothing && haskey(param_syms, q)
+                push!(args, param_syms[q])
+            elseif q !== nothing && haskey(const_value, q)
+                push!(args, const_value[q])
+            elseif q !== nothing && haskey(defs, q)
+                push!(args, defined_expr(q))
+            else
+                error("Definition \"", d.label, "\" (", d.qid, "): cannot resolve symbol ", s.symbol, ".")
+            end
+        end
+        return Base.invokelatest(d.compiled_function, args...)
+    end
+
     function build_equations()
         eqs = Equation[]
         for (k, gov) in enumerate(gov_list)
@@ -245,6 +308,8 @@ function evaluate_ivp(
                     push!(args, state_syms[id])
                 elseif kind == :parameter
                     push!(args, param_syms[id])
+                elseif kind == :defined
+                    push!(args, defined_expr(id))
                 else
                     push!(args, const_value[id])
                 end
@@ -265,6 +330,30 @@ function evaluate_ivp(
     # ---------------- solve (one run per value of the swept parameter) ---
     # initial value of a state: evaluate its initial-condition formula for the
     # sweep value `pv` (nothing: no sweep)
+    # numeric value of a defined quantity, for the sweep value `pv`
+    function defined_value(key, pv)
+        d = defs[key]
+        args = Any[]
+        for (k, s) in enumerate(d.symbols)
+            q = s.represents_qid
+            if k == get(d, :lhs_index, 0)
+                push!(args, 0.0)                    # the defined quantity itself, unused
+            elseif q !== nothing && q == time_inp.qid
+                push!(args, t0)
+            elseif q !== nothing && haskey(param_by_qid, q)
+                par = param_by_qid[q]
+                push!(args, par === sweep_par ? pv : first(par.values))
+            elseif q !== nothing && haskey(const_value, q)
+                push!(args, const_value[q])
+            elseif q !== nothing && haskey(defs, q)
+                push!(args, defined_value(q, pv))
+            else
+                error("Definition \"", d.label, "\" (", d.qid, ") cannot be used in an initial condition: symbol ", s.symbol, ".")
+            end
+        end
+        return Float64(Base.invokelatest(d.compiled_function, args...))
+    end
+
     function initial_value(key, pv)
         ic = ic_of_state[key]
         args = Any[]
@@ -275,6 +364,8 @@ function evaluate_ivp(
                 push!(args, t0)
             elseif kind == :constant
                 push!(args, const_value[id])
+            elseif kind == :defined
+                push!(args, defined_value(id, pv))
             else
                 par = param_by_qid[id]
                 push!(args, par === sweep_par ? pv : first(par.values))
@@ -325,6 +416,11 @@ function evaluate_ivp(
         haskey(sym_text, r[2]) || (sym_text[r[2]] = tex(s.symbol))
     end
 
+    for d in definitions, s in d.symbols
+        s.represents_qid === nothing && continue
+        haskey(sym_text, s.represents_qid) || (sym_text[s.represents_qid] = tex(s.symbol))
+    end
+
     time_axis = string(time_inp.label,
         haskey(sym_text, time_inp.qid) ? string(" : ", sym_text[time_inp.qid]) : "")
 
@@ -339,10 +435,10 @@ function evaluate_ivp(
         tex_formula(join([string(gov.formula) for gov in gov_list], ",\\quad ")) :
         caption_plain
 
-    ic_ids = Set(id for r in values(ic_roles) for (kind, id) in r if kind == :parameter || kind == :constant)
-    gov_const_ids = Set(id for r in roles for (kind, id) in r if kind == :constant)
+    ic_ids = Set(id for r in values(ic_roles) for (kind, id) in leaf_ids(r) if kind == :parameter || kind == :constant)
+    gov_const_ids = Set(id for r in roles for (kind, id) in leaf_ids(r) if kind == :constant)
 
-    graphics_dir = joinpath("graphics", string(safe_symbol(task_label), "_", task_qid))
+    graphics_dir = task_graphics_dir(task_label, task_qid, "ivp")
     mkpath(graphics_dir)
     plot_files = String[]
 
@@ -401,7 +497,7 @@ function evaluate_ivp(
                 t1 - 0.03 * (t1 - t0), y_min, 0.06 * (y_max - y_min)
             )
         end
-        plt = with_title_rows(plt, task_label, caption; figsize = (700, 680))
+        plt = with_title_rows(plt, task_label, caption; figsize = (700, 680), branch = "ivp")
 
         suffix = pv === nothing ? "" :
             string("_", safe_symbol(sweep_par.label), "_", replace(string(pv), "." => "p"))

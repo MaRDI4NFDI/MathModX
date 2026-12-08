@@ -42,6 +42,13 @@ function compute_ivp(basics, ic_list, gov_list;
     inputs     = basics.inputs
     outputs    = basics.outputs
 
+    # ===========================================
+    # Compile the definitions of quantities (read
+    # and listed with the task basics); they are used
+    # for symbols that are not given otherwise.
+    # ===========================================
+    definitions = compile_definitions(basics.definitions)
+
     # ==================================
     # Get initial conditions
     # ==================================
@@ -135,7 +142,8 @@ function compute_ivp(basics, ic_list, gov_list;
         inputs,
         outputs,
         ic_list,
-        gov_list
+        gov_list;
+        definitions = definitions
     )
 
     json_file = write_json ?
@@ -144,7 +152,7 @@ function compute_ivp(basics, ic_list, gov_list;
             (initial_conditions = ic_list, governing_equations = gov_list);
             interactive = interactive
         ) : nothing
-    print_written_files(label, qid, plot_files, json_file)
+    print_written_files(label, qid, "ivp", plot_files, json_file)
     return nothing
 
 #    return (

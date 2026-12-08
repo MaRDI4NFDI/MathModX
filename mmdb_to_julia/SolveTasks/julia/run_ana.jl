@@ -85,6 +85,13 @@ function compute_ana(basics, constraint_list, solution_list;
         println()
     end
 
+    # ===========================================
+    # Compile the definitions of quantities (read
+    # and listed with the task basics); they are used
+    # for symbols that are not given otherwise.
+    # ===========================================
+    definitions = compile_definitions(basics.definitions)
+
     # ====================================
     # Get analytical solutions and convert 
 	# them to (compilable) Julia functions
@@ -137,7 +144,8 @@ function compute_ana(basics, constraint_list, solution_list;
         inputs,
         outputs,
         constraints,
-        solutions
+        solutions;
+        definitions = definitions
     )
 
     json_file = write_json ?
@@ -146,7 +154,7 @@ function compute_ana(basics, constraint_list, solution_list;
             (constraints = constraints, analytical_solutions = solutions);
             interactive = interactive
         ) : nothing
-    print_written_files(label, qid, plot_files, json_file)
+    print_written_files(label, qid, "ana", plot_files, json_file)
     return nothing
 
 #    return (

@@ -1,21 +1,23 @@
 # =======================================================
 # Write all settings and values of a run to a JSON file that is stored
 # next to the graphics of the task:
-#   graphics/<task label>_<task qid>/<task label>_<task qid>_<branch>.json
+#   graphics/<task label>_<task qid>/<branch>/<task label>_<task qid>_<branch>.json
 # `branch` is "ana" or "ivp" (more branches may follow).
 # =======================================================
 using JSON3
 using Dates
 
-# Folder of the graphics and the settings file of a task.
-task_graphics_dir(label::String, qid::String) =
-    joinpath("graphics", string(safe_symbol(label), "_", qid))
+# Folder of the graphics and the settings file of a task and branch: one
+# subfolder per branch ("ana", "ivp"), because the same task can be run in
+# several branches.
+task_graphics_dir(label::String, qid::String, branch::String) =
+    joinpath("graphics", string(safe_symbol(label), "_", qid), branch)
 
 # End of a run: first the folder, then the names of the graphics files and
 # of the settings file (json_file === nothing: none was written).
-function print_written_files(label::String, qid::String, plot_files, json_file)
+function print_written_files(label::String, qid::String, branch::String, plot_files, json_file)
     printstyled("Output folder: "; color = :red)
-    println(task_graphics_dir(label, qid))
+    println(task_graphics_dir(label, qid, branch))
     for f in plot_files
         printstyled("Graphics file: "; color = :red)
         println(basename(f))
@@ -46,7 +48,7 @@ json_safe(x) = string(x)
 #           e.g. (constraints = ..., analytical_solutions = ...)
 function write_task_json(branch::String, basics, formulas::NamedTuple; interactive::Bool = false)
     qid = basics.task_qid
-    graphics_dir = task_graphics_dir(basics.label, qid)
+    graphics_dir = task_graphics_dir(basics.label, qid, branch)
     mkpath(graphics_dir)
     filename = joinpath(graphics_dir, string(safe_symbol(basics.label), "_", qid, "_", branch, ".json"))
 
@@ -71,6 +73,7 @@ function write_task_json(branch::String, basics, formulas::NamedTuple; interacti
             for con in basics.constants
         ],
         outputs = json_safe(basics.outputs),
+        definitions = json_safe(basics.definitions),
         formulas = json_safe(formulas),
         graphics_dir = graphics_dir
     )

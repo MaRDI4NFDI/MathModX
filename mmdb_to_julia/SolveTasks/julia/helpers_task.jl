@@ -7,6 +7,8 @@
 include("get_parameters.jl")
 include("get_inputs.jl")
 include("get_outputs.jl")
+include("get_formulas.jl")        # get_definitions
+include("helpers_definitions.jl")
 
 # ==========================
 # Using the API of MathModDB
@@ -160,11 +162,14 @@ function print_outputs(outputs)
 end
 
 # Banner at the start of every run (run_ana, run_ivp and rerun)
+# " (analytical solutions)" / " (initial value problems)" for the branch codes
+# "ana" / "ivp" (also used in the header of the plots)
+branch_suffix(branch::String) = branch == "ana" ? " (analytical solutions)" :
+                                branch == "ivp" ? " (initial value problems)" : ""
+
 function print_banner(branch::String = "")
-    suffix = branch == "ana" ? " (analytical solutions)" :
-             branch == "ivp" ? " (initial value problems)" : ""
     println()
-    printstyled("MathModX: making mathematical models executable", suffix, "\n"; color = :green, bold = true)
+    printstyled("MathModX: making mathematical models executable", branch_suffix(branch), "\n"; color = :green, bold = true)
 end
 
 function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters::Bool = false, branch::String = "")
@@ -250,6 +255,13 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
     outputs = get_outputs(api, qid)
     print_outputs(outputs)
 
+    # ===================================
+    # Get definitions (of quantities that
+    # are not given otherwise)
+    # ===================================
+    definitions = get_definitions(api, qid)
+    print_definitions(definitions)
+
     return (
         label      = label,
         task_qid   = qid,
@@ -260,6 +272,7 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
             inputs     = Dict(p.qid => (any(q -> q.qid == p.qid && (q.min, q.max, q.n_values) == (p.min, p.max, p.n_values), portal_inputs) ? "portal" : "user") for p in inputs)
         ),
         inputs     = inputs,
-        outputs    = outputs
+        outputs    = outputs,
+        definitions = definitions
     )
 end

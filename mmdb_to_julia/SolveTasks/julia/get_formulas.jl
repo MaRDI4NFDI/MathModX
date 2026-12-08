@@ -20,3 +20,9 @@ get_formulas_ivp(api::String, qid::String; lang::String = "en") =
 # the actual initial values (S_0) are parameters
 get_values_ivp(api::String, qid::String; lang::String = "en") =
     get_role_formulas(api, qid; role_qid = "Q6534264", lang = lang)
+
+# definitions of quantities (role "definition", Q7268735), e.g.
+# v_\infty \equiv \sqrt{\frac{2mg}{\rho c_d A}}: used for symbols that are not given
+# otherwise (see helpers_definitions.jl)
+get_definitions(api::String, qid::String; lang::String = "en") =
+    get_role_formulas(api, qid; role_qid = "Q7268735", lang = lang)

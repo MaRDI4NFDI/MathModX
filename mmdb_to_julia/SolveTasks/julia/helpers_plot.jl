@@ -84,17 +84,20 @@ function footer_row()
     )
 end
 
-function with_title_rows(plt, label_text::String, formula_text::AbstractString; figsize = nothing)
+function with_title_rows(plt, label_text::String, formula_text::AbstractString; figsize = nothing, branch::String = "")
     extra = figsize === nothing ? NamedTuple() : (size = figsize,)
 
+    # small header line on top: "MathModX: making mathematical models executable (<branch>)"
+    header = "MathModX: making mathematical models executable" * branch_suffix(branch)
+
     isempty(formula_text) && return plot(
-        blank_text_row(label_text, 9), plt, footer_row();
-        layout = Plots.grid(3, 1, heights = [0.08, 0.89, 0.03]), extra...
+        blank_text_row(header, 7), blank_text_row(label_text, 9), plt, footer_row();
+        layout = Plots.grid(4, 1, heights = [0.04, 0.07, 0.86, 0.03]), extra...
     )
 
     return plot(
-        blank_text_row(label_text, 9), blank_text_row(formula_text, formula_fontsize), plt, footer_row();
-        layout = Plots.grid(4, 1, heights = [0.08, 0.08, 0.81, 0.03]), extra...
+        blank_text_row(header, 7), blank_text_row(label_text, 9), blank_text_row(formula_text, formula_fontsize), plt, footer_row();
+        layout = Plots.grid(5, 1, heights = [0.04, 0.07, 0.07, 0.79, 0.03]), extra...
     )
 end
 

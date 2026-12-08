@@ -9,7 +9,7 @@
 #
 #   include("rerun.jl")
 #   rerun("ivp", "Q7401964")    # branch code ("ana" or "ivp") and task QID
-#   rerun("graphics/free_fall_trajectory_air_drag_Q7401964/free_fall_trajectory_air_drag_Q7401964_ivp.json")  # or the file itself
+#   rerun("graphics/free_fall_trajectory_air_drag_Q7401964/ivp/free_fall_trajectory_air_drag_Q7401964_ivp.json")  # or the file itself
 # =======================================================
 using JSON3
 
@@ -76,7 +76,8 @@ function _basics(data)
             inputs = Dict(String(i[:qid]) => String(i[:origin]) for i in data[:inputs])
         ),
         inputs = inputs,
-        outputs = outputs
+        outputs = outputs,
+        definitions = _formulas(get(data, :definitions, []))
     )
 end
 
@@ -87,8 +88,12 @@ function rerun(branch::String, qid::String)
     suffix = string("_", qid, "_", branch, ".json")
     for dir in readdir("graphics"; join = true)
         isdir(dir) && endswith(dir, string("_", qid)) || continue
-        for name in readdir(dir)
-            endswith(name, suffix) && return rerun(joinpath(dir, name))
+        # the branch subfolder (graphics/<task>/<branch>/); older runs wrote the file into graphics/<task>/
+        for folder in (joinpath(dir, branch), dir)
+            isdir(folder) || continue
+            for name in readdir(folder)
+                endswith(name, suffix) && return rerun(joinpath(folder, name))
+            end
         end
     end
     error("No settings file *", suffix, " found under graphics/. Run run_", branch, "(\"", qid, "\") first.")
@@ -115,6 +120,7 @@ function rerun(file::String)
     print_constants(basics.constants)
     print_inputs(basics.inputs)
     print_outputs(basics.outputs)
+    print_definitions(basics.definitions)
 
     formulas = data[:formulas]
     if branch == "ana"
