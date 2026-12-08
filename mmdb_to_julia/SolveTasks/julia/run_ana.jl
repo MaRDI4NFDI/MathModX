@@ -25,7 +25,7 @@ include("eval_ana.jl")
 # Reads everything from the portal, then runs the analytical branch
 # (compute_ana, below).
 function run_ana(qid::String, ask_parameters::Bool = false)
-    basics          = read_task_basics(qid; allow_sweep = true, ask_parameters = ask_parameters)
+    basics          = read_task_basics(qid; allow_sweep = true, ask_parameters = ask_parameters, branch = "ana")
     constraint_list = get_constraints(api, qid)
     solution_list   = get_formulas_ana(api, qid)
     return compute_ana(basics, constraint_list, solution_list; interactive = ask_parameters)

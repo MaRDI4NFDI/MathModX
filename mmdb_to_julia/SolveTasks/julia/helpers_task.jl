@@ -160,13 +160,15 @@ function print_outputs(outputs)
 end
 
 # Banner at the start of every run (run_ana, run_ivp and rerun)
-function print_banner()
+function print_banner(branch::String = "")
+    suffix = branch == "ana" ? " (analytical solutions)" :
+             branch == "ivp" ? " (initial value problems)" : ""
     println()
-    printstyled("MathModX: making mathematical models executable\n"; color = :green, bold = true)
+    printstyled("MathModX: making mathematical models executable", suffix, "\n"; color = :green, bold = true)
 end
 
-function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters::Bool = false)
-    print_banner()
+function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters::Bool = false, branch::String = "")
+    print_banner(branch)
     println()
     printstyled("API of MathModDB knowledge graph:\n"; color = :red)
     println("-> ", api)

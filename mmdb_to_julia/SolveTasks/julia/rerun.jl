@@ -102,7 +102,7 @@ function rerun(file::String)
     branch = String(data[:branch])
     basics = _basics(data)
 
-    print_banner()
+    print_banner(branch)
     println()
     printstyled("Re-run from settings file (no access to the portal):\n"; color = :red)
     println("-> ", file)
