@@ -134,6 +134,46 @@ function convert_abs_bars(s::String)
     return String(take!(io))
 end
 
+# Standard function names as they look after the conversion above.
+function function_names_regex()
+    return "(?:asin|acos|atan|sinh|cosh|tanh|sqrt|exp|log|sin|cos|tan)"
+end
+
+# f1f2(...) -> f1(f2(...)) for directly adjacent function names, e.g. "logcosh(x)"
+# from \ln\cosh(x). Chains of any length are handled.
+function nest_function_chains(s::String)
+    f = function_names_regex()
+    pattern = Regex("(?<![\\p{L}_])(" * f * ")(" * f * ")\\(")
+    while true
+        m = match(pattern, s)
+        m === nothing && return s
+        open_idx = m.offset + ncodeunits(m.match) - 1          # index of the "("
+        close_idx = matching_paren(s, open_idx)
+        close_idx === nothing && return s                        # unbalanced: leave it
+        s = string(
+            s[1:prevind(s, m.offset)],
+            m.captures[1], "(", m.captures[2], s[open_idx:close_idx], ")",
+            s[nextind(s, close_idx):end]
+        )
+    end
+end
+
+# Index of the ")" matching the "(" at index i of s, or nothing.
+function matching_paren(s::String, i::Int)
+    depth = 0
+    for j in i:lastindex(s)
+        isvalid(s, j) || continue
+        c = s[j]
+        if c == '('
+            depth += 1
+        elseif c == ')'
+            depth -= 1
+            depth == 0 && return j
+        end
+    end
+    return nothing
+end
+
 # strict = true (used for whole formulas, not for symbol names): stop if an
 # unsupported LaTeX command is left over.
 function latex_to_julia(tex::String; verbose::Bool=true, strict::Bool=false)
@@ -149,6 +189,13 @@ function latex_to_julia(tex::String; verbose::Bool=true, strict::Bool=false)
     for (name, letter) in latex_letters()
         s = replace(s, Regex("\\\\" * name * "(?![A-Za-z])") => letter)
     end
+
+    # \infty: as (part of) a subscript it becomes the name "inf", so that
+    # v_\infty and v_{\infty} both give the identifier v_inf; on its own it
+    # is Julia's Inf.
+    s = replace(s, r"_\{\s*\\infty\s*\}" => "_inf")
+    s = replace(s, r"_\\infty(?![A-Za-z])" => "_inf")
+    s = replace(s, r"\\infty(?![A-Za-z])" => "Inf")
 
     # Square root (its braces become parentheses below)
     s = replace(s, r"\\sqrt" => "sqrt")
@@ -212,6 +259,10 @@ function latex_to_julia(tex::String; verbose::Bool=true, strict::Bool=false)
     # product, e.g. "(1)/(2)g": insert the missing "*" (Julia would otherwise
     # read "(2)g" as a coefficient binding tighter than the division).
     s = replace(s, r"\)(?=[\p{L}\d])" => ")*")
+
+    # A function written directly in front of another one, e.g. \ln\cosh(x),
+    # means ln(cosh(x)): add the missing parentheses.
+    s = nest_function_chains(s)
 
     # Exponent digits directly followed by a letter, e.g. "k^2W": in
     # LaTeX that means k^2 * W, but Julia reads "2W" as a coefficient
