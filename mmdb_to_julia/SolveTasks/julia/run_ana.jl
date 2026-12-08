@@ -15,6 +15,7 @@
 # run_ana("Q6821441") # determine period of a pendulum (small angle)
 # run_ana("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
 # run_ana("Q7401963") # free fall trajectory (vacuum)
+# run_ana("Q7401964") # free fall trajectory (air drag)
 # =====================================================================
 include("helpers_task.jl")
 include("helpers_json.jl")
