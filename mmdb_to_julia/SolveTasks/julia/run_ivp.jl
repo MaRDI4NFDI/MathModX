@@ -11,9 +11,9 @@
 # 
 # Examples
 # =====================================================================
-# include("solve_ivp.jl") # read this file and define the functions
-# solve_ivp("Q7395018")  # time evolution of the SIR model of epidemics
-# solve_ivp("Q7395018", true)  # same, but ask for every parameter and input value
+# include("run_ivp.jl") # read this file and define the functions
+# run_ivp("Q7395018")  # time evolution of the SIR model of epidemics
+# run_ivp("Q7395018", true)  # same, but ask for every parameter and input value
 # =====================================================================
 include("helpers_task.jl")
 include("helpers_json.jl")
@@ -21,18 +21,19 @@ include("get_formulas.jl")
 include("latex_to_function.jl")
 include("eval_ivp.jl")
 
-# Reads everything from the portal, then runs the IVP branch.
-function solve_ivp(qid::String, ask_parameters::Bool = false)
+# Reads everything from the portal, then runs the IVP branch
+# (compute_ivp, below).
+function run_ivp(qid::String, ask_parameters::Bool = false)
     basics   = read_task_basics(qid; allow_sweep = true, ask_parameters = ask_parameters)
     ic_list  = get_values_ivp(api, qid)
     gov_list = get_formulas_ivp(api, qid)
-    return run_ivp(basics, ic_list, gov_list; interactive = ask_parameters)
+    return compute_ivp(basics, ic_list, gov_list; interactive = ask_parameters)
 end
 
 # The part of the IVP branch that does NOT need the portal: it works on the
-# task basics and formula lists, whether they come from the portal (solve_ivp)
+# task basics and formula lists, whether they come from the portal (run_ivp(qid) above)
 # or from a settings file (rerun in rerun.jl).
-function run_ivp(basics, ic_list, gov_list;
+function compute_ivp(basics, ic_list, gov_list;
                  interactive::Bool = false, write_json::Bool = true)
     qid        = basics.task_qid
     label      = basics.label

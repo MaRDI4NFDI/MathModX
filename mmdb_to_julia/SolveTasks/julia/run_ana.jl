@@ -6,15 +6,15 @@
 # 
 # Examples
 # =====================================================================
-# include("solve_ana.jl") # read this file and define the functions
-# solve_ana("Q6775627") # Kirsch plate-with-hole
-# solve_ana("Q6775627", true) # same, but ask for every parameter and input value
-# solve_ana("Q6830767") # rotating cylinders
-# solve_ana("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
-# solve_ana("Q6821442") # determine length of a pendulum (small angle)
-# solve_ana("Q6821441") # determine period of a pendulum (small angle)
-# solve_ana("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
-# solve_ana("Q7401963") # free fall trajectory (vacuum)
+# include("run_ana.jl") # read this file and define the functions
+# run_ana("Q6775627") # Kirsch plate-with-hole
+# run_ana("Q6775627", true) # same, but ask for every parameter and input value
+# run_ana("Q6830767") # rotating cylinders
+# run_ana("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
+# run_ana("Q6821442") # determine length of a pendulum (small angle)
+# run_ana("Q6821441") # determine period of a pendulum (small angle)
+# run_ana("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
+# run_ana("Q7401963") # free fall trajectory (vacuum)
 # =====================================================================
 include("helpers_task.jl")
 include("helpers_json.jl")
@@ -22,18 +22,19 @@ include("get_formulas.jl")
 include("latex_to_function.jl")
 include("eval_ana.jl")
 
-# Reads everything from the portal, then runs the analytical branch.
-function solve_ana(qid::String, ask_parameters::Bool = false)
+# Reads everything from the portal, then runs the analytical branch
+# (compute_ana, below).
+function run_ana(qid::String, ask_parameters::Bool = false)
     basics          = read_task_basics(qid; allow_sweep = true, ask_parameters = ask_parameters)
     constraint_list = get_constraints(api, qid)
     solution_list   = get_formulas_ana(api, qid)
-    return run_ana(basics, constraint_list, solution_list; interactive = ask_parameters)
+    return compute_ana(basics, constraint_list, solution_list; interactive = ask_parameters)
 end
 
 # The part of the analytical branch that does NOT need the portal: it works
 # on the task basics and formula lists, whether they come from the portal
-# (solve_ana) or from a settings file (rerun in rerun.jl).
-function run_ana(basics, constraint_list, solution_list;
+# (run_ana(qid) above) or from a settings file (rerun in rerun.jl).
+function compute_ana(basics, constraint_list, solution_list;
                  interactive::Bool = false, write_json::Bool = true)
     qid        = basics.task_qid
     label      = basics.label

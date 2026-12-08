@@ -453,7 +453,7 @@ function evaluate_solution(
             for par in parameters
         ]
         # One "<name> : <symbol> = <value(s)>" line per parameter (at most one
-        # parameter has several values, see solve_ana.jl). A swept parameter
+        # parameter has several values, see run_ana.jl). A swept parameter
         # is shown by the curve legend instead, see the 1D branch below.
         parameter_legend = isempty(param_lines) ? "" : join(param_lines, ",  ")
         param_line_list = param_lines
@@ -683,7 +683,7 @@ function evaluate_solution(
     end
     # println()  # informational
 
-    # the graphics files written (printed by run_ana)
+    # the graphics files written (printed by compute_ana)
     return String[r.plot_file for r in results if r.plot_file !== nothing]
 
 #    return (

@@ -22,17 +22,17 @@ Tasks for which analytical solutions are available: the solutions are evaluated 
 Inside Julia type:    
 
 ```julia
-include("solve_ana.jl")
+include("run_ana.jl")
 ```
 and for e.g. the Kirsch solutions to the "plate with a hole" problem, run inside Julia
 
 ```julia
-solve_ana("Q6775627") 
+run_ana("Q6775627") 
 ```
-With a second argument `true`, `solve_ana("Q6775627", true)`, you are asked for every parameter (not for constants)
+With a second argument `true`, `run_ana("Q6775627", true)`, you are asked for every parameter (not for constants)
 and for the minimum, maximum and number of values of every input with a range
 whether to accept the default from the portal ([ENTER]) or to type another value; for curve plots you may type
-several values for one parameter. `solve_ivp(qid, true)` works the same way.
+several values for one parameter. `run_ivp(qid, true)` works the same way.
 The `run_all_*.jl` scripts always use the defaults.
 Alternatively, you can also ask for all the available solutions and run each one in turn
 
@@ -45,12 +45,12 @@ Tasks that correspond to (a set of coupled) ODEs with initial values are solved 
 (ModelingToolkit + OrdinaryDiffEq) and plotted. Inside Julia type:
 
 ```julia
-include("solve_ivp.jl")
+include("run_ivp.jl")
 ```
 and for e.g. the time evolution of the SIR model of epidemics run
 
 ```julia
-solve_ivp("Q7395018")
+run_ivp("Q7395018")
 ```
 Alternatively, you can ask for all the available initial value problems and run each one in turn
 
@@ -64,7 +64,7 @@ Whatever they have in common lives in the `helpers_*.jl` files, so neither branc
 includes code from the other one.
 
 ## The analytical-solutions branch
-`solve_ana(qid)` reads a computational task from the portal (via `read_task_basics`) and
+`run_ana(qid)` reads a computational task from the portal (via `read_task_basics`) and
 then collects its constraints (`get_formulas.jl`) and its analytical solutions
 (`get_formulas.jl`, items with the role "analytical solution"). Every solution is a LaTeX formula
 whose symbols are matched to the task's parameters, constants, inputs and output through the
@@ -75,7 +75,7 @@ plot, two inputs give a heat map. A parameter with several values yields one cur
 `run_all_ana.jl` finds all such tasks with a SPARQL query and runs them in turn.
 
 ## The initial-value-problems branch
-`solve_ivp(qid)` reads a computational task from the portal and then collects the initial conditions
+`run_ivp(qid)` reads a computational task from the portal and then collects the initial conditions
 (`get_formulas.jl`, role "initial condition") and the governing equations, i.e. the ODEs
 (`get_formulas.jl`, role "governing equation"). Both are LaTeX formulas, e.g. `S(0) = S_0`
 and `\frac{dS}{dt} = -\beta S I`. The symbol on the left-hand side of an ODE is its state
@@ -117,7 +117,7 @@ is marked in the printout with `[value taken from the constant's own item]`. If 
 run stops with an error in both branches.
 In the IVP branch constants are inserted as plain numbers into the equations and initial conditions.
 
-**Interactive mode.** `solve_ana(qid, true)` and `solve_ivp(qid, true)` (second argument `true`) let you override
+**Interactive mode.** `run_ana(qid, true)` and `run_ivp(qid, true)` (second argument `true`) let you override
 the values before anything is computed; `false` (the default, and what `run_all_*.jl` use) takes the portal's values.
 For every parameter you are asked whether to accept the default ([ENTER]) or to type another value;
 for the analytical branch several values (separated by blanks, commas or semicolons) are accepted for one
@@ -130,7 +130,7 @@ given one this way ([ENTER] leaves them as they are). Constants are never asked 
 shown through an initial condition in the legend); a swept parameter appears in the curve legend instead.
 
 ## Settings file (JSON)
-At the end of every run, `solve_ana` and `solve_ivp` write all settings and values to a JSON file next to the
+At the end of every run, `run_ana` and `run_ivp` write all settings and values to a JSON file next to the
 graphics: `graphics/<task label>_<task QID>/<task label>_<task QID>_<branch>.json`, with `<branch>` = `ana` or
 `ivp` (the branch is also stored inside the file as `"branch"`; further branches will get their own tag).
 The file contains the task (QID, label), date and time, Julia version, API address, whether the interactive mode
@@ -150,17 +150,17 @@ rerun("graphics/<task label>_<task QID>/<task label>_<task QID>_ana.json")   # a
 With branch code and QID, `rerun` looks for the settings file under `graphics/`.
 `rerun` reads the file and runs the branch recorded in it with exactly the stored inputs, parameters, constants
 and formulas. **It does not read anything from the portal**, so it also works when the portal is down.
-This is possible because `solve_ana` and `solve_ivp` are split into a part that collects the data from the
-portal and a part that works on the collected data (`run_ana` / `run_ivp`); `rerun` feeds the second part with the
+This is possible because `run_ana` and `run_ivp` are split into a part that collects the data from the
+portal and a part that works on the collected data (`compute_ana` / `compute_ivp`); `rerun` feeds the second part with the
 data from the file. Printout, plots and the graphics folder are the same as in the original run; the settings file
 itself is not overwritten. To change values and keep them, edit them in the interactive mode of a normal run
-(`solve_ana(qid, true)`), which writes a new settings file.
+(`run_ana(qid, true)`), which writes a new settings file.
 
 ## Helper files
 | File | Purpose |
 |---|---|
 | `helpers_wikibase.jl` | Everything that talks to the portal's Wikibase API: HTTP GET with retry and back-off (`http_get_json`), API error checks, fetching entity claims and labels, extracting QIDs, quantities (with bounds) and strings from statements, and finding statements by their qualifier "object has role". Properties (PIDs) and roles (QIDs) are identified by their IDs, which are written directly into this file and the `get_*.jl` files, so renaming a label on the portal cannot break the lookups. |
-| `helpers_task.jl` | The part of all workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (see the section above for where the values come from; it stops with an error if a constant has more than one value, or if more than one parameter has several values; several values for one parameter are accepted only with `allow_sweep = true`, which `solve_ana` and `solve_ivp` set). |
+| `helpers_task.jl` | The part of all workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (see the section above for where the values come from; it stops with an error if a constant has more than one value, or if more than one parameter has several values; several values for one parameter are accepted only with `allow_sweep = true`, which `run_ana` and `run_ivp` set). |
 | `helpers_plot.jl` | Plot utilities for both branches: GR backend and resolution, `safe_symbol` (labels to clean identifiers), `with_title_rows` (title, optional formula row, plot, and a footer with date lower left and time lower right), `annotate_parameters!` (parameters and constants in the lower right corner), and the counter `curve_plots_shown` that tells the `run_all_*.jl` scripts whether to pause for [ENTER]. |
 | `rerun.jl` | `rerun(file)`: reads a settings file and re-runs the stored calculation without any access to the portal. |
 | `helpers_json.jl` | `write_task_json`, which writes all settings and values of a run to the JSON file described above. |

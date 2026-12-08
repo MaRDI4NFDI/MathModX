@@ -2,16 +2,16 @@
 # MathModX = Making MathMod eXecutable (making the computational tasks of MathModDB executable)
 # Find every computational task in MathModDB that has an
 # analytical (=exact) solution (via the MaRDI SPARQL query 
-# service), then run solve_ana(...) for each one in turn.
+# service), then run run_ana(...) for each one in turn.
 #
-# Note: solve_ana() pauses with "Press [ENTER] to continue/finish"
+# Note: run_ana() pauses with "Press [ENTER] to continue/finish"
 # after each heat map; for curve plots this script pauses after
 # each task instead, so running it still requires pressing Enter
 # through the plots in turn.
 # =======================================================
 
 include("helpers_sparql.jl")
-include("solve_ana.jl")
+include("run_ana.jl")
 
 const SPARQL_QUERY_ANA = """
 
@@ -34,7 +34,7 @@ ORDER BY ?computational_taskLabel
 """
 
 run_all_tasks(
-    solve_ana,
+    run_ana,
     find_tasks_by_query(SPARQL_QUERY_ANA, :computational_task, :computational_taskLabel),
     "with an analytical solution"
 )

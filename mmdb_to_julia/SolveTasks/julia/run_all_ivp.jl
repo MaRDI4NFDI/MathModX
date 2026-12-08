@@ -2,15 +2,15 @@
 # MathModX = Making MathMod eXecutable (making the computational tasks of MathModDB executable)
 # Find every computational task in MathModDB corresponding
 # to an initial value problem (via the MaRDI SPARQL query 
-# service), then run solve_ivp(...) for each one in turn.
+# service), then run run_ivp(...) for each one in turn.
 #
-# Note: solve_ivp() shows curve plots; this script pauses with
+# Note: run_ivp() shows curve plots; this script pauses with
 # "Press [ENTER] to continue/finish" after each task, so running it still
 # requires pressing Enter through the plots in turn.
 # =======================================================
 
 include("helpers_sparql.jl")
-include("solve_ivp.jl")
+include("run_ivp.jl")
 
 const SPARQL_QUERY_IVP = """
 
@@ -26,7 +26,7 @@ ORDER BY ?ComputationalTaskLabel
 """
 
 run_all_tasks(
-    solve_ivp,
+    run_ivp,
     find_tasks_by_query(SPARQL_QUERY_IVP, :ComputationalTask, :ComputationalTaskLabel),
     "corresponding to an initial value problem"
 )

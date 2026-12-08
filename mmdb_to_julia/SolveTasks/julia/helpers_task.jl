@@ -1,5 +1,5 @@
 # =======================================================
-# Code shared by solve_ana.jl and solve_ivp.jl: the portal API
+# Code shared by run_ana.jl and run_ivp.jl: the portal API
 # and the common first part of both workflows -- identify the
 # computational task and read (and print) its parameters,
 # constants, input variables and output variables.
@@ -159,7 +159,7 @@ function print_outputs(outputs)
     println()
 end
 
-# Banner at the start of every run (solve_ana, solve_ivp and rerun)
+# Banner at the start of every run (run_ana, run_ivp and rerun)
 function print_banner()
     println()
     printstyled("MathModX: making mathematical models executable\n"; color = :green, bold = true)

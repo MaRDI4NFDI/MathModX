@@ -425,6 +425,6 @@ function evaluate_ivp(
         end
     end
 
-    # the graphics files written (printed by run_ivp)
+    # the graphics files written (printed by compute_ivp)
     return plot_files
 end

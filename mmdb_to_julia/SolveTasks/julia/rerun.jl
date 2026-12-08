@@ -1,7 +1,7 @@
 # =======================================================
 # MathModX = Making MathMod eXecutable (making the computational tasks of MathModDB executable)
 # Reproduce a previous calculation from its settings file (JSON, written
-# at the end of every solve_ana / solve_ivp run, see helpers_json.jl).
+# at the end of every run_ana / run_ivp run, see helpers_json.jl).
 #
 # NOTHING is read from the portal: inputs, parameters, constants, outputs
 # and formulas (with their symbols) all come from the file, so a re-run
@@ -13,8 +13,8 @@
 # =======================================================
 using JSON3
 
-include("solve_ana.jl")
-include("solve_ivp.jl")
+include("run_ana.jl")
+include("run_ivp.jl")
 
 # ---- helpers: JSON values -> the tuples used by the code ----
 _str(x) = x === nothing ? nothing : String(x)
@@ -91,7 +91,7 @@ function rerun(branch::String, qid::String)
             endswith(name, suffix) && return rerun(joinpath(dir, name))
         end
     end
-    error("No settings file *", suffix, " found under graphics/. Run solve_", branch, "(\"", qid, "\") first.")
+    error("No settings file *", suffix, " found under graphics/. Run run_", branch, "(\"", qid, "\") first.")
 end
 
 # rerun(file): re-run from a given settings file
@@ -118,12 +118,12 @@ function rerun(file::String)
 
     formulas = data[:formulas]
     if branch == "ana"
-        return run_ana(
+        return compute_ana(
             basics, _formulas(get(formulas, :constraints, [])), _formulas(get(formulas, :analytical_solutions, []));
             interactive = false, write_json = false
         )
     elseif branch == "ivp"
-        return run_ivp(
+        return compute_ivp(
             basics, _formulas(get(formulas, :initial_conditions, [])), _formulas(get(formulas, :governing_equations, []));
             interactive = false, write_json = false
         )
