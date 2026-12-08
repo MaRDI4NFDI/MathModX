@@ -159,7 +159,14 @@ function print_outputs(outputs)
     println()
 end
 
+# Banner at the start of every run (solve_ana, solve_ivp and rerun)
+function print_banner()
+    println()
+    printstyled("MathModX: making mathematical models executable\n"; color = :green, bold = true)
+end
+
 function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters::Bool = false)
+    print_banner()
     println()
     printstyled("API of MathModDB knowledge graph:\n"; color = :red)
     println("-> ", api)
@@ -191,7 +198,7 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
     if !allow_sweep && !isempty(multi_valued)
         error(
             "Parameters ", join([string(p.label, " (", length(p.values), " values)") for p in multi_valued], ", "),
-            " have more than one value; this is only supported for curve plots of analytical solutions."
+            " have more than one value; this is only supported where a parameter sweep is allowed (allow_sweep = true)."
         )
     end
     if length(multi_valued) > 1

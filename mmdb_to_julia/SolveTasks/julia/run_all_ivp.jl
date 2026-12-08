@@ -1,12 +1,12 @@
 # =======================================================
+# MathModX = Making MathMod eXecutable (making the computational tasks of MathModDB executable)
 # Find every computational task in MathModDB corresponding
 # to an initial value problem (via the MaRDI SPARQL query 
 # service), then run solve_ivp(...) for each one in turn.
 #
-# Note: solve_ivp() pauses with "Press [ENTER] to continue/finish"
-# after each heat map; for curve plots this script pauses after
-# each task instead, so running it still requires pressing Enter
-# through the plots in turn.
+# Note: solve_ivp() shows curve plots; this script pauses with
+# "Press [ENTER] to continue/finish" after each task, so running it still
+# requires pressing Enter through the plots in turn.
 # =======================================================
 
 include("helpers_sparql.jl")

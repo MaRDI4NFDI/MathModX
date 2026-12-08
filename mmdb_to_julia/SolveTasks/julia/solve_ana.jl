@@ -1,4 +1,5 @@
 # =======================================================
+# MathModX = Making MathMod eXecutable (making the computational tasks of MathModDB executable)
 # Extract input variables, output variables, parameters, constants,
 # and formulas for analytical (=exact) solutions
 # from a computational task available at the MaRDI portal

@@ -1,7 +1,8 @@
 # =======================================================
 # One-off helper: print the PID / QID of every property and item
-# the codes currently look up by label, so they can be replaced
-# by fixed IDs (ids.jl). Several IDs may share one label
+# the codes use. The codes work with fixed IDs (written directly into
+# helpers_wikibase.jl and the get_*.jl files); this helper lets you check them
+# against the portal. Several IDs may share one label
 # (duplicates on the portal) -- all of them are listed.
 #
 #   include("find_ids.jl")

@@ -1,4 +1,5 @@
 # =======================================================
+# MathModX = Making MathMod eXecutable (making the computational tasks of MathModDB executable)
 # Reproduce a previous calculation from its settings file (JSON, written
 # at the end of every solve_ana / solve_ivp run, see helpers_json.jl).
 #
@@ -101,6 +102,7 @@ function rerun(file::String)
     branch = String(data[:branch])
     basics = _basics(data)
 
+    print_banner()
     println()
     printstyled("Re-run from settings file (no access to the portal):\n"; color = :red)
     println("-> ", file)

@@ -1,5 +1,8 @@
 # Making MathModDB executable
 
+**MathModX** stands for **M**aking **M**ath**M**od e**X**ecutable: the code in this folder makes the
+"Computational Tasks" of MathModDB executable.
+
 # Goal
 
 Developing a general Julia/MTK code to make "Computational Tasks" in MathModDB executable (wherever this is possible with reasonable effort).
@@ -158,12 +161,12 @@ itself is not overwritten. To change values and keep them, edit them in the inte
 |---|---|
 | `helpers_wikibase.jl` | Everything that talks to the portal's Wikibase API: HTTP GET with retry and back-off (`http_get_json`), API error checks, fetching entity claims and labels, extracting QIDs, quantities (with bounds) and strings from statements, and finding statements by their qualifier "object has role". Properties (PIDs) and roles (QIDs) are identified by their IDs, which are written directly into this file and the `get_*.jl` files, so renaming a label on the portal cannot break the lookups. |
 | `helpers_task.jl` | The part of all workflows that is identical: the API address and `read_task_basics(qid)`, which identifies the task and reads and prints its parameters, constants, inputs and outputs (see the section above for where the values come from; it stops with an error if a constant has more than one value, or if more than one parameter has several values; several values for one parameter are accepted only with `allow_sweep = true`, which `solve_ana` and `solve_ivp` set). |
-| `helpers_plot.jl` | Plot utilities for both branches: GR backend and resolution, `safe_symbol` (labels to clean identifiers), `with_title_rows` (title, optional formula row, plot, and a footer with date lower left and time lower right), `annotate_parameters!` (constants in the lower right corner), and the counter `curve_plots_shown` that tells the `run_all_*.jl` scripts whether to pause for [ENTER]. |
+| `helpers_plot.jl` | Plot utilities for both branches: GR backend and resolution, `safe_symbol` (labels to clean identifiers), `with_title_rows` (title, optional formula row, plot, and a footer with date lower left and time lower right), `annotate_parameters!` (parameters and constants in the lower right corner), and the counter `curve_plots_shown` that tells the `run_all_*.jl` scripts whether to pause for [ENTER]. |
 | `rerun.jl` | `rerun(file)`: reads a settings file and re-runs the stored calculation without any access to the portal. |
 | `helpers_json.jl` | `write_task_json`, which writes all settings and values of a run to the JSON file described above. |
 | `helpers_sparql.jl` | `find_tasks_by_query`, which runs a SPARQL query at the MaRDI query service and returns the `(qid, label)` of every distinct task found, and `run_all_tasks`, the loop that runs a solver for each task (with the [ENTER] pauses). Used by both `run_all_*.jl` scripts. |
 
-Other files: `get_parameters.jl` (parameters and constants), `get_inputs.jl` and `get_outputs.jl` read the
+Other files: `find_ids.jl` (one-off helper that lists the PIDs/QIDs of the properties and roles by label, to check the fixed IDs used in the code), `get_parameters.jl` (parameters and constants), `get_inputs.jl` and `get_outputs.jl` read the
 corresponding roles of a task (used by `read_task_basics`); `get_formulas.jl` reads the formula items
 (analytical solutions, constraints, governing equations, initial conditions), all through the two generic
 readers `get_role_formulas` / `get_role_values` in `helpers_wikibase.jl`; and `latex_to_julia.jl` /

@@ -27,12 +27,12 @@ function evaluate_solution(
 
     if isempty(solutions)
         println("No analytical solutions found; nothing to evaluate.")
-        return
+        return String[]
     end
 
     if length(inputs) > 2
         println("Evaluation only possible for functions in 1d or in 2d")
-        return
+        return String[]
     end
 
     # ------------------------------------------------------------
@@ -154,6 +154,10 @@ function evaluate_solution(
 
     if length(varying_input_qids) != length(inputs)
         println("Warning: some input variables have no specified range -- cannot build a grid for them.")
+    end
+    if isempty(varying_inputs)
+        println("No input variable with a range; nothing to plot.")
+        return String[]
     end
 
     axis_ranges = Tuple(
@@ -448,10 +452,9 @@ function evaluate_solution(
             )
             for par in parameters
         ]
-        # The model has at most one parameter (enforced in solve_ana.jl), so
-        # this is either empty or a single "<name> : <symbol> = <value(s)>"
-        # line. Used for the legend only in the single-value case -- see
-        # the sweep handling in the 1D branch below for multiple values.
+        # One "<name> : <symbol> = <value(s)>" line per parameter (at most one
+        # parameter has several values, see solve_ana.jl). A swept parameter
+        # is shown by the curve legend instead, see the 1D branch below.
         parameter_legend = isempty(param_lines) ? "" : join(param_lines, ",  ")
         param_line_list = param_lines
 

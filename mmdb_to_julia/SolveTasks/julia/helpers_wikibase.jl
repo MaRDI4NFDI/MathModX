@@ -454,7 +454,7 @@ function get_string_claims_with_qualifier_entity(
 
     isempty(raw) && return NamedTuple[]
 
-    represents_qids = unique([q for (_, q) in raw if q !== nothing])
+    represents_qids = unique(String[q for (_, q) in raw if q !== nothing])
     represents_labels = wb_get_labels(api, represents_qids; lang = lang)
 
     return [

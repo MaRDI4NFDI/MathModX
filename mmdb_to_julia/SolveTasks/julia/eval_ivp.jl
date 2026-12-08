@@ -80,18 +80,18 @@ function evaluate_ivp(
     global curve_plots_shown = 0
     if isempty(gov_list)
         println("No governing equations found; nothing to solve.")
-        return
+        return String[]
     end
     for gov in gov_list
         if !haskey(gov, :compiled_function) || gov.compiled_function === nothing
             println("Governing equation ", gov.label, " (", qid_text(gov.qid), ") could not be compiled; nothing to solve.")
-            return
+            return String[]
         end
     end
     for ic in ic_list
         if !haskey(ic, :compiled_function) || ic.compiled_function === nothing
             println("Initial condition ", ic.label, " (", qid_text(ic.qid), ") could not be compiled; nothing to solve.")
-            return
+            return String[]
         end
     end
 
@@ -99,7 +99,7 @@ function evaluate_ivp(
     varying = [inp for inp in inputs if inp.min !== nothing]
     if length(varying) != 1
         println("An IVP needs exactly one input variable with a range (time); found ", length(varying), ".")
-        return
+        return String[]
     end
     time_inp = only(varying)
     t0, t1 = Float64(time_inp.min), Float64(time_inp.max)
