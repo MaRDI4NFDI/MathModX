@@ -409,10 +409,7 @@ function evaluate_ivp(
         savefig(plt, plot_filename)
         push!(plot_files, plot_filename)
 
-        try
-            flush_captured_output()
-        catch
-        end
+        flush(stdout)
 
         display(plt)
         gui()

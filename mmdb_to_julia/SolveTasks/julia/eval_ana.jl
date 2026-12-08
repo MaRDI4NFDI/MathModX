@@ -355,10 +355,7 @@ function evaluate_solution(
                 axes = axis_ranges, values = nothing, plot_file = plot_filename
             ))
 
-            try
-                flush_captured_output()
-            catch
-            end
+            flush(stdout)
 
             display(plt)
             gui()
@@ -594,10 +591,7 @@ function evaluate_solution(
 
             # flush this solution's printed text before its
             # figure is displayed, so the two stay together and in order.
-            try
-                flush_captured_output()
-            catch
-            end
+            flush(stdout)
 
             display(plt)
             gui()
@@ -660,10 +654,7 @@ function evaluate_solution(
 
             # flush this solution's printed text before its
             # figure is displayed, so the two stay together and in order.
-            try
-                flush_captured_output()
-            catch
-            end
+            flush(stdout)
 
             display(plt)
             gui()

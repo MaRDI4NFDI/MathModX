@@ -198,6 +198,11 @@ function latex_to_julia(tex::String; verbose::Bool=true, strict::Bool=false)
     # excluded: "\exp (x)" stays a call.
     s = replace(s, r"([\p{L}\d}])(?<!exp)(?<!log)(?<!sin)(?<!cos)(?<!tan)(?<!sinh)(?<!cosh)(?<!tanh)(?<!asin)(?<!acos)(?<!atan)(?<!sqrt)(?<!abs)\s+\(" => s"\1*(")
 
+    # Subscripts with a simple braced name: k_{2} -> k_2, \sigma_{rr} -> \u03c3_rr
+    # (an identifier). Otherwise the braces would become parentheses and
+    # Julia would read "k_(2)" as a call of a function k_.
+    s = replace(s, r"_\{([\p{L}\d]+)\}" => s"_\1")
+
     # Remove remaining backslash-commands' braces, stray spaces
     s = replace(s, "{" => "(")
     s = replace(s, "}" => ")")
