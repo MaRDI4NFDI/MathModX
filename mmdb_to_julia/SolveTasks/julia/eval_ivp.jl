@@ -455,13 +455,13 @@ function evaluate_ivp(
     # the swept value; otherwise they are listed with the other annotations.
     ic_sweep = sweep_par !== nothing && sweep_par.qid in ic_ids
 
-    # initial condition followed by its value, e.g. "X(0) = X_0 = 990.0" (as
-    # written on the portal, converted to plain text; falls back to
-    # "<symbol>(0)" if there is no converted formula)
+    # initial condition with its value, e.g. "X(0) = 990.0": the left-hand side of
+    # the formula on the portal (converted to plain text; falls back to
+    # "<symbol>(0)" if there is no converted formula), then the value
     function ic_text(key, pv)
         ic = ic_of_state[key]
         cond = haskey(ic, :converted_formula) && ic.converted_formula !== nothing ?
-            replace(strip(ic.converted_formula), "=" => " = ") : ""
+            String(strip(first(split(ic.converted_formula, "="; limit = 2)))) : ""
         if isempty(cond)
             st = ic.symbols[findfirst(s -> state_key(s) == key, ic.symbols)]
             cond = string(tex(st.symbol), "(0)")
