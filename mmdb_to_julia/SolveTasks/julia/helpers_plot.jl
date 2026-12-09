@@ -99,18 +99,27 @@ function header_row(branch::String)
     )
 end
 
-function with_title_rows(plt, label_text::String, formula_text::AbstractString; figsize = nothing, branch::String = "")
+# panels: a single plot, or a vector of plots that are stacked vertically (they
+# share the abscissa; the last one carries the x axis label)
+function with_title_rows(panels, label_text::String, formula_text::AbstractString; figsize = nothing, branch::String = "")
     extra = figsize === nothing ? NamedTuple() : (size = figsize,)
+    panel_list = panels isa AbstractVector ? collect(Any, panels) : Any[panels]
+    n = length(panel_list)
 
-    isempty(formula_text) && return plot(
-        header_row(branch), blank_text_row(label_text, 9), plt, footer_row();
-        layout = Plots.grid(4, 1, heights = [0.03, 0.07, 0.87, 0.03]), extra...
-    )
+    # the last panel is a bit taller: it also holds the tick labels and the x label
+    weights = ones(n)
+    n > 1 && (weights[end] = 1.3)
+    has_formula = !isempty(formula_text)
+    main_height = has_formula ? 0.80 : 0.87
+    panel_heights = main_height .* weights ./ sum(weights)
 
-    return plot(
-        header_row(branch), blank_text_row(label_text, 9), blank_text_row(formula_text, formula_fontsize), plt, footer_row();
-        layout = Plots.grid(5, 1, heights = [0.03, 0.07, 0.07, 0.80, 0.03]), extra...
-    )
+    rows = Any[header_row(branch), blank_text_row(label_text, 9)]
+    has_formula && push!(rows, blank_text_row(formula_text, formula_fontsize))
+    append!(rows, panel_list)
+    push!(rows, footer_row())
+
+    heights = vcat(has_formula ? [0.03, 0.07, 0.07] : [0.03, 0.07], panel_heights, [0.03])
+    return plot(rows...; layout = Plots.grid(length(rows), 1, heights = heights), extra...)
 end
 
 # ======================================================================

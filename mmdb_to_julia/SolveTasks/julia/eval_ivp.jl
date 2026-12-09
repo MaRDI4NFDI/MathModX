@@ -27,8 +27,8 @@ include("latex_to_julia.jl")
 #   * the right-hand sides of the governing equations may contain parameters
 #     (MTK parameters) and constants (inserted as plain numbers)
 #   * several parameters are allowed; at most ONE of them may have several
-#     values, which gives one solution and one plot per value (all state
-#     variables together in each plot)
+#     values, which gives one solution per value (one color per value); the
+#     state variables are drawn as vertically stacked plots sharing the time axis
 # ======================================================================
 
 # --- helpers ----------------------------------------------------------
@@ -442,81 +442,106 @@ function evaluate_ivp(
     mkpath(graphics_dir)
     plot_files = String[]
 
-    # one plot per run (= per value of the swept parameter, if any), with all
-    # state variables (output quantities) together
-    for (idx, run) in enumerate(runs)
-        pv = run.parameter_value
+    # ONE figure: the state variables (output quantities) are drawn as vertically
+    # stacked plots that share the time axis. Colors are used for a parameter sweep
+    # only: each value of the swept parameter has its own color (the same in all
+    # plots); without a sweep every curve has the same color.
+    palette = Plots.palette(:default)
+    n_state = length(state_keys)
+    sweep_sym = sweep_par === nothing ? "" : get(sym_text, sweep_par.qid, sweep_par.label)
 
-        # Lower right corner of the plot: parameters and constants that enter
-        # the governing equations but are NOT part of an initial condition
-        # (the initial values are shown in the legend instead).
-        corner_lines = String[]
-        for con in constants
-            con.qid in gov_const_ids || continue
-            con.qid in ic_ids && continue
-            push!(corner_lines, string(get(sym_text, con.qid, con.label), " = ", const_value[con.qid]))
-        end
-        for par in parameters
-            par.qid in gov_param_qids || continue
-            par.qid in ic_ids && continue
-            push!(corner_lines, string(get(sym_text, par.qid, par.label), " = ",
-                                       par === sweep_par ? pv : first(par.values)))
-        end
+    # Is the swept parameter part of an initial condition (a sweep of initial
+    # conditions)? Then the initial conditions are shown in the legend, next to
+    # the swept value; otherwise they are listed with the other annotations.
+    ic_sweep = sweep_par !== nothing && sweep_par.qid in ic_ids
 
-        # Initial conditions go into the legend, next to the output labels.
-        # The initial condition is shown exactly as written on the portal
-        # (converted to plain text, e.g. "X(0) = X_0"), followed by the
-        # resulting value; fall back to "<symbol>(0)" if there is no
-        # converted formula.
-        legend_labels = String[]
-        for (k, key) in enumerate(state_keys)
-            ic = ic_of_state[key]
-            cond = haskey(ic, :converted_formula) && ic.converted_formula !== nothing ?
-                replace(strip(ic.converted_formula), "=" => " = ") : ""
-            if isempty(cond)
-                st = ic.symbols[findfirst(s -> state_key(s) == key, ic.symbols)]
-                cond = string(tex(st.symbol), "(0)")
-            end
-            push!(legend_labels, string(state_labels[k], " : ", cond, " = ", initial_value(key, pv)))
+    # initial condition followed by its value, e.g. "X(0) = X_0 = 990.0" (as
+    # written on the portal, converted to plain text; falls back to
+    # "<symbol>(0)" if there is no converted formula)
+    function ic_text(key, pv)
+        ic = ic_of_state[key]
+        cond = haskey(ic, :converted_formula) && ic.converted_formula !== nothing ?
+            replace(strip(ic.converted_formula), "=" => " = ") : ""
+        if isempty(cond)
+            st = ic.symbols[findfirst(s -> state_key(s) == key, ic.symbols)]
+            cond = string(tex(st.symbol), "(0)")
         end
+        return string(cond, " = ", initial_value(key, pv))
+    end
 
-        plt = plot(
-            xlabel = time_axis, xlims = (t0, t1),
-            guidefontsize = 8, legend = :right, legendfontsize = 6,
+    panels = Any[]
+    for (k, key) in enumerate(state_keys)
+        is_last = k == n_state
+        xaxis_kw = is_last ? NamedTuple() : (xformatter = _ -> "",)   # shared time axis
+        pl = plot(
+            xlabel = is_last ? time_axis : "", ylabel = haskey(sym_text, key) ? string(state_labels[k], " : ", sym_text[key]) : state_labels[k],
+            xlims = (t0, t1),
+            title = use_latex_formulas ? tex_formula(string(gov_list[k].formula)) :
+                (haskey(gov_list[k], :converted_formula) && gov_list[k].converted_formula !== nothing ?
+                    gov_list[k].converted_formula : string(gov_list[k].formula)),
+            titlefontsize = formula_fontsize,
+            guidefontsize = 8, legend = (sweep_par !== nothing && (ic_sweep || k == 1)) ? :right : false,
+            legendfontsize = 6,
             framestyle = :box, left_margin = 10Plots.mm,
-            bottom_margin = 5Plots.mm, top_margin = 8Plots.mm
+            bottom_margin = is_last ? 5Plots.mm : 1Plots.mm,
+            top_margin = k == 1 ? 4Plots.mm : 1Plots.mm;
+            xaxis_kw...
         )
-        for (k, lab) in enumerate(state_labels)
-            plot!(plt, run.t, run.y[k]; label = legend_labels[k], lw = 2)
+        for (m, run) in enumerate(runs)
+            pv = run.parameter_value
+            curve_color = pv === nothing ? palette[1] : palette[mod1(m, length(palette))]
+            curve_label = pv === nothing ? "" :
+                ic_sweep ? string(sweep_sym, "=", pv, " : ", ic_text(key, pv)) :
+                string(sweep_sym, "=", pv)
+            plot!(pl, run.t, run.y[k]; label = curve_label, color = curve_color, lw = 2)
         end
-        if !isempty(corner_lines)
-            finite_y = filter(isfinite, vcat(run.y...))
-            y_min, y_max = extrema(finite_y)
-            annotate_parameters!(
-                plt, corner_lines,
-                t1 - 0.03 * (t1 - t0), y_min, 0.06 * (y_max - y_min)
-            )
+        push!(panels, pl)
+    end
+
+    # Annotations: in the upper right corner of every plot its initial condition
+    # (unless the initial conditions are swept, see above); in the lower right
+    # corner of the last plot the parameters and constants that enter the governing
+    # equations but are NOT part of an initial condition. A swept parameter is
+    # shown by the legend.
+    other_lines = String[]
+    for con in constants
+        con.qid in gov_const_ids || continue
+        con.qid in ic_ids && continue
+        push!(other_lines, string(get(sym_text, con.qid, con.label), " = ", const_value[con.qid]))
+    end
+    for par in parameters
+        par.qid in gov_param_qids || continue
+        par.qid in ic_ids && continue
+        par === sweep_par && continue
+        push!(other_lines, string(get(sym_text, par.qid, par.label), " = ", first(par.values)))
+    end
+    pv0 = sweep_par === nothing ? nothing : first(sweep_par.values)   # (initial values do not depend on the sweep here)
+    x_right = t1 - 0.03 * (t1 - t0)
+    for (k, key) in enumerate(state_keys)
+        finite_y = filter(isfinite, vcat((run.y[k] for run in runs)...))
+        y_min, y_max = extrema(finite_y)
+        if !ic_sweep
+            annotate!(panels[k], x_right, y_max - 0.05 * (y_max - y_min),
+                      Plots.text(ic_text(key, pv0), 6, :right))
         end
-        plt = with_title_rows(plt, task_label, caption; figsize = (700, 680), branch = "ivp")
-
-        suffix = pv === nothing ? "" :
-            string("_", safe_symbol(sweep_par.label), "_", replace(string(pv), "." => "p"))
-        plot_filename = joinpath(graphics_dir, string(safe_symbol(task_label), "_", task_qid, suffix, ".png"))
-        savefig(plt, plot_filename)
-        push!(plot_files, plot_filename)
-
-        flush(stdout)
-
-        display(plt)
-        gui()
-        global curve_plots_shown = 1   # run_all_ivp.jl pauses for [ENTER] after the task
-
-        # more plots of this task follow: wait before showing the next one
-        if idx < length(runs)
-            println("Press [ENTER] to continue")
-            readline()
+        if k == n_state && !isempty(other_lines)
+            annotate_parameters!(panels[k], other_lines, x_right, y_min, 0.06 * (y_max - y_min))
         end
     end
+
+    # every plot has its own ODE as its title, so there is no common formula row
+    fig = with_title_rows(panels, task_label, "";
+                          figsize = (700, n_state == 1 ? 680 : 340 + 260 * n_state), branch = "ivp")
+
+    plot_filename = joinpath(graphics_dir, string(safe_symbol(task_label), "_", task_qid, ".png"))
+    savefig(fig, plot_filename)
+    push!(plot_files, plot_filename)
+
+    flush(stdout)
+
+    display(fig)
+    gui()
+    global curve_plots_shown = 1   # run_all_ivp.jl pauses for [ENTER] after the task
 
     # the graphics files written (printed by compute_ivp)
     return plot_files

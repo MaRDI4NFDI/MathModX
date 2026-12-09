@@ -71,7 +71,7 @@ whose symbols are matched to the task's parameters, constants, inputs and output
 "symbol represents" QIDs, never through the letters themselves. The formulas are compiled into
 Julia functions (`latex_to_function.jl`), constraints into true/false functions, and
 `eval_ana.jl` evaluates each solution over the grid of the input variables: one input gives a curve
-plot, two inputs give a heat map. A parameter with several values yields one curve per value (curve plots only; heat maps need single-valued parameters). If several solutions (output quantities) use that parameter, there is one plot per parameter value with the curves of all these output quantities together; if only one solution uses it, its curves for the different values share one plot.
+plot, two inputs give a heat map. A parameter with several values yields one curve per value (curve plots only; heat maps need single-valued parameters). In curve plots all solutions (output quantities) of a task are drawn in ONE figure as vertically stacked plots that share the abscissa, one plot per output quantity, each with its own formula (typeset from its LaTeX source) as its title. Colors are used for a parameter sweep only: each value of the swept parameter has its own color, the same in all plots; without a sweep all curves have one color.
 `run_all_ana.jl` finds all such tasks with a SPARQL query and runs them in turn.
 
 ## The initial-value-problems branch
@@ -84,7 +84,7 @@ their "symbol represents" QIDs to time (the one input with a range), a state var
 parameter or a constant. The actual initial values (`S_0`) are parameters on the portal.
 `eval_ivp.jl` builds the ModelingToolkit system, solves it with OrdinaryDiffEq and plots
 all states over time, with the initial conditions in the legend and the ODEs as secondary title.
-Several parameters are allowed, but at most one of them may have several values; that one is swept and gives one solution and one plot per value, each with all state variables together. `run_all_ivp.jl` finds all IVP tasks with a SPARQL query
+Several parameters are allowed, but at most one of them may have several values; that one is swept and gives one solution per value. All state variables are drawn in one figure as vertically stacked plots sharing the time axis, each with its own ODE as its title; colors are used for the parameter sweep only (one color per value). `run_all_ivp.jl` finds all IVP tasks with a SPARQL query
 and runs them in turn.
 
 ## The PDE branch
@@ -104,8 +104,7 @@ one input with a range is time (`tspan` and the output times). Inputs without a 
 
 **Parameters** (`get_parameters.jl`) get their values from "numeric value" (P1566). Several values are always sorted in ascending order (also when typed in the interactive mode). A parameter may carry
 several values, which is used for curve plots in the analytical branch (one varying input) and in the IVP branch:
-at most one parameter may have several values, and it gives one plot per value (or, in the analytical branch with only
-one solution using it, one curve per value). Heat maps need exactly one value per parameter, otherwise the run
+at most one parameter may have several values, and it gives one curve per value (one color per value) in every plot that uses it. Heat maps need exactly one value per parameter, otherwise the run
 stops with an error. In the IVP branch a parameter is either part of
 a governing equation (it becomes a ModelingToolkit parameter) or part of an initial condition (it gives the
 initial value); parameters used in neither are ignored with a note.
@@ -126,8 +125,8 @@ smaller than the maximum, the number an integer of at least 2). Parameters witho
 given one this way ([ENTER] leaves them as they are). Constants are never asked for. The final values are printed as
 "Model parameters used" and "Input variables used".
 
-**Plots** list the parameters and constants in the lower right corner (in the IVP branch only those not already
-shown through an initial condition in the legend); a swept parameter appears in the curve legend instead.
+**Plots** list the parameters and constants in the lower right corner (of the last plot of a stack; in the IVP branch only those not already
+shown through an initial condition; each plot of an IVP shows its own initial condition in its upper right corner, except for a sweep of initial values, where the initial conditions go into the legend next to the swept value); a swept parameter appears in the curve legend instead. A small header row shows "MathModX" (upper left) and the branch (upper right), a footer row date and time.
 
 **Definitions** are a fourth kind of information about a task, next to inputs, parameters, constants and outputs (printed with them at the
 start of every run, stored with them in the settings file). A task can carry items with the role "definition" (Q7268735): formulas that define a quantity,
