@@ -126,7 +126,7 @@ given one this way ([ENTER] leaves them as they are). Constants are never asked 
 "Model parameters used" and "Input variables used".
 
 **Plots** list the parameters and constants in the lower right corner (of the last plot of a stack; in the IVP branch only those not already
-shown through an initial condition; each plot of an IVP shows its own initial condition in its upper right corner, except for a sweep of initial values, where the initial conditions go into the legend next to the swept value); a swept parameter appears in the curve legend instead. A small header row shows "MathModX" (upper left) and the branch (upper right), a footer row date and time.
+shown through an initial condition; each plot of an IVP shows its own initial condition in its upper right corner, except one that depends on the swept parameter); a swept parameter appears in the curve legend instead. A small header row shows "MathModX" (upper left) and the branch (upper right), a footer row date and time.
 
 **Definitions** are a fourth kind of information about a task, next to inputs, parameters, constants and outputs (printed with them at the
 start of every run, stored with them in the settings file). A task can carry items with the role "definition" (Q7268735): formulas that define a quantity,

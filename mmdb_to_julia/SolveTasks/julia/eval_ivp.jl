@@ -450,10 +450,11 @@ function evaluate_ivp(
     n_state = length(state_keys)
     sweep_sym = sweep_par === nothing ? "" : get(sym_text, sweep_par.qid, sweep_par.label)
 
-    # Is the swept parameter part of an initial condition (a sweep of initial
-    # conditions)? Then the initial conditions are shown in the legend, next to
-    # the swept value; otherwise they are listed with the other annotations.
-    ic_sweep = sweep_par !== nothing && sweep_par.qid in ic_ids
+    # Does the initial condition of a state depend on the swept parameter (a sweep
+    # of initial values)? Then it differs from curve to curve and is not annotated:
+    # the legend (swept value) tells it.
+    ic_swept(key) = sweep_par !== nothing &&
+        any(r -> r[1] == :parameter && r[2] == sweep_par.qid, leaf_ids(ic_roles[key]))
 
     # initial condition with its value, e.g. "X(0) = 990.0": the left-hand side of
     # the formula on the portal (converted to plain text; falls back to
@@ -480,7 +481,7 @@ function evaluate_ivp(
                 (haskey(gov_list[k], :converted_formula) && gov_list[k].converted_formula !== nothing ?
                     gov_list[k].converted_formula : string(gov_list[k].formula)),
             titlefontsize = formula_fontsize,
-            guidefontsize = 8, legend = (sweep_par !== nothing && (ic_sweep || k == 1)) ? :right : false,
+            guidefontsize = 8, legend = (sweep_par !== nothing && k == 1) ? :right : false,
             legendfontsize = 6,
             framestyle = :box, left_margin = 10Plots.mm,
             bottom_margin = is_last ? 5Plots.mm : 1Plots.mm,
@@ -490,16 +491,15 @@ function evaluate_ivp(
         for (m, run) in enumerate(runs)
             pv = run.parameter_value
             curve_color = pv === nothing ? palette[1] : palette[mod1(m, length(palette))]
-            curve_label = pv === nothing ? "" :
-                ic_sweep ? string(sweep_sym, "=", pv, " : ", ic_text(key, pv)) :
-                string(sweep_sym, "=", pv)
+            curve_label = pv === nothing ? "" : string(sweep_sym, "=", pv)
             plot!(pl, run.t, run.y[k]; label = curve_label, color = curve_color, lw = 2)
         end
         push!(panels, pl)
     end
 
-    # Annotations: in the upper right corner of every plot its initial condition
-    # (unless the initial conditions are swept, see above); in the lower right
+    # Legend: only the swept parameter (in the first plot). Annotations: in the
+    # upper right corner of every plot its initial condition (unless it depends on
+    # the swept parameter, see above); in the lower right
     # corner of the last plot the parameters and constants that enter the governing
     # equations but are NOT part of an initial condition. A swept parameter is
     # shown by the legend.
@@ -520,7 +520,7 @@ function evaluate_ivp(
     for (k, key) in enumerate(state_keys)
         finite_y = filter(isfinite, vcat((run.y[k] for run in runs)...))
         y_min, y_max = extrema(finite_y)
-        if !ic_sweep
+        if !ic_swept(key)
             annotate!(panels[k], x_right, y_max - 0.05 * (y_max - y_min),
                       Plots.text(ic_text(key, pv0), 6, :right))
         end
