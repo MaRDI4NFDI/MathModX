@@ -18,9 +18,11 @@ task_graphics_dir(label::String, qid::String, branch::String) =
 function print_written_files(label::String, qid::String, branch::String, plot_files, json_file)
     printstyled("Output folder: "; color = :red)
     println(task_graphics_dir(label, qid, branch))
-    for f in plot_files
+    for f in plot_files, ext in (".png", ".svg", ".pdf")   # see save_figure (helpers_plot.jl)
+        file = splitext(f)[1] * ext
+        isfile(file) || continue
         printstyled("Graphics file: "; color = :red)
-        println(basename(f))
+        println(basename(file))
     end
     if json_file !== nothing
         printstyled("Settings file: "; color = :red)

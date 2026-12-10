@@ -546,7 +546,7 @@ function evaluate_ivp(
                           figsize = n_state == 1 ? (700, 680) : a4_portrait_size(), branch = "ivp")
 
     plot_filename = joinpath(graphics_dir, string(safe_symbol(task_label), "_", task_qid, ".png"))
-    savefig(fig, plot_filename)
+    save_figure(fig, plot_filename)
     push!(plot_files, plot_filename)
 
     flush(stdout)

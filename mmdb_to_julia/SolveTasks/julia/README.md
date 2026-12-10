@@ -145,6 +145,10 @@ definitions. The symbol on the left-hand side of the formula (`v_\infty`) is the
 item and through the QID that this symbol represents. A definition that cannot be compiled is reported and not used. All of this lives in
 `helpers_definitions.jl`; the definitions are stored in the settings file (`"definitions"`, next to inputs, parameters, constants and outputs), so that `rerun` works without the portal.
 
+## Graphics files
+Every plot is written three times into the output folder, as PNG (300 dpi), SVG and PDF (vector graphics, same name, different extension); the console lists all of them
+(`save_figure` in `helpers_plot.jl`). A format that cannot be written is reported and skipped.
+
 ## Settings file (JSON)
 At the end of every run, `run_ana` and `run_ivp` write all settings and values to a JSON file next to the
 graphics: `graphics/<task label>_<task QID>/<branch>/<task label>_<task QID>_<branch>.json`, with `<branch>` = `ana` or

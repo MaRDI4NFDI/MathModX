@@ -99,6 +99,22 @@ function header_row(branch::String)
     )
 end
 
+# Save a figure as PNG and, next to it, as SVG and PDF (vector graphics) with the
+# same name; returns the name of the PNG file. A format that cannot be written is
+# reported and skipped.
+function save_figure(fig, png_file::AbstractString)
+    savefig(fig, png_file)
+    base = splitext(png_file)[1]
+    for ext in (".svg", ".pdf")
+        try
+            savefig(fig, base * ext)
+        catch err
+            printstyled("Could not write ", basename(base * ext), ": ", sprint(showerror, err), "\n"; color = :yellow)
+        end
+    end
+    return png_file
+end
+
 # Figure size of the stacked curve plots: A4 in portrait mode (210 x 297 mm), as
 # pixels at 96 dpi. The PNG is written with dpi = 300 (see above), i.e. about
 # 2380 x 3370 pixels, which prints on A4 without rescaling the aspect ratio.

@@ -381,7 +381,7 @@ function evaluate_solution(
                 plot_filename = joinpath(graphics_dir, n_panels == 1 ?
                     string(safe_symbol(panel_data[1].sol.label), "_", panel_data[1].sol.qid, ".png") :
                     string(safe_symbol(task_label), "_", task_qid, ".png"))
-                savefig(fig, plot_filename)
+                save_figure(fig, plot_filename)
 
                 push!(results, (
                     label = title_text, qid = n_panels == 1 ? panel_data[1].sol.qid : task_qid,
@@ -541,7 +541,7 @@ function evaluate_solution(
             plt = with_title_rows(plt, sol.label, formula_text; figsize = (700, 680), branch = "ana")
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
-            savefig(plt, plot_filename)
+            save_figure(plt, plot_filename)
             # println("  Saved heat map to: ", plot_filename)  # informational
 
             # flush this solution's printed text before its
