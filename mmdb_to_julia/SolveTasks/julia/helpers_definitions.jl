@@ -55,8 +55,8 @@ function print_definition_items(definitions)
     for (i, d) in enumerate(definitions)
         printstyled("$i: "; color = :red); print(d.label, " (", qid_text(d.qid), ")")
         # a definition that was not given in the task but found by the QID of the quantity
-        # (see add_missing_definitions), marked like a constant whose value comes from its own item
-        get(d, :from_item, false) && printstyled("   [taken from the constant's own item]"; color = :yellow)
+        # (see add_missing_definitions), marked in yellow like a constant whose value comes from its own item
+        get(d, :from_item, false) && printstyled("   [taken from the definition's own item]"; color = :yellow)
         println()
         if d.formula === nothing
             println("  defining formula: <not found>")
