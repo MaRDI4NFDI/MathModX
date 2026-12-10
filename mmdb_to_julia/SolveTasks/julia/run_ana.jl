@@ -31,6 +31,7 @@ function run_ana(qid::String, ask_parameters::Bool = false)
     basics          = read_task_basics(qid; allow_sweep = true, ask_parameters = ask_parameters, branch = "ana")
     constraint_list = get_constraints(api, qid)
     solution_list   = get_formulas_ana(api, qid)
+    basics          = add_missing_definitions(api, basics, constraint_list, solution_list)   # definitions not given in the task
     return compute_ana(basics, constraint_list, solution_list; interactive = ask_parameters)
 end
 

@@ -43,6 +43,14 @@ function _formulas(list)
     ]
 end
 
+# the definitions, with the mark whether they were found by the QID of the quantity
+function _definitions(list)
+    return NamedTuple[
+        merge(f, (from_item = get(r, :from_item, false) === true,))
+        for (f, r) in zip(_formulas(list), list)
+    ]
+end
+
 # Rebuild the same structure that read_task_basics returns.
 function _basics(data)
     inputs = NamedTuple[
@@ -81,7 +89,7 @@ function _basics(data)
         ),
         inputs = inputs,
         outputs = outputs,
-        definitions = _formulas(get(data, :definitions, []))
+        definitions = _definitions(get(data, :definitions, []))
     )
 end
 
