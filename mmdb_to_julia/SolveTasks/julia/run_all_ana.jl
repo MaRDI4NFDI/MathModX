@@ -1,5 +1,5 @@
 # =======================================================
-# MathModX = Making MathMod eXecutable (making the computational tasks of MathModDB executable)
+# MathModX = Making MathModDB eXecutable (making the computational tasks of MathModDB executable)
 # Find every computational task in MathModDB that has an
 # analytical (=exact) solution (via the MaRDI SPARQL query 
 # service), then run run_ana(...) for each one in turn.

@@ -1,6 +1,6 @@
 # Making MathModDB executable
 
-**MathModX** stands for **M**aking **M**ath**M**od e**X**ecutable: the code in this folder makes the
+**MathModX** stands for **M**aking **M**ath**M**od**DB** e**X**ecutable: the code in this folder makes the
 "Computational Tasks" of MathModDB executable.
 
 # Goal

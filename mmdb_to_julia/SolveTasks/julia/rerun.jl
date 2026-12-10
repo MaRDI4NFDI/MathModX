@@ -1,5 +1,5 @@
 # =======================================================
-# MathModX = Making MathMod eXecutable (making the computational tasks of MathModDB executable)
+# MathModX = Making MathModDB eXecutable (making the computational tasks of MathModDB executable)
 # Reproduce a previous calculation from its settings file (JSON, written
 # at the end of every run_ana / run_ivp run, see helpers_json.jl).
 #

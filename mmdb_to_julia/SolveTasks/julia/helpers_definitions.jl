@@ -1,5 +1,5 @@
 # =======================================================
-# MathModX = Making MathMod eXecutable (making the computational tasks of MathModDB executable)
+# MathModX = Making MathModDB eXecutable (making the computational tasks of MathModDB executable)
 # Definitions of quantities, shared by the analytical-solution branch and the
 # initial-value-problem branch.
 #

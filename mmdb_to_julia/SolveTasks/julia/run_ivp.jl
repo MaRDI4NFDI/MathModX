@@ -1,5 +1,5 @@
 # =======================================================
-# MathModX = Making MathMod eXecutable (making the computational tasks of MathModDB executable)
+# MathModX = Making MathModDB eXecutable (making the computational tasks of MathModDB executable)
 # Extract input variables, output variables, parameters, constants,
 # initial conditions and governing equations (the ODEs)
 # from a computational task available at the MaRDI portal that
