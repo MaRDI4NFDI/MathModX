@@ -24,7 +24,7 @@ use_latex_formulas = true
 # Font size of the formula row (second title line) of the plots. Larger values
 # are easier to read, but a long formula (e.g. several ODEs) may then not fit
 # into the width of the plot.
-formula_fontsize = 9
+formula_fontsize = 8
 
 # LaTeX source of a formula, prepared for GR's TeX renderer: \dfrac/\tfrac
 # become \frac, and \left / \right / \lvert / \rvert are dropped or turned
@@ -134,10 +134,10 @@ function titled_formula(formula, converted, symbols, defs)
     return text
 end
 
-# Figure size of the stacked curve plots: A4 in portrait mode (210 x 297 mm), as
-# pixels at 96 dpi. The PNG is written with dpi = 300 (see above), i.e. about
-# 2380 x 3370 pixels, which prints on A4 without rescaling the aspect ratio.
-a4_portrait_size() = (794, 1123)
+# Figure size of all plots: A5 in portrait mode (148 x 210 mm), as pixels at
+# 96 dpi. The PNG is written with dpi = 300 (see above), i.e. about 1750 x 2480
+# pixels, which prints on A5 at its true size (a 8 pt font stays 8 pt on paper).
+a5_portrait_size() = (559, 794)
 
 # panels: a single plot, or a vector of plots that are stacked vertically (they
 # share the abscissa; the last one carries the x axis label)
@@ -147,7 +147,7 @@ function with_title_rows(panels, label_text::String, formula_text::AbstractStrin
     n = length(panel_list)
 
     # heights of the thin rows in pixels, converted to fractions of the figure height
-    # (so that they look the same on a tall A4 page and on a small figure)
+    # (so that they look the same on a tall A5 page and on a small figure)
     total_h = figsize === nothing ? 680.0 : float(figsize[2])
     head_h, label_h, formula_h, foot_h = 20 / total_h, 48 / total_h, 48 / total_h, 20 / total_h
     has_formula = !isempty(formula_text)
@@ -158,7 +158,7 @@ function with_title_rows(panels, label_text::String, formula_text::AbstractStrin
     n > 1 && (weights[end] = 1.3)
     panel_heights = main_height .* weights ./ sum(weights)
 
-    rows = Any[header_row(branch), blank_text_row(label_text, 9)]
+    rows = Any[header_row(branch), blank_text_row(label_text, 8)]
     has_formula && push!(rows, blank_text_row(formula_text, formula_fontsize))
     append!(rows, panel_list)
     push!(rows, footer_row())

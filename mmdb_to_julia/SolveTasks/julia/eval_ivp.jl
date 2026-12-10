@@ -542,7 +542,7 @@ function evaluate_ivp(
 
     # every plot has its own ODE as its title, so there is no common formula row
     fig = with_title_rows(panels, task_label, "";
-                          figsize = a4_portrait_size(), branch = "ivp")
+                          figsize = a5_portrait_size(), branch = "ivp")
 
     plot_filename = joinpath(graphics_dir, string(safe_symbol(task_label), "_", task_qid, ".png"))
     save_figure(fig, plot_filename)

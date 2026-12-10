@@ -376,7 +376,7 @@ function evaluate_solution(
                 formula_row = ""   # every plot has its own formula as its title
 
                 fig = with_title_rows(panels, title_text, formula_row;
-                                      figsize = a4_portrait_size(), branch = "ana")
+                                      figsize = a5_portrait_size(), branch = "ana")
 
                 plot_filename = joinpath(graphics_dir, n_panels == 1 ?
                     string(safe_symbol(panel_data[1].sol.label), "_", panel_data[1].sol.qid, ".png") :
@@ -540,7 +540,7 @@ function evaluate_solution(
                 )
             end
 
-            plt = with_title_rows(plt, sol.label, formula_text; figsize = a4_portrait_size(), branch = "ana")
+            plt = with_title_rows(plt, sol.label, formula_text; figsize = a5_portrait_size(), branch = "ana")
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             save_figure(plt, plot_filename)
