@@ -300,9 +300,9 @@ function evaluate_solution(
                 ylims = output_ylims(padded_limits(extrema(all_finite)...),
                                      out_spec_idx === nothing ? nothing : outputs[out_spec_idx])
                 # the formula of this solution, shown as the title of its plot
-                formula_title = use_latex_formulas ? tex_formula(sol.formula) :
-                    (haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
-                        sol.converted_formula : string(sol.formula))
+                # (followed by "where" and the definitions of the quantities it uses)
+                formula_title = titled_formula(
+                    sol.formula, get(sol, :converted_formula, nothing), sol.symbols, defs)
                 push!(panel_data, (
                     sol = sol, formula = formula_title, ylabel = gtitle(out_label, out_sym), x_sym = in_sym, swept = swept,
                     curves = curves, ylims = ylims, y_min = ylims[1], y_max = ylims[2]

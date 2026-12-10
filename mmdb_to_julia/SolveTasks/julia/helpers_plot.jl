@@ -115,6 +115,25 @@ function save_figure(fig, png_file::AbstractString)
     return png_file
 end
 
+# Title of a plot: the formula, followed by "where" and the definitions (LaTeX) of
+# the quantities it uses (see used_definitions in helpers_definitions.jl), e.g.
+#   h(t) = ... v_\infty ... \quad where \quad v_\infty \equiv \sqrt{...}
+# `converted` is the plain-text version of the formula (used if use_latex_formulas
+# is false), `symbols` its symbols, `defs` the definition table.
+function titled_formula(formula, converted, symbols, defs)
+    used = used_definitions(symbols, defs)
+    if use_latex_formulas
+        tex = string(formula)
+        texts = [string(d.formula) for d in used if d.formula !== nothing]
+        isempty(texts) || (tex = string(tex, "\\quad\\mathrm{where}\\quad ", join(texts, ",\\quad ")))
+        return tex_formula(tex)
+    end
+    text = converted === nothing ? string(formula) : string(converted)
+    texts = [string(d.converted_formula) for d in used if haskey(d, :converted_formula) && d.converted_formula !== nothing]
+    isempty(texts) || (text = string(text, "   where   ", join(texts, ",   ")))
+    return text
+end
+
 # Figure size of the stacked curve plots: A4 in portrait mode (210 x 297 mm), as
 # pixels at 96 dpi. The PNG is written with dpi = 300 (see above), i.e. about
 # 2380 x 3370 pixels, which prints on A4 without rescaling the aspect ratio.

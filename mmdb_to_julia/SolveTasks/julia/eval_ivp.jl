@@ -487,9 +487,8 @@ function evaluate_ivp(
         pl = plot(
             xlabel = is_last ? time_axis : "", ylabel = haskey(sym_text, key) ? string(state_labels[k], " : ", sym_text[key]) : state_labels[k],
             xlims = (t0, t1), ylims = panel_lims[k],
-            title = use_latex_formulas ? tex_formula(string(gov_list[k].formula)) :
-                (haskey(gov_list[k], :converted_formula) && gov_list[k].converted_formula !== nothing ?
-                    gov_list[k].converted_formula : string(gov_list[k].formula)),
+            title = titled_formula(gov_list[k].formula, get(gov_list[k], :converted_formula, nothing),
+                                   gov_list[k].symbols, defs),
             titlefontsize = formula_fontsize,
             guidefontsize = 8, legend = (sweep_par !== nothing && k == 1) ? :right : false,
             legendfontsize = 6,

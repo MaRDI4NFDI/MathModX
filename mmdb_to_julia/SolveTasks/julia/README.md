@@ -71,7 +71,7 @@ whose symbols are matched to the task's parameters, constants, inputs and output
 "symbol represents" QIDs, never through the letters themselves. The formulas are compiled into
 Julia functions (`latex_to_function.jl`), constraints into true/false functions, and
 `eval_ana.jl` evaluates each solution over the grid of the input variables: one input gives a curve
-plot, two inputs give a heat map. A parameter with several values yields one curve per value (curve plots only; heat maps need single-valued parameters). In curve plots all solutions (output quantities) of a task are drawn in ONE figure as vertically stacked plots that share the abscissa, one plot per output quantity, each with its own formula (typeset from its LaTeX source) as its title. The stacked figure has the shape of an A4 page in portrait mode (`a4_portrait_size` in `helpers_plot.jl`), so that it prints on A4. Colors are used for a parameter sweep only: each value of the swept parameter has its own color, the same in all plots; without a sweep all curves have one color.
+plot, two inputs give a heat map. A parameter with several values yields one curve per value (curve plots only; heat maps need single-valued parameters). In curve plots all solutions (output quantities) of a task are drawn in ONE figure as vertically stacked plots that share the abscissa, one plot per output quantity, each with its own formula (typeset from its LaTeX source) as its title, followed by "where" and the definitions of the quantities the formula uses (`titled_formula` in `helpers_plot.jl`). The stacked figure has the shape of an A4 page in portrait mode (`a4_portrait_size` in `helpers_plot.jl`), so that it prints on A4. Colors are used for a parameter sweep only: each value of the swept parameter has its own color, the same in all plots; without a sweep all curves have one color.
 `run_all_ana.jl` finds all such tasks with a SPARQL query and runs them in turn, in ascending order of their QIDs.
 
 ## The initial-value-problems branch
@@ -84,7 +84,7 @@ their "symbol represents" QIDs to time (the one input with a range), a state var
 parameter or a constant. The actual initial values (`S_0`) are parameters on the portal.
 `eval_ivp.jl` builds the ModelingToolkit system, solves it with OrdinaryDiffEq and plots
 all states over time, with the initial conditions in the legend and the ODEs as secondary title.
-Several parameters are allowed, but at most one of them may have several values; that one is swept and gives one solution per value. All state variables are drawn in one figure as vertically stacked plots sharing the time axis, each with its own ODE as its title; colors are used for the parameter sweep only (one color per value). `run_all_ivp.jl` finds all IVP tasks with a SPARQL query
+Several parameters are allowed, but at most one of them may have several values; that one is swept and gives one solution per value. All state variables are drawn in one figure as vertically stacked plots sharing the time axis, each with its own ODE as its title (followed by "where" and the definitions it uses); colors are used for the parameter sweep only (one color per value). `run_all_ivp.jl` finds all IVP tasks with a SPARQL query
 and runs them in turn, in ascending order of their QIDs.
 
 ## The PDE branch
@@ -151,7 +151,7 @@ Every plot is written three times into the output folder, as PNG (300 dpi), SVG 
 
 ## Settings file (JSON)
 At the end of every run, `run_ana` and `run_ivp` write all settings and values to a JSON file next to the
-graphics: `graphics/<task label>_<task QID>/<branch>/<task label>_<task QID>_<branch>.json`, with `<branch>` = `ana` or
+graphics: `graphics/<task label>_<task QID>/<branch>/<task label>_<task QID>.json`, with `<branch>` = `ana` or
 `ivp` (the branch is also stored inside the file as `"branch"`; further branches will get their own tag). The graphics of a run are stored in the same
 folder `graphics/<task label>_<task QID>/<branch>/`, so that the runs of one task in different branches (e.g. `ana` and `ivp`) do not overwrite each other.
 The file contains the task (QID, label), date and time, Julia version, API address, whether the interactive mode
@@ -166,7 +166,7 @@ like the graphics.
 ```julia
 include("rerun.jl")
 rerun("ana", "Q6775627")    # branch code ("ana" or "ivp") and QID of the computational task
-rerun("graphics/<task label>_<task QID>/ana/<task label>_<task QID>_ana.json")   # alternatively: the file itself
+rerun("graphics/<task label>_<task QID>/ana/<task label>_<task QID>.json")   # alternatively: the file itself
 ```
 With branch code and QID, `rerun` looks for the settings file under `graphics/`.
 `rerun` reads the file and runs the branch recorded in it with exactly the stored inputs, parameters, constants

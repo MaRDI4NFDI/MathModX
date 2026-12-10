@@ -145,3 +145,24 @@ function definition_leaves(key::String, defs; visiting::Vector{String} = String[
     end
     return unique(leaves)
 end
+
+# The compiled definitions that the symbols of a formula use, directly or through
+# other definitions, each one once, in the order of first use (`defs` is
+# definition_table(...)). Used for the plot titles ("<formula> where <definitions>").
+function used_definitions(symbols, defs)
+    found = Any[]
+    seen = String[]
+    function visit(syms)
+        for s in syms
+            q = s.represents_qid
+            (q === nothing || !haskey(defs, q)) && continue
+            d = defs[q]
+            d.qid in seen && continue
+            push!(seen, d.qid)
+            push!(found, d)
+            visit(d.symbols)
+        end
+    end
+    visit(symbols)
+    return found
+end
