@@ -249,7 +249,7 @@ function evaluate_solution(
             xs_axis = collect(axis_ranges[1])
             x_min, x_max = extrema(axis_ranges[1])
             sweep_sym = sweep_par === nothing ? "" :
-                get(param_symbol_by_qid, sweep_par.qid, string(param_syms[sweep_par.qid]))
+                get(param_symbol_by_qid, sweep_par.qid, sweep_par.label)
 
             # the data of every plot (= solution)
             panel_data = NamedTuple[]
@@ -343,14 +343,14 @@ function evaluate_solution(
                 # constants as small annotations in the lower right corner of the last plot
                 par_lines = [
                     string(
-                        gtitle(string(param_syms[par.qid]), get(param_symbol_by_qid, par.qid, "")),
+                        gtitle(par.label, get(param_symbol_by_qid, par.qid, "")),
                         " = ", isempty(par.values) ? "<no value>" : join(par.values, ", ")
                     )
                     for par in parameters
                 ]
                 con_lines = [
                     string(
-                        gtitle(string(const_syms[con.qid]), get(const_symbol_by_qid, con.qid, "")),
+                        gtitle(con.label, get(const_symbol_by_qid, con.qid, "")),
                         " = ", const_values[con.qid] === nothing ? "<no value>" : const_values[con.qid]
                     )
                     for con in constants
@@ -471,7 +471,7 @@ function evaluate_solution(
         # lines for small corner annotations in both plot types.
         param_lines = [
             string(
-                axis_title(string(param_syms[par.qid]), get(param_symbol_by_qid, par.qid, "")),
+                axis_title(par.label, get(param_symbol_by_qid, par.qid, "")),
                 " = ", isempty(par.values) ? "<no value>" : join(par.values, ", ")
             )
             for par in parameters
@@ -484,7 +484,7 @@ function evaluate_solution(
 
         const_lines = [
             string(
-                axis_title(string(const_syms[con.qid]), get(const_symbol_by_qid, con.qid, "")),
+                axis_title(con.label, get(const_symbol_by_qid, con.qid, "")),
                 " = ", const_values[con.qid] === nothing ? "<no value>" : const_values[con.qid]
             )
             for con in constants

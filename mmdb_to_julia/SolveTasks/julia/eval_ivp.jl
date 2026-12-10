@@ -503,17 +503,20 @@ function evaluate_ivp(
     # corner of the last plot the parameters and constants that enter the governing
     # equations but are NOT part of an initial condition. A swept parameter is
     # shown by the legend.
+    # "<label> : <symbol> = <value>", as in the analytical branch (the label as
+    # written on the portal, with spaces)
+    ann_name(label, qid) = haskey(sym_text, qid) ? string(label, " : ", sym_text[qid]) : label
     other_lines = String[]
     for con in constants
         con.qid in gov_const_ids || continue
         con.qid in ic_ids && continue
-        push!(other_lines, string(get(sym_text, con.qid, con.label), " = ", const_value[con.qid]))
+        push!(other_lines, string(ann_name(con.label, con.qid), " = ", const_value[con.qid]))
     end
     for par in parameters
         par.qid in gov_param_qids || continue
         par.qid in ic_ids && continue
         par === sweep_par && continue
-        push!(other_lines, string(get(sym_text, par.qid, par.label), " = ", first(par.values)))
+        push!(other_lines, string(ann_name(par.label, par.qid), " = ", first(par.values)))
     end
     pv0 = sweep_par === nothing ? nothing : first(sweep_par.values)   # (initial values do not depend on the sweep here)
     x_right = t1 - 0.03 * (t1 - t0)
