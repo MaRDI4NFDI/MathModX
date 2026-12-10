@@ -14,6 +14,8 @@
 # include("run_ivp.jl") # read this file and define the functions
 # run_ivp("Q7395018")  # time evolution of the SIR model of epidemics
 # run_ivp("Q7395018", true)  # same, but ask for every parameter and input value
+# run_ivp("Q7401963") # free fall trajectory (vacuum)
+# run_ivp("Q7401964") # free fall trajectory (air drag)
 # =====================================================================
 include("helpers_task.jl")
 include("helpers_json.jl")

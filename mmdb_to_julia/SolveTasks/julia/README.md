@@ -72,7 +72,7 @@ whose symbols are matched to the task's parameters, constants, inputs and output
 Julia functions (`latex_to_function.jl`), constraints into true/false functions, and
 `eval_ana.jl` evaluates each solution over the grid of the input variables: one input gives a curve
 plot, two inputs give a heat map. A parameter with several values yields one curve per value (curve plots only; heat maps need single-valued parameters). In curve plots all solutions (output quantities) of a task are drawn in ONE figure as vertically stacked plots that share the abscissa, one plot per output quantity, each with its own formula (typeset from its LaTeX source) as its title. Colors are used for a parameter sweep only: each value of the swept parameter has its own color, the same in all plots; without a sweep all curves have one color.
-`run_all_ana.jl` finds all such tasks with a SPARQL query and runs them in turn.
+`run_all_ana.jl` finds all such tasks with a SPARQL query and runs them in turn, in ascending order of their QIDs.
 
 ## The initial-value-problems branch
 `run_ivp(qid)` reads a computational task from the portal and then collects the initial conditions
@@ -85,7 +85,7 @@ parameter or a constant. The actual initial values (`S_0`) are parameters on the
 `eval_ivp.jl` builds the ModelingToolkit system, solves it with OrdinaryDiffEq and plots
 all states over time, with the initial conditions in the legend and the ODEs as secondary title.
 Several parameters are allowed, but at most one of them may have several values; that one is swept and gives one solution per value. All state variables are drawn in one figure as vertically stacked plots sharing the time axis, each with its own ODE as its title; colors are used for the parameter sweep only (one color per value). `run_all_ivp.jl` finds all IVP tasks with a SPARQL query
-and runs them in turn.
+and runs them in turn, in ascending order of their QIDs.
 
 ## The PDE branch
 For mathematical models based on partial differential equations (PDEs). Coming soon ...

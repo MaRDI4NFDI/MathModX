@@ -11,7 +11,7 @@ sparql_endpoint() = "http://query.portal.mardi4nfdi.de/sparql"
 # ------------------------------------------------------------
 # Run the SPARQL query and return a Vector of
 # (qid, label) for every distinct computational task found,
-# in the order they first appear. task_key and label_key are the
+# sorted by ascending QID number (so Q99 comes before Q100). task_key and label_key are the
 # names of the query variables holding the task and its label
 # (e.g. :ComputationalTask and :ComputationalTaskLabel).
 # ------------------------------------------------------------
@@ -48,6 +48,9 @@ function find_tasks_by_query(
 
         push!(tasks, (qid = qid, label = label))
     end
+
+    # ascending QID: the numeric part, not the text ("Q99" < "Q100")
+    sort!(tasks; by = t -> parse(Int, t.qid[2:end]))
 
     return tasks
 end

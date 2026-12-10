@@ -9,13 +9,15 @@
 # include("run_ana.jl") # read this file and define the functions
 # run_ana("Q6775627") # Kirsch plate-with-hole
 # run_ana("Q6775627", true) # same, but ask for every parameter and input value
-# run_ana("Q6830767") # rotating cylinders
-# run_ana("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
-# run_ana("Q6821442") # determine length of a pendulum (small angle)
 # run_ana("Q6821441") # determine period of a pendulum (small angle)
+# run_ana("Q6821442") # determine length of a pendulum (small angle)
+# run_ana("Q6822166") # determine amplitude of a pendulum (small angle, damped, driven)
 # run_ana("Q6822174") # determine resonance of a pendulum (small angle, damped, driven)
+# run_ana("Q6830767") # rotating cylinders
 # run_ana("Q7401963") # free fall trajectory (vacuum)
 # run_ana("Q7401964") # free fall trajectory (air drag)
+# run_ana("Q7408944") # pseudo-first-order adsorption parameter estimation
+# run_ana("Q7409061") # pseudo-second-order adsorption parameter estimation
 # =====================================================================
 include("helpers_task.jl")
 include("helpers_json.jl")
