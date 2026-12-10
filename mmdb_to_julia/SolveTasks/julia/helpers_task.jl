@@ -156,7 +156,11 @@ function print_outputs(outputs)
     print_header("Output variables (", "Q6480295", "):")
     isempty(outputs) && println("-> none found")
     for (i,out) in enumerate(outputs)
-        printstyled("$i: "; color = :red); println(out.label, " (", qid_text(out.qid), ")" )
+        printstyled("$i: "; color = :red); print(out.label, " (", qid_text(out.qid), ")")
+        # optional range of the output (used as y range of the curve plots)
+        lo, hi = get(out, :min, nothing), get(out, :max, nothing)
+        (lo === nothing && hi === nothing) || print(": [", lo === nothing ? "-∞" : lo, ", ", hi === nothing ? "∞" : hi, "]")
+        println()
     end
     println()
 end

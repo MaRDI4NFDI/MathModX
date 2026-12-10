@@ -96,6 +96,10 @@ All three kinds of quantities are items attached to the computational task with 
 read from further qualifiers of that statement and printed at the start of every run. Symbols in
 formulas are always matched to them through their QIDs.
 
+**Outputs** (`get_outputs.jl`) may carry an optional range: "minimum value" (P1614) and/or "maximum value" (P1615) on the role statement. They are listed in the console
+(`[min, max]`, with `-∞` / `∞` for a missing bound), stored in the settings file and used as the y range of the curve plots of that output quantity (a missing bound
+is chosen automatically from the data; an unusable range with minimum >= maximum is ignored).
+
 **Inputs** (`get_inputs.jl`) are the independent variables. Each has a range given by
 "minimum value" (P1614), "maximum value" (P1615) and "number of values" (P2640; if missing, 63 are used).
 An input has a range only if both minimum and maximum exist. Inputs with a range are the *varying* inputs:

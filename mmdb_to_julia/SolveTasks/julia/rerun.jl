@@ -65,7 +65,11 @@ function _basics(data)
         )
         for c in data[:constants]
     ]
-    outputs = NamedTuple[(label = String(o[:label]), qid = String(o[:qid])) for o in data[:outputs]]
+    outputs = NamedTuple[
+        (label = String(o[:label]), qid = String(o[:qid]),
+         min = _flt(get(o, :min, nothing)), max = _flt(get(o, :max, nothing)))
+        for o in data[:outputs]
+    ]
     return (
         label = String(data[:task][:label]),
         task_qid = String(data[:task][:qid]),

@@ -144,3 +144,23 @@ function annotate_parameters!(plt, lines, x_pos, y_base, dy)
         annotate!(plt, x_pos, y_base + (n - k + 1) * dy, text(line, 6, :right))
     end
 end
+
+# ======================================================================
+# y range of a curve plot: the data range with 5 % padding (a flat curve gets
+# +-1 so that the range is never empty) ...
+# ======================================================================
+function padded_limits(lo, hi)
+    pad = hi > lo ? 0.05 * (hi - lo) : 1.0
+    return (lo - pad, hi + pad)
+end
+
+# ... unless the output quantity has a minimum and/or maximum value on the portal:
+# these replace the corresponding limit (`out` is the output tuple with the fields
+# min and max, or nothing). An unusable range (minimum >= maximum) is ignored.
+function output_ylims(auto_limits, out)
+    out === nothing && return auto_limits
+    lo_given, hi_given = get(out, :min, nothing), get(out, :max, nothing)
+    lo = lo_given === nothing ? auto_limits[1] : Float64(lo_given)
+    hi = hi_given === nothing ? auto_limits[2] : Float64(hi_given)
+    return lo < hi ? (lo, hi) : auto_limits
+end

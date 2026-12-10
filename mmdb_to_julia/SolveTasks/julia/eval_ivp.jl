@@ -470,13 +470,23 @@ function evaluate_ivp(
         return string(cond, " = ", initial_value(key, pv))
     end
 
+    # y range of every plot: the data range, or the range given for the output
+    # quantity on the portal (minimum and/or maximum value)
+    panel_lims = Tuple{Float64,Float64}[]
+    for (k, key) in enumerate(state_keys)
+        finite_y = filter(isfinite, vcat((run.y[k] for run in runs)...))
+        out_idx = findfirst(o -> o.qid == key, outputs)
+        push!(panel_lims, output_ylims(padded_limits(extrema(finite_y)...),
+                                       out_idx === nothing ? nothing : outputs[out_idx]))
+    end
+
     panels = Any[]
     for (k, key) in enumerate(state_keys)
         is_last = k == n_state
         xaxis_kw = is_last ? NamedTuple() : (xformatter = _ -> "",)   # shared time axis
         pl = plot(
             xlabel = is_last ? time_axis : "", ylabel = haskey(sym_text, key) ? string(state_labels[k], " : ", sym_text[key]) : state_labels[k],
-            xlims = (t0, t1),
+            xlims = (t0, t1), ylims = panel_lims[k],
             title = use_latex_formulas ? tex_formula(string(gov_list[k].formula)) :
                 (haskey(gov_list[k], :converted_formula) && gov_list[k].converted_formula !== nothing ?
                     gov_list[k].converted_formula : string(gov_list[k].formula)),
@@ -521,8 +531,7 @@ function evaluate_ivp(
     pv0 = sweep_par === nothing ? nothing : first(sweep_par.values)   # (initial values do not depend on the sweep here)
     x_right = t1 - 0.03 * (t1 - t0)
     for (k, key) in enumerate(state_keys)
-        finite_y = filter(isfinite, vcat((run.y[k] for run in runs)...))
-        y_min, y_max = extrema(finite_y)
+        y_min, y_max = panel_lims[k]
         if !ic_swept(key)
             annotate!(panels[k], x_right, y_max - 0.05 * (y_max - y_min),
                       Plots.text(ic_text(key, pv0), 6, :right))

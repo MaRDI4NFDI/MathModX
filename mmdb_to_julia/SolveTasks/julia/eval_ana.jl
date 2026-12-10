@@ -295,14 +295,17 @@ function evaluate_solution(
                             "(all points violate a constraint, or the formula is non-finite); plot skipped.")
                     continue
                 end
-                y_min, y_max = extrema(all_finite)
+                # y range: the data range, or the range given for the output quantity on the portal
+                out_spec_idx = out_qid === nothing ? nothing : findfirst(o -> o.qid == out_qid, outputs)
+                ylims = output_ylims(padded_limits(extrema(all_finite)...),
+                                     out_spec_idx === nothing ? nothing : outputs[out_spec_idx])
                 # the formula of this solution, shown as the title of its plot
                 formula_title = use_latex_formulas ? tex_formula(sol.formula) :
                     (haskey(sol, :converted_formula) && sol.converted_formula !== nothing ?
                         sol.converted_formula : string(sol.formula))
                 push!(panel_data, (
                     sol = sol, formula = formula_title, ylabel = gtitle(out_label, out_sym), x_sym = in_sym, swept = swept,
-                    curves = curves, ylims = padded_limits(y_min, y_max), y_min = y_min, y_max = y_max
+                    curves = curves, ylims = ylims, y_min = ylims[1], y_max = ylims[2]
                 ))
             end
 
@@ -613,12 +616,6 @@ function finite_segments(x, y)
     end
     isempty(xs) || push!(segments, (xs, ys))
     return segments
-end
-
-# y-limits with 5 % padding; a flat curve gets +-1 so the range is never empty.
-function padded_limits(lo, hi)
-    pad = hi > lo ? 0.05 * (hi - lo) : 1.0
-    return (lo - pad, hi + pad)
 end
 
 # ======================================================================
