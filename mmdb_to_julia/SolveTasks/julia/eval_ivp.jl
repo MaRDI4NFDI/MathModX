@@ -487,9 +487,8 @@ function evaluate_ivp(
         pl = plot(
             xlabel = is_last ? time_axis : "", ylabel = haskey(sym_text, key) ? string(state_labels[k], " : ", sym_text[key]) : state_labels[k],
             xlims = (t0, t1), ylims = panel_lims[k],
-            title = use_latex_formulas ? tex_formula(string(gov_list[k].formula)) :
-                (haskey(gov_list[k], :converted_formula) && gov_list[k].converted_formula !== nothing ?
-                    gov_list[k].converted_formula : string(gov_list[k].formula)),
+            title = titled_formula(gov_list[k].formula, get(gov_list[k], :converted_formula, nothing),
+                                   gov_list[k].symbols, defs),
             titlefontsize = formula_fontsize,
             guidefontsize = 8, legend = (sweep_par !== nothing && k == 1) ? :right : false,
             legendfontsize = 6,
@@ -543,7 +542,7 @@ function evaluate_ivp(
 
     # every plot has its own ODE as its title, so there is no common formula row
     fig = with_title_rows(panels, task_label, "";
-                          figsize = n_state == 1 ? (700, 680) : a4_portrait_size(), branch = "ivp")
+                          figsize = a5_portrait_size(), branch = "ivp")
 
     plot_filename = joinpath(graphics_dir, string(safe_symbol(task_label), "_", task_qid, ".png"))
     save_figure(fig, plot_filename)

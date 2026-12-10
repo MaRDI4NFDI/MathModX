@@ -9,7 +9,7 @@
 #
 #   include("rerun.jl")
 #   rerun("ivp", "Q7401964")    # branch code ("ana" or "ivp") and task QID
-#   rerun("graphics/free_fall_trajectory_air_drag_Q7401964/ivp/free_fall_trajectory_air_drag_Q7401964_ivp.json")  # or the file itself
+#   rerun("graphics/free_fall_trajectory_air_drag_Q7401964/ivp/free_fall_trajectory_air_drag_Q7401964.json")  # or the file itself
 # =======================================================
 using JSON3
 
@@ -40,6 +40,14 @@ function _formulas(list)
             symbols = _symbols(get(f, :symbols, []))
         )
         for f in list
+    ]
+end
+
+# the definitions, with the mark whether they were found by the QID of the quantity
+function _definitions(list)
+    return NamedTuple[
+        merge(f, (from_item = get(r, :from_item, false) === true,))
+        for (f, r) in zip(_formulas(list), list)
     ]
 end
 
@@ -81,7 +89,7 @@ function _basics(data)
         ),
         inputs = inputs,
         outputs = outputs,
-        definitions = _formulas(get(data, :definitions, []))
+        definitions = _definitions(get(data, :definitions, []))
     )
 end
 
@@ -89,14 +97,18 @@ end
 function rerun(branch::String, qid::String)
     branch in ("ana", "ivp") || error("Unknown branch \"", branch, "\"; use \"ana\" or \"ivp\".")
     isdir("graphics") || error("Folder \"graphics\" not found in ", pwd(), "; no settings file for ", qid, ".")
-    suffix = string("_", qid, "_", branch, ".json")
+    # file name <task>_<qid>.json (older runs: <task>_<qid>_<branch>.json)
+    suffix = string("_", qid, ".json")
+    old_suffix = string("_", qid, "_", branch, ".json")
     for dir in readdir("graphics"; join = true)
         isdir(dir) && endswith(dir, string("_", qid)) || continue
         # the branch subfolder (graphics/<task>/<branch>/); older runs wrote the file into graphics/<task>/
         for folder in (joinpath(dir, branch), dir)
             isdir(folder) || continue
             for name in readdir(folder)
-                endswith(name, suffix) && return rerun(joinpath(folder, name))
+                if endswith(name, old_suffix) || (folder != dir && endswith(name, suffix))
+                    return rerun(joinpath(folder, name))
+                end
             end
         end
     end

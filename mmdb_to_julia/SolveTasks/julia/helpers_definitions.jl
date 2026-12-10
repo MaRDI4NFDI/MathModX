@@ -46,8 +46,18 @@ end
 function print_definitions(definitions)
     print_header("Definitions (", DEFINITION_ROLE_QID, "):")
     isempty(definitions) && println("-> none found")
+    print_definition_items(definitions)
+    println()
+end
+
+# the numbered entries of the listing (formula and symbols of every definition)
+function print_definition_items(definitions)
     for (i, d) in enumerate(definitions)
-        printstyled("$i: "; color = :red); println(d.label, " (", qid_text(d.qid), ")")
+        printstyled("$i: "; color = :red); print(d.label, " (", qid_text(d.qid), ")")
+        # a definition that was not given in the task but found by the QID of the quantity
+        # (see add_missing_definitions), marked in yellow like a constant whose value comes from its own item
+        get(d, :from_item, false) && printstyled("   [taken from the definition's own item]"; color = :yellow)
+        println()
         if d.formula === nothing
             println("  defining formula: <not found>")
         else
@@ -65,7 +75,6 @@ function print_definitions(definitions)
             end
         end
     end
-    println()
 end
 
 # Compile the definitions (they were listed by print_definitions). A
@@ -144,4 +153,112 @@ function definition_leaves(key::String, defs; visiting::Vector{String} = String[
         end
     end
     return unique(leaves)
+end
+
+# The compiled definitions that the symbols of a formula use, directly or through
+# other definitions, each one once, in the order of first use (`defs` is
+# definition_table(...)). Used for the plot titles ("<formula> where <definitions>").
+function used_definitions(symbols, defs)
+    found = Any[]
+    seen = String[]
+    function visit(syms)
+        for s in syms
+            q = s.represents_qid
+            (q === nothing || !haskey(defs, q)) && continue
+            d = defs[q]
+            d.qid in seen && continue
+            push!(seen, d.qid)
+            push!(found, d)
+            visit(d.symbols)
+        end
+    end
+    visit(symbols)
+    return found
+end
+
+# ---------------------------------------------------------------------------
+# Definitions that are missing in a task are found automatically by the QID of
+# the quantity: the item of a quantity that a formula uses (its "symbol
+# represents" QID) may itself carry a "defining formula" (P989) with its symbols
+# (P983, each with P984), exactly like a definition item listed in the task.
+# ---------------------------------------------------------------------------
+
+# The item `qid` as a definition (label, qid, formula, symbols), like the elements
+# that get_definitions returns, or nothing if the item has no defining formula of
+# the form "<quantity> \equiv <expression>" (or "=") with symbols.
+function fetch_definition_item(api::String, qid::String; lang::String = "en")
+    item = wb_get_entity_claims(api, qid)
+    formula = get_string_claim(item; property_pid = "P989")   # defining formula
+    (formula === nothing || !occursin(r"\\equiv|≡|=", formula)) && return nothing
+    symbols = get_string_claims_with_qualifier_entity(
+        api, item;
+        property_pid = "P983",    # in defining formula
+        qualifier_pid = "P984",   # symbol represents
+        lang = lang
+    )
+    isempty(symbols) && return nothing
+    label = get(wb_get_labels(api, [qid]; lang = lang), qid, qid)
+    return (label = label, qid = qid, formula = formula, symbols = symbols)
+end
+
+# Look for the quantities of the formulas (lists of items with `symbols`: e.g. the
+# constraints and analytical solutions, or the initial conditions and governing
+# equations) that are neither parameter, constant, input, output nor defined in the
+# task, and try to find a definition for each by its QID (also for the quantities
+# these definitions use). Returns `basics` with the definitions found added, all
+# of them marked by the field from_item (true: found by the QID), and lists ALL
+# definitions in the console (print_definitions). Needs the
+# portal, so it belongs to run_ana / run_ivp, not to compute_* (rerun reads the
+# definitions found from the settings file).
+function add_missing_definitions(api::String, basics, formula_lists...)
+    known = Set{String}()
+    for list in (basics.parameters, basics.constants, basics.inputs, basics.outputs), x in list
+        push!(known, x.qid)
+    end
+    mark_known!(d) = begin
+        push!(known, d.qid)
+        i = definition_lhs_index(d.formula, d.symbols, d.qid)
+        i > 0 && d.symbols[i].represents_qid !== nothing && push!(known, d.symbols[i].represents_qid)
+    end
+    for d in basics.definitions
+        mark_known!(d)
+    end
+
+    wanted = String[]
+    want!(symbols) = for s in symbols
+        q = s.represents_qid
+        (q === nothing || q in known || q in wanted) || push!(wanted, q)
+    end
+    for list in formula_lists, f in list
+        want!(f.symbols)
+    end
+
+    added = NamedTuple[]
+    while !isempty(wanted)
+        q = popfirst!(wanted)
+        q in known && continue
+        push!(known, q)                       # each quantity is tried once
+        d = try
+            fetch_definition_item(api, q)
+        catch
+            nothing
+        end
+        d === nothing && continue
+        push!(added, d)
+        mark_known!(d)
+        want!(d.symbols)
+    end
+
+    # ONE listing of all definitions, those given in the task and those found by
+    # the QID (marked by from_item = true); this is where the "Definitions" are
+    # listed in the console (read_task_basics only reads them)
+    all_definitions = NamedTuple[]
+    for d in basics.definitions
+        push!(all_definitions, merge(d, (from_item = false,)))
+    end
+    for d in added
+        push!(all_definitions, merge(d, (from_item = true,)))
+    end
+    print_definitions(all_definitions)
+    return merge(basics, (definitions = all_definitions,))
 end

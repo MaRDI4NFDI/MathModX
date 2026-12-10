@@ -1,7 +1,7 @@
 # =======================================================
 # Write all settings and values of a run to a JSON file that is stored
 # next to the graphics of the task:
-#   graphics/<task label>_<task qid>/<branch>/<task label>_<task qid>_<branch>.json
+#   graphics/<task label>_<task qid>/<branch>/<task label>_<task qid>.json
 # `branch` is "ana" or "ivp" (more branches may follow).
 # =======================================================
 using JSON3
@@ -52,7 +52,7 @@ function write_task_json(branch::String, basics, formulas::NamedTuple; interacti
     qid = basics.task_qid
     graphics_dir = task_graphics_dir(basics.label, qid, branch)
     mkpath(graphics_dir)
-    filename = joinpath(graphics_dir, string(safe_symbol(basics.label), "_", qid, "_", branch, ".json"))
+    filename = joinpath(graphics_dir, string(safe_symbol(basics.label), "_", qid, ".json"))
 
     data = (
         branch = branch,

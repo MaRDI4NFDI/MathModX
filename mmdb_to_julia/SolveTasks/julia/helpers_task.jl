@@ -137,7 +137,7 @@ function print_constants(constants)
     for (i,con) in enumerate(constants)
         printstyled("$i: "; color = :red); print(con.label, " (", qid_text(con.qid), "): ",
                 isempty(con.values) ? "<no value>" : join(con.values, ", "))
-        con.from_item && printstyled("   [value taken from the constant's own item]"; color = :yellow)
+        con.from_item && printstyled("   [taken from the constant's own item]"; color = :yellow)
         println()
     end
     println()
@@ -263,8 +263,9 @@ function read_task_basics(qid::String; allow_sweep::Bool = false, ask_parameters
     # Get definitions (of quantities that
     # are not given otherwise)
     # ===================================
+    # (listed in the console later, together with the definitions found by the QID:
+    # add_missing_definitions in helpers_definitions.jl, called by run_ana / run_ivp)
     definitions = get_definitions(api, qid)
-    print_definitions(definitions)
 
     return (
         label      = label,

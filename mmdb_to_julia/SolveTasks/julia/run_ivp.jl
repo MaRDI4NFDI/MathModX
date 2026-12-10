@@ -29,6 +29,7 @@ function run_ivp(qid::String, ask_parameters::Bool = false)
     basics   = read_task_basics(qid; allow_sweep = true, ask_parameters = ask_parameters, branch = "ivp")
     ic_list  = get_values_ivp(api, qid)
     gov_list = get_formulas_ivp(api, qid)
+    basics   = add_missing_definitions(api, basics, ic_list, gov_list)   # definitions not given in the task
     return compute_ivp(basics, ic_list, gov_list; interactive = ask_parameters)
 end
 

@@ -24,7 +24,7 @@ use_latex_formulas = true
 # Font size of the formula row (second title line) of the plots. Larger values
 # are easier to read, but a long formula (e.g. several ODEs) may then not fit
 # into the width of the plot.
-formula_fontsize = 9
+formula_fontsize = 8
 
 # LaTeX source of a formula, prepared for GR's TeX renderer: \dfrac/\tfrac
 # become \frac, and \left / \right / \lvert / \rvert are dropped or turned
@@ -115,20 +115,39 @@ function save_figure(fig, png_file::AbstractString)
     return png_file
 end
 
-# Figure size of the stacked curve plots: A4 in portrait mode (210 x 297 mm), as
-# pixels at 96 dpi. The PNG is written with dpi = 300 (see above), i.e. about
-# 2380 x 3370 pixels, which prints on A4 without rescaling the aspect ratio.
-a4_portrait_size() = (794, 1123)
+# Title of a plot: the formula, followed by "where" and the definitions (LaTeX) of
+# the quantities it uses (see used_definitions in helpers_definitions.jl), e.g.
+#   h(t) = ... v_\infty ... \quad where \quad v_\infty \equiv \sqrt{...}
+# `converted` is the plain-text version of the formula (used if use_latex_formulas
+# is false), `symbols` its symbols, `defs` the definition table.
+function titled_formula(formula, converted, symbols, defs)
+    used = used_definitions(symbols, defs)
+    if use_latex_formulas
+        tex = string(formula)
+        texts = [string(d.formula) for d in used if d.formula !== nothing]
+        isempty(texts) || (tex = string(tex, "\\quad\\mathrm{where}\\quad ", join(texts, ",\\quad ")))
+        return tex_formula(tex)
+    end
+    text = converted === nothing ? string(formula) : string(converted)
+    texts = [string(d.converted_formula) for d in used if haskey(d, :converted_formula) && d.converted_formula !== nothing]
+    isempty(texts) || (text = string(text, "   where   ", join(texts, ",   ")))
+    return text
+end
+
+# Figure size of all plots: A5 in portrait mode (148 x 210 mm), as pixels at
+# 96 dpi. The PNG is written with dpi = 300 (see above), i.e. about 1750 x 2480
+# pixels, which prints on A5 at its true size (a 8 pt font stays 8 pt on paper).
+a5_portrait_size() = (559, 794)
 
 # panels: a single plot, or a vector of plots that are stacked vertically (they
 # share the abscissa; the last one carries the x axis label)
-function with_title_rows(panels, label_text::String, formula_text::AbstractString; figsize = nothing, branch::String = "")
+function with_title_rows(panels, label_text::String, formula_text::AbstractString; figsize = nothing, branch::String = "", panel_aspect = nothing)
     extra = figsize === nothing ? NamedTuple() : (size = figsize,)
     panel_list = panels isa AbstractVector ? collect(Any, panels) : Any[panels]
     n = length(panel_list)
 
     # heights of the thin rows in pixels, converted to fractions of the figure height
-    # (so that they look the same on a tall A4 page and on a small figure)
+    # (so that they look the same on a tall A5 page and on a small figure)
     total_h = figsize === nothing ? 680.0 : float(figsize[2])
     head_h, label_h, formula_h, foot_h = 20 / total_h, 48 / total_h, 48 / total_h, 20 / total_h
     has_formula = !isempty(formula_text)
@@ -139,12 +158,30 @@ function with_title_rows(panels, label_text::String, formula_text::AbstractStrin
     n > 1 && (weights[end] = 1.3)
     panel_heights = main_height .* weights ./ sum(weights)
 
-    rows = Any[header_row(branch), blank_text_row(label_text, 9)]
+    # Heat maps keep square data cells (aspect_ratio). In a tall page the plot
+    # area would then be much taller than needed and Plots would pad the y axis
+    # with white space. So the single panel gets only the height it can use
+    # (panel_aspect = y range / x range; about 212 px of the width go to margins,
+    # axis labels and colorbar, about 195 px of the height to title margin and x axis)
+    # and the rest is split into empty rows above and below it.
+    pad_h = 0.0
+    if panel_aspect !== nothing && n == 1 && figsize !== nothing
+        want_h = ((figsize[1] - 212) * panel_aspect + 195) / total_h
+        if want_h < panel_heights[1]
+            pad_h = (panel_heights[1] - want_h) / 2
+            panel_heights = [want_h]
+        end
+    end
+
+    rows = Any[header_row(branch), blank_text_row(label_text, 8)]
     has_formula && push!(rows, blank_text_row(formula_text, formula_fontsize))
+    pad_h > 0 && push!(rows, blank_text_row("", 8))
     append!(rows, panel_list)
+    pad_h > 0 && push!(rows, blank_text_row("", 8))
     push!(rows, footer_row())
 
-    heights = vcat(has_formula ? [head_h, label_h, formula_h] : [head_h, label_h], panel_heights, [foot_h])
+    heights = vcat(has_formula ? [head_h, label_h, formula_h] : [head_h, label_h],
+                   pad_h > 0 ? [pad_h] : Float64[], panel_heights, pad_h > 0 ? [pad_h] : Float64[], [foot_h])
     return plot(rows...; layout = Plots.grid(length(rows), 1, heights = heights), extra...)
 end
 
