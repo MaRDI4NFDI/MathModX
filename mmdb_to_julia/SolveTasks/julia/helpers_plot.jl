@@ -141,7 +141,7 @@ a5_portrait_size() = (559, 794)
 
 # panels: a single plot, or a vector of plots that are stacked vertically (they
 # share the abscissa; the last one carries the x axis label)
-function with_title_rows(panels, label_text::String, formula_text::AbstractString; figsize = nothing, branch::String = "")
+function with_title_rows(panels, label_text::String, formula_text::AbstractString; figsize = nothing, branch::String = "", panel_aspect = nothing)
     extra = figsize === nothing ? NamedTuple() : (size = figsize,)
     panel_list = panels isa AbstractVector ? collect(Any, panels) : Any[panels]
     n = length(panel_list)
@@ -158,12 +158,30 @@ function with_title_rows(panels, label_text::String, formula_text::AbstractStrin
     n > 1 && (weights[end] = 1.3)
     panel_heights = main_height .* weights ./ sum(weights)
 
+    # Heat maps keep square data cells (aspect_ratio). In a tall page the plot
+    # area would then be much taller than needed and Plots would pad the y axis
+    # with white space. So the single panel gets only the height it can use
+    # (panel_aspect = y range / x range; about 212 px of the width go to margins,
+    # axis labels and colorbar, about 195 px of the height to title margin and x axis)
+    # and the rest is split into empty rows above and below it.
+    pad_h = 0.0
+    if panel_aspect !== nothing && n == 1 && figsize !== nothing
+        want_h = ((figsize[1] - 212) * panel_aspect + 195) / total_h
+        if want_h < panel_heights[1]
+            pad_h = (panel_heights[1] - want_h) / 2
+            panel_heights = [want_h]
+        end
+    end
+
     rows = Any[header_row(branch), blank_text_row(label_text, 8)]
     has_formula && push!(rows, blank_text_row(formula_text, formula_fontsize))
+    pad_h > 0 && push!(rows, blank_text_row("", 8))
     append!(rows, panel_list)
+    pad_h > 0 && push!(rows, blank_text_row("", 8))
     push!(rows, footer_row())
 
-    heights = vcat(has_formula ? [head_h, label_h, formula_h] : [head_h, label_h], panel_heights, [foot_h])
+    heights = vcat(has_formula ? [head_h, label_h, formula_h] : [head_h, label_h],
+                   pad_h > 0 ? [pad_h] : Float64[], panel_heights, pad_h > 0 ? [pad_h] : Float64[], [foot_h])
     return plot(rows...; layout = Plots.grid(length(rows), 1, heights = heights), extra...)
 end
 

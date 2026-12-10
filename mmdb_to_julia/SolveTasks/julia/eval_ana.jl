@@ -540,7 +540,8 @@ function evaluate_solution(
                 )
             end
 
-            plt = with_title_rows(plt, sol.label, formula_text; figsize = a5_portrait_size(), branch = "ana")
+            plt = with_title_rows(plt, sol.label, formula_text; figsize = a5_portrait_size(), branch = "ana",
+                                   panel_aspect = y_span / x_span)
 
             plot_filename = joinpath(graphics_dir, string(safe_symbol(sol.label), "_", sol.qid, ".png"))
             save_figure(plt, plot_filename)
