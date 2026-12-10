@@ -99,6 +99,11 @@ function header_row(branch::String)
     )
 end
 
+# Figure size of the stacked curve plots: A4 in portrait mode (210 x 297 mm), as
+# pixels at 96 dpi. The PNG is written with dpi = 300 (see above), i.e. about
+# 2380 x 3370 pixels, which prints on A4 without rescaling the aspect ratio.
+a4_portrait_size() = (794, 1123)
+
 # panels: a single plot, or a vector of plots that are stacked vertically (they
 # share the abscissa; the last one carries the x axis label)
 function with_title_rows(panels, label_text::String, formula_text::AbstractString; figsize = nothing, branch::String = "")
@@ -106,11 +111,16 @@ function with_title_rows(panels, label_text::String, formula_text::AbstractStrin
     panel_list = panels isa AbstractVector ? collect(Any, panels) : Any[panels]
     n = length(panel_list)
 
+    # heights of the thin rows in pixels, converted to fractions of the figure height
+    # (so that they look the same on a tall A4 page and on a small figure)
+    total_h = figsize === nothing ? 680.0 : float(figsize[2])
+    head_h, label_h, formula_h, foot_h = 20 / total_h, 48 / total_h, 48 / total_h, 20 / total_h
+    has_formula = !isempty(formula_text)
+    main_height = 1 - head_h - label_h - foot_h - (has_formula ? formula_h : 0.0)
+
     # the last panel is a bit taller: it also holds the tick labels and the x label
     weights = ones(n)
     n > 1 && (weights[end] = 1.3)
-    has_formula = !isempty(formula_text)
-    main_height = has_formula ? 0.80 : 0.87
     panel_heights = main_height .* weights ./ sum(weights)
 
     rows = Any[header_row(branch), blank_text_row(label_text, 9)]
@@ -118,7 +128,7 @@ function with_title_rows(panels, label_text::String, formula_text::AbstractStrin
     append!(rows, panel_list)
     push!(rows, footer_row())
 
-    heights = vcat(has_formula ? [0.03, 0.07, 0.07] : [0.03, 0.07], panel_heights, [0.03])
+    heights = vcat(has_formula ? [head_h, label_h, formula_h] : [head_h, label_h], panel_heights, [foot_h])
     return plot(rows...; layout = Plots.grid(length(rows), 1, heights = heights), extra...)
 end
 

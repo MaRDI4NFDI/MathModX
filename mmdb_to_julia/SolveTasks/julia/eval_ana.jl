@@ -323,7 +323,7 @@ function evaluate_solution(
                         xlabel = is_last ? x_label : "", ylabel = pd.ylabel,
                         title = pd.formula, titlefontsize = formula_fontsize,
                         guidefontsize = 8, legendfontsize = 6, framestyle = :box,
-                        left_margin = 10Plots.mm,
+                        left_margin = 10Plots.mm, right_margin = 4Plots.mm,
                         bottom_margin = is_last ? 5Plots.mm : 1Plots.mm,
                         top_margin = k == 1 ? 4Plots.mm : 1Plots.mm;
                         legend_kw..., xaxis_kw...
@@ -373,7 +373,7 @@ function evaluate_solution(
                 formula_row = ""   # every plot has its own formula as its title
 
                 fig = with_title_rows(panels, title_text, formula_row;
-                                      figsize = (700, n_panels == 1 ? 680 : 340 + 260 * n_panels), branch = "ana")
+                                      figsize = n_panels == 1 ? (700, 680) : a4_portrait_size(), branch = "ana")
 
                 plot_filename = joinpath(graphics_dir, n_panels == 1 ?
                     string(safe_symbol(panel_data[1].sol.label), "_", panel_data[1].sol.qid, ".png") :

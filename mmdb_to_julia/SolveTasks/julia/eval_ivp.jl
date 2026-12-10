@@ -483,7 +483,7 @@ function evaluate_ivp(
             titlefontsize = formula_fontsize,
             guidefontsize = 8, legend = (sweep_par !== nothing && k == 1) ? :right : false,
             legendfontsize = 6,
-            framestyle = :box, left_margin = 10Plots.mm,
+            framestyle = :box, left_margin = 10Plots.mm, right_margin = 4Plots.mm,
             bottom_margin = is_last ? 5Plots.mm : 1Plots.mm,
             top_margin = k == 1 ? 4Plots.mm : 1Plots.mm;
             xaxis_kw...
@@ -534,7 +534,7 @@ function evaluate_ivp(
 
     # every plot has its own ODE as its title, so there is no common formula row
     fig = with_title_rows(panels, task_label, "";
-                          figsize = (700, n_state == 1 ? 680 : 340 + 260 * n_state), branch = "ivp")
+                          figsize = n_state == 1 ? (700, 680) : a4_portrait_size(), branch = "ivp")
 
     plot_filename = joinpath(graphics_dir, string(safe_symbol(task_label), "_", task_qid, ".png"))
     savefig(fig, plot_filename)
