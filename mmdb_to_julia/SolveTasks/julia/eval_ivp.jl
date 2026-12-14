@@ -462,7 +462,7 @@ function evaluate_ivp(
     function ic_text(key, pv)
         ic = ic_of_state[key]
         cond = haskey(ic, :converted_formula) && ic.converted_formula !== nothing ?
-            String(strip(first(split(ic.converted_formula, "="; limit = 2)))) : ""
+            String(strip(something(split_equation(ic.converted_formula), (ic.converted_formula, ""))[1])) : ""
         if isempty(cond)
             st = ic.symbols[findfirst(s -> state_key(s) == key, ic.symbols)]
             cond = string(tex(st.symbol), "(0)")

@@ -163,7 +163,9 @@ function latex_to_function(
 
     julia_equation = latex_to_julia(latex_equation; strict = true)
     julia_equation = insert_implicit_multiplication(julia_equation, converted_symbols)
-    lhs_str, rhs_str = split(julia_equation, "=")
+    parts = split_equation(julia_equation)
+    parts === nothing && error("Solution \"", label, "\": no \"=\" found in the formula (converted): ", julia_equation)
+    lhs_str, rhs_str = parts
 
     rhs_expr = Meta.parse(strip(rhs_str))
 

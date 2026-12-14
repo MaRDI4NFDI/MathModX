@@ -174,6 +174,52 @@ function matching_paren(s::String, i::Int)
     return nothing
 end
 
+# Subscript groups made of letters, digits and (nested) subscripts only become
+# plain identifier parts: k_{2} -> k_2, c_{S_0} -> c_S_0, c_{S_{0}} -> c_S_0,
+# k_{-1} -> k_m1.
+# Other groups (e.g. x_{i+1}) are left alone.
+function flatten_subscripts(s::String)
+    out = IOBuffer()
+    i = firstindex(s)
+    while i <= lastindex(s)
+        if s[i] == '_' && nextind(s, i) <= lastindex(s) && s[nextind(s, i)] == '{'
+            j = nextind(s, i)
+            close = matching_brace(s, j)
+            if close !== nothing
+                inner = s[nextind(s, j):prevind(s, close)]
+                plain = replace(inner, r"[{}]" => "")
+                # a leading minus sign becomes "m": k_{-1} -> k_m1
+                if occursin(r"^-?[\p{L}\d_]+$", plain) && !startswith(plain, "_")
+                    print(out, "_", startswith(plain, "-") ? "m" * plain[2:end] : plain)
+                    i = nextind(s, close)
+                    continue
+                end
+            end
+        end
+        print(out, s[i])
+        i = nextind(s, i)
+    end
+    return String(take!(out))
+end
+
+# Split an equation at its first "=" outside of parentheses and braces, so that
+# an argument like c_S(t=0) on the left-hand side is not cut: returns
+# (lhs, rhs), or nothing if there is no such "=".
+function split_equation(s::AbstractString)
+    depth = 0
+    for (k, c) in pairs(String(s))
+        if c in ('(', '{', '[')
+            depth += 1
+        elseif c in (')', '}', ']')
+            depth -= 1
+        elseif c == '=' && depth == 0
+            str = String(s)
+            return (str[1:prevind(str, k)], str[nextind(str, k):end])
+        end
+    end
+    return nothing
+end
+
 # strict = true (used for whole formulas, not for symbol names): stop if an
 # unsupported LaTeX command is left over.
 function latex_to_julia(tex::String; verbose::Bool=true, strict::Bool=false)
@@ -251,8 +297,10 @@ function latex_to_julia(tex::String; verbose::Bool=true, strict::Bool=false)
 
     # Subscripts with a simple braced name: k_{2} -> k_2, \sigma_{rr} -> \u03c3_rr
     # (an identifier). Otherwise the braces would become parentheses and
-    # Julia would read "k_(2)" as a call of a function k_.
-    s = replace(s, r"_\{([\p{L}\d]+)\}" => s"_\1")
+    # Julia would read "k_(2)" as a call of a function k_. A subscript that
+    # itself has a subscript is flattened the same way: c_{S_0} and c_{S_{0}}
+    # -> c_S_0 (see flatten_subscripts).
+    s = flatten_subscripts(s)
 
     # Remove remaining backslash-commands' braces, stray spaces
     s = replace(s, "{" => "(")
